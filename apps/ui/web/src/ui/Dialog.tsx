@@ -11,10 +11,11 @@ export function Dialog({ title, picture, beside, children, onClose }: { title: s
     if (beside && matchMedia("(max-width: 719px)").matches) document.querySelector(".viewer")?.scrollIntoView({ block: "start" }); // a phone: the video goes to the top, the sheet lies under it
     el.showModal();
     el.querySelector<HTMLElement>("[data-first]")?.focus(); // not autoFocus: React focuses that before the dialog is open
+    if (!beside) setTimeout(() => el.setAttribute("closedby", "any")); // not at once: a tap on a choice in a list opens it, and would count as one beside it
     return () => { el.close(); before?.focus?.(); };
   }, []);
   return (
-    <dialog ref={ref} className={beside ? "beside" : ""} aria-label={title} closedby={beside ? undefined : "any"} onCancel={e => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className={beside ? "beside" : ""} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}>
       <div className="dialog-head">
         {picture && <img src={picture} alt="" />}
         <h2>{title}</h2>
