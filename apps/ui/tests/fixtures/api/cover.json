@@ -1,0 +1,54 @@
+{
+ "cover": {
+  "schema_version": "3.0",
+  "at": 6.4,
+  "zoom": 1.0,
+  "cutout": true,
+  "headline": "THE TIDE\nWON",
+  "items": [
+   {
+    "kind": "sticker",
+    "asset": "overlays/clock.svg",
+    "text": "",
+    "x": 0.82,
+    "y": 0.4,
+    "width": 0.25,
+    "turn": 0.0,
+    "behind": true
+   },
+   {
+    "kind": "bubble",
+    "asset": null,
+    "text": "AGAIN?",
+    "x": 0.2,
+    "y": 0.45,
+    "width": 0.33,
+    "turn": 0.0,
+    "behind": false
+   },
+   {
+    "kind": "tag",
+    "asset": null,
+    "text": "HELLO I AM\nSOAKED",
+    "x": 0.4,
+    "y": 0.78,
+    "width": 0.33,
+    "turn": -5.0,
+    "behind": false
+   }
+  ],
+  "with_video": true
+ },
+ "made_at": "2026-12-20T17:49:02+00:00",
+ "heights": [
+  0.18,
+  0.13,
+  0.14
+ ],
+ "stale": false,
+ "duration": 312.4,
+ "stickers": [
+  "cover/umbrella.svg",
+  "overlays/clock.svg"
+ ]
+}

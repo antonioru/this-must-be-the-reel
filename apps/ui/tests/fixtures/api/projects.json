@@ -1,0 +1,168 @@
+{
+ "projects": [
+  {
+   "slug": "harbour-walk",
+   "name": "Harbour walk",
+   "duration_s": 312.4,
+   "changed_at": "2026-12-20T17:58:02+00:00",
+   "problem": null,
+   "stages": {
+    "analysis": {
+     "state": "attention",
+     "note": "Script not confirmed"
+    },
+    "scenes": {
+     "state": "done",
+     "note": ""
+    },
+    "creative": {
+     "state": "attention",
+     "note": "3 to review"
+    },
+    "export": {
+     "state": "running",
+     "note": "Exporting"
+    }
+   }
+  },
+  {
+   "slug": "first-bread",
+   "name": "First bread",
+   "duration_s": 184.2,
+   "changed_at": "2026-12-20T17:52:40+00:00",
+   "problem": null,
+   "stages": {
+    "analysis": {
+     "state": "ready",
+     "note": "Not analysed yet"
+    },
+    "scenes": {
+     "state": "blocked",
+     "note": "The analysis has not run yet."
+    },
+    "creative": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    },
+    "export": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    }
+   }
+  },
+  {
+   "slug": "old-bicycle",
+   "name": "Old bicycle",
+   "duration_s": 401.0,
+   "changed_at": "2026-12-20T11:20:05+00:00",
+   "problem": null,
+   "stages": {
+    "analysis": {
+     "state": "done",
+     "note": ""
+    },
+    "scenes": {
+     "state": "ready",
+     "note": "Choose the takes"
+    },
+    "creative": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    },
+    "export": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    }
+   }
+  },
+  {
+   "slug": "paper-boats",
+   "name": "Paper boats",
+   "duration_s": 95.5,
+   "changed_at": "2026-12-19T20:02:51+00:00",
+   "problem": null,
+   "stages": {
+    "analysis": {
+     "state": "attention",
+     "note": "The analysis failed"
+    },
+    "scenes": {
+     "state": "blocked",
+     "note": "The analysis has not run yet."
+    },
+    "creative": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    },
+    "export": {
+     "state": "blocked",
+     "note": "Save the scenes first."
+    }
+   }
+  },
+  {
+   "slug": "window-garden",
+   "name": "Window garden",
+   "duration_s": 256.7,
+   "changed_at": "2026-12-18T19:14:00+00:00",
+   "problem": null,
+   "stages": {
+    "analysis": {
+     "state": "done",
+     "note": ""
+    },
+    "scenes": {
+     "state": "done",
+     "note": ""
+    },
+    "creative": {
+     "state": "done",
+     "note": ""
+    },
+    "export": {
+     "state": "done",
+     "note": ""
+    }
+   }
+  },
+  {
+   "slug": "rainy-market",
+   "name": "Rainy market",
+   "duration_s": 530.9,
+   "changed_at": "2026-12-16T09:41:33+00:00",
+   "problem": {
+    "code": "recording_moved",
+    "text": "The recording is not where it was: /Users/you/Desktop/rainy-market.mov. Put it back there to go on."
+   },
+   "stages": {
+    "analysis": {
+     "state": "done",
+     "note": ""
+    },
+    "scenes": {
+     "state": "done",
+     "note": ""
+    },
+    "creative": {
+     "state": "ready",
+     "note": "Not run yet"
+    },
+    "export": {
+     "state": "attention",
+     "note": "Changed since the last export"
+    }
+   }
+  }
+ ],
+ "output": true,
+ "running": {
+  "project": "harbour-walk",
+  "name": "Harbour walk",
+  "kind": "export",
+  "started": "2026-12-20T17:58:02+00:00"
+ },
+ "languages": {
+  "en": true,
+  "it": false
+ }
+}

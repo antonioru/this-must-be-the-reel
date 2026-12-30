@@ -1,0 +1,126 @@
+{
+ "jobs": {
+  "models": {
+   "kind": "models",
+   "state": "done",
+   "step": {
+    "name": "face",
+    "i": 2,
+    "n": 2
+   },
+   "progress": 1.0,
+   "detail": null,
+   "started": "2026-12-20T16:35:02+00:00",
+   "ended": "2026-12-20T16:38:44+00:00",
+   "error": null,
+   "options": {
+    "language": "en"
+   },
+   "log": "17:38:40 INFO    asr: step face 2/2\n17:38:43 INFO    asr: downloaded 1 of 1 MB"
+  },
+  "analyze": {
+   "kind": "analyze",
+   "state": "done",
+   "step": {
+    "name": "report",
+    "i": 7,
+    "n": 7
+   },
+   "progress": null,
+   "detail": null,
+   "started": "2026-12-20T16:44:58+00:00",
+   "ended": "2026-12-20T16:46:33+00:00",
+   "error": null,
+   "options": {},
+   "log": "17:46:31 INFO    pipeline: step report 7/7"
+  },
+  "creative": {
+   "kind": "creative",
+   "state": "done",
+   "step": {
+    "name": "finish",
+    "i": 4,
+    "n": 4
+   },
+   "progress": null,
+   "detail": "drawing the ferry",
+   "started": "2026-12-20T17:20:28+00:00",
+   "ended": "2026-12-20T17:33:41+00:00",
+   "error": null,
+   "options": {
+    "icons": "hand"
+   },
+   "log": "18:33:12 INFO    creative_run: now drawing the ferry\n18:33:14 INFO    creative_run: step check 3/4\n18:33:38 INFO    creative_run: step finish 4/4"
+  },
+  "check": {
+   "kind": "check",
+   "state": "interrupted",
+   "step": {
+    "name": "check",
+    "i": 1,
+    "n": 1
+   },
+   "progress": null,
+   "detail": null,
+   "started": "2026-12-20T17:12:20+00:00",
+   "ended": "2026-12-20T17:12:31+00:00",
+   "error": "It was cut off when the app closed. Start it again.",
+   "options": {},
+   "log": "18:12:21 INFO    creative: step check 1/1"
+  },
+  "sfx": {
+   "kind": "sfx",
+   "state": "idle",
+   "step": null,
+   "progress": null,
+   "detail": null,
+   "started": null,
+   "ended": null,
+   "error": null,
+   "options": {},
+   "log": ""
+  },
+  "render": {
+   "kind": "render",
+   "state": "failed",
+   "step": {
+    "name": "draw",
+    "i": 1,
+    "n": 3
+   },
+   "progress": 0.0,
+   "detail": null,
+   "started": "2026-12-20T17:45:10+00:00",
+   "ended": "2026-12-20T17:45:13+00:00",
+   "error": "ffmpeg could not write the video: No space left on device",
+   "options": {},
+   "log": "18:45:11 INFO    render: step draw 1/3\n18:45:13 ERROR   reel: ffmpeg could not write the video: No space left on device"
+  },
+  "export": {
+   "kind": "export",
+   "state": "running",
+   "step": {
+    "name": "draw",
+    "i": 1,
+    "n": 3
+   },
+   "progress": 0.5543,
+   "detail": null,
+   "started": "2026-12-20T17:58:02+00:00",
+   "ended": null,
+   "error": null,
+   "options": {
+    "size": "4k"
+   },
+   "log": "18:58:05 INFO    render: step draw 1/3\n18:58:49 INFO    render: drawn 240 of 433 frames"
+  }
+ },
+ "running": {
+  "project": "harbour-walk",
+  "name": "Harbour walk",
+  "kind": "export",
+  "started": "2026-12-20T17:58:02+00:00"
+ },
+ "claude": true,
+ "news": []
+}

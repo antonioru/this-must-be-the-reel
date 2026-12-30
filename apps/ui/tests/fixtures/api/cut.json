@@ -1,0 +1,518 @@
+{
+ "schema_version": "3.0",
+ "source": {
+  "path": "/Users/you/Movies/Reels/harbour-walk.mov",
+  "size_bytes": 812345678,
+  "mtime": 1797000000.0,
+  "duration_s": 312.4,
+  "fps": 25.0,
+  "frame_count": 7810,
+  "width": 1080,
+  "height": 1920,
+  "video_codec": "h264",
+  "pix_fmt": "yuv420p",
+  "audio_codec": "aac",
+  "audio_sample_rate": 48000,
+  "audio_channels": 2,
+  "encoder": null,
+  "creation_time": "2026-12-20T15:58:10Z"
+ },
+ "output": [
+  720,
+  1280
+ ],
+ "analysed_at": "2026-12-20T16:46:31+00:00",
+ "saved_at": "2026-12-20T17:05:12+00:00",
+ "scenes": [
+  {
+   "scene": "G01",
+   "take": "T03",
+   "start": 27.52,
+   "end": 32.2,
+   "by": "auto",
+   "speed": 1.08,
+   "speed_by": "auto",
+   "shots": [
+    {
+     "start": 27.52,
+     "end": 29.4,
+     "cut": "start",
+     "level": "medium",
+     "crop": {
+      "zoom": 1.0,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 29.4,
+     "end": 30.96,
+     "cut": "split",
+     "level": "close",
+     "crop": {
+      "zoom": 1.25,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 30.96,
+     "end": 32.2,
+     "cut": "beat",
+     "level": "tight",
+     "crop": {
+      "zoom": 1.6,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    }
+   ],
+   "words": [
+    {
+     "text": "Every",
+     "start": 27.6,
+     "end": 27.98,
+     "heard": null
+    },
+    {
+     "text": "morning",
+     "start": 28.01,
+     "end": 28.47,
+     "heard": null
+    },
+    {
+     "text": "I",
+     "start": 28.5,
+     "end": 28.7,
+     "heard": null
+    },
+    {
+     "text": "walk",
+     "start": 28.73,
+     "end": 29.06,
+     "heard": null
+    },
+    {
+     "text": "down",
+     "start": 29.09,
+     "end": 29.42,
+     "heard": null
+    },
+    {
+     "text": "to",
+     "start": 29.45,
+     "end": 29.69,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 29.72,
+     "end": 30.0,
+     "heard": null
+    },
+    {
+     "text": "harbour",
+     "start": 30.03,
+     "end": 30.5,
+     "heard": null
+    },
+    {
+     "text": "before",
+     "start": 30.53,
+     "end": 30.95,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 30.98,
+     "end": 31.26,
+     "heard": null
+    },
+    {
+     "text": "shops",
+     "start": 31.29,
+     "end": 31.67,
+     "heard": null
+    },
+    {
+     "text": "open.",
+     "start": 31.7,
+     "end": 32.07,
+     "heard": null
+    }
+   ]
+  },
+  {
+   "scene": "G02",
+   "take": "T04",
+   "start": 51.92,
+   "end": 57.6,
+   "by": "user",
+   "speed": 1.08,
+   "speed_by": "auto",
+   "shots": [
+    {
+     "start": 51.92,
+     "end": 54.32,
+     "cut": "start",
+     "level": "medium",
+     "crop": {
+      "zoom": 1.0,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 55.04,
+     "end": 57.6,
+     "cut": "pause",
+     "level": "close",
+     "crop": {
+      "zoom": 1.25,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    }
+   ],
+   "words": [
+    {
+     "text": "The",
+     "start": 52.0,
+     "end": 52.28,
+     "heard": null
+    },
+    {
+     "text": "old",
+     "start": 52.31,
+     "end": 52.6,
+     "heard": null
+    },
+    {
+     "text": "ferry",
+     "start": 52.63,
+     "end": 53.0,
+     "heard": null
+    },
+    {
+     "text": "leaves",
+     "start": 53.03,
+     "end": 53.45,
+     "heard": null
+    },
+    {
+     "text": "at",
+     "start": 53.48,
+     "end": 53.73,
+     "heard": null
+    },
+    {
+     "text": "seven,",
+     "start": 53.76,
+     "end": 54.18,
+     "heard": null
+    },
+    {
+     "text": "and",
+     "start": 55.11,
+     "end": 55.39,
+     "heard": null
+    },
+    {
+     "text": "nobody",
+     "start": 55.42,
+     "end": 55.84,
+     "heard": null
+    },
+    {
+     "text": "is",
+     "start": 55.87,
+     "end": 56.11,
+     "heard": null
+    },
+    {
+     "text": "ever",
+     "start": 56.14,
+     "end": 56.47,
+     "heard": null
+    },
+    {
+     "text": "late",
+     "start": 56.5,
+     "end": 56.83,
+     "heard": null
+    },
+    {
+     "text": "for",
+     "start": 56.86,
+     "end": 57.15,
+     "heard": null
+    },
+    {
+     "text": "it.",
+     "start": 57.18,
+     "end": 57.46,
+     "heard": null
+    }
+   ]
+  },
+  {
+   "scene": "G03",
+   "take": "T08",
+   "start": 139.72,
+   "end": 144.32,
+   "by": "auto",
+   "speed": 1.08,
+   "speed_by": "auto",
+   "shots": [
+    {
+     "start": 139.72,
+     "end": 140.64,
+     "cut": "start",
+     "level": "medium",
+     "crop": {
+      "zoom": 1.0,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 140.64,
+     "end": 141.88,
+     "cut": "beat",
+     "level": "tight",
+     "crop": {
+      "zoom": 1.6,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 141.88,
+     "end": 144.32,
+     "cut": "split",
+     "level": "medium",
+     "crop": {
+      "zoom": 1.0,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    }
+   ],
+   "words": [
+    {
+     "text": "So",
+     "start": 139.8,
+     "end": 140.04,
+     "heard": null
+    },
+    {
+     "text": "I",
+     "start": 140.07,
+     "end": 140.27,
+     "heard": null
+    },
+    {
+     "text": "asked",
+     "start": 140.3,
+     "end": 140.67,
+     "heard": null
+    },
+    {
+     "text": "Tidemark",
+     "start": 140.7,
+     "end": 141.21,
+     "heard": null
+    },
+    {
+     "text": "how",
+     "start": 141.24,
+     "end": 141.53,
+     "heard": null
+    },
+    {
+     "text": "they",
+     "start": 141.56,
+     "end": 141.89,
+     "heard": null
+    },
+    {
+     "text": "keep",
+     "start": 141.92,
+     "end": 142.25,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 142.28,
+     "end": 142.56,
+     "heard": null
+    },
+    {
+     "text": "time",
+     "start": 142.59,
+     "end": 142.92,
+     "heard": null
+    },
+    {
+     "text": "without",
+     "start": 142.95,
+     "end": 143.42,
+     "heard": null
+    },
+    {
+     "text": "any",
+     "start": 143.45,
+     "end": 143.73,
+     "heard": null
+    },
+    {
+     "text": "clock.",
+     "start": 143.76,
+     "end": 144.18,
+     "heard": null
+    }
+   ]
+  },
+  {
+   "scene": "G04",
+   "take": "T10",
+   "start": 214.6,
+   "end": 220.08,
+   "by": "auto",
+   "speed": 1.15,
+   "speed_by": "user",
+   "shots": [
+    {
+     "start": 214.6,
+     "end": 216.56,
+     "cut": "start",
+     "level": "medium",
+     "crop": {
+      "zoom": 1.0,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": null,
+     "zoom_from": null,
+     "note": ""
+    },
+    {
+     "start": 217.28,
+     "end": 220.08,
+     "cut": "pause",
+     "level": "close",
+     "crop": {
+      "zoom": 1.25,
+      "x": 0.5,
+      "y": 0.46
+     },
+     "crop_end": {
+      "zoom": 1.625,
+      "x": 0.5,
+      "y": 0.44
+     },
+     "zoom_from": 218.68,
+     "note": ""
+    }
+   ],
+   "words": [
+    {
+     "text": "They",
+     "start": 214.7,
+     "end": 215.03,
+     "heard": null
+    },
+    {
+     "text": "look",
+     "start": 215.06,
+     "end": 215.39,
+     "heard": null
+    },
+    {
+     "text": "at",
+     "start": 215.42,
+     "end": 215.66,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 215.69,
+     "end": 215.98,
+     "heard": null
+    },
+    {
+     "text": "gulls.",
+     "start": 216.01,
+     "end": 216.43,
+     "heard": null
+    },
+    {
+     "text": "When",
+     "start": 217.36,
+     "end": 217.69,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 217.72,
+     "end": 218.0,
+     "heard": null
+    },
+    {
+     "text": "gulls",
+     "start": 218.03,
+     "end": 218.41,
+     "heard": "girls"
+    },
+    {
+     "text": "land,",
+     "start": 218.44,
+     "end": 218.81,
+     "heard": null
+    },
+    {
+     "text": "the",
+     "start": 218.84,
+     "end": 219.13,
+     "heard": null
+    },
+    {
+     "text": "ferry",
+     "start": 219.16,
+     "end": 219.53,
+     "heard": null
+    },
+    {
+     "text": "goes.",
+     "start": 219.56,
+     "end": 219.94,
+     "heard": null
+    }
+   ]
+  }
+ ]
+}

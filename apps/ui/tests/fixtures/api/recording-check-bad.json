@@ -1,0 +1,23 @@
+{
+ "ok": false,
+ "path": "/Users/you/Movies/Reels/notes.mov",
+ "name": "notes.mov",
+ "problems": [
+  {
+   "code": "not_video",
+   "text": "notes.mov is not a video that can be opened here. A MOV or MP4 file works best."
+  },
+  {
+   "code": "no_room",
+   "text": "Not enough room on the disk: 0.4 GB free, about 1 GB needed."
+  }
+ ],
+ "duration_s": null,
+ "width": null,
+ "height": null,
+ "fps": null,
+ "size_bytes": 2048,
+ "models": false,
+ "free_bytes": 400000000,
+ "needed_bytes": 1000000000
+}

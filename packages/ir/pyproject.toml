@@ -1,0 +1,14 @@
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "reel-ir"
+version = "1.0.0"
+description = "The formats of the files the apps exchange, and the rules of a valid cut"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.14,<3"]
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "reel_ir"

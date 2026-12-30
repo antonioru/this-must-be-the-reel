@@ -1,0 +1,123 @@
+# Runs the app on Windows and on Linux, with every push, and releases a new version of it
+name: checks
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The editor opens, as the plugin opens it
+        run: | # spaces and an accent on purpose: the folders of real people have them
+          top=$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          data="$top/Zoë's data" python=bin/python
+          [ "$RUNNER_OS" != Windows ] || python=Scripts/python.exe
+          { echo "TOP=$top"; echo "DATA=$data"; echo "PY=$data/env/$python"; echo PYTHONUTF8=1; } >> "$GITHUB_ENV"
+          export REEL_HOME="$top/Zoë's reels"
+          bash start.sh --data "$data" --port 8799 --no-browser > opened.txt 2>&1 &
+          for _ in $(seq 150); do ! curl -sf http://127.0.0.1:8799/api/projects || break; sleep 2; done
+          cat opened.txt
+          curl -sf http://127.0.0.1:8799/ | grep "<title>"
+          bash start.sh --data "$data" tell look | grep "no page shows it now" # what Claude says to it, and hears
+          # and as if a set-up was stopped in the middle (4 is always a program of the system, never a launcher): it is made again, but not
+          # under an open editor
+          echo 4 > "$data/.half"
+          bash start.sh --data "$data" --port 8799 --no-browser | grep "as it was before its update"
+          kill $!
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:8799/ > /dev/null || break; sleep 1; done
+          sleep 5 # the program itself ends a moment after its page
+          bash start.sh --data "$data" reel --help | grep "Setting up"
+          [ ! -e "$data/.half" ]
+
+      - name: The start for Windows, from its own shell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $said = & ./start.ps1 --data "$env:DATA" tell
+          $said
+          if ("$said" -notmatch 'look, wait, wish, ideas') { exit 1 }
+          exit 0
+
+      - name: The ffmpeg that is fetched for this system
+        run: |
+          [ -d "$DATA/ffmpeg" ] || "$PY" -c "import pathlib, sys; from reel_ui import ffmpeg; ffmpeg._fetch(pathlib.Path(sys.argv[1]))" "$DATA/ffmpeg"
+          echo "$DATA/ffmpeg" >> "$GITHUB_PATH"
+
+      - name: uv.lock is made from the lists of packages as they are now
+        if: runner.os == 'Linux'
+        run: PATH="$PATH:$(echo "$DATA"/uv-*)" uv lock --check
+
+      - name: A voice, and a font with emoji
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy espeak-ng fonts-noto-color-emoji
+
+      - name: Every test
+        run: |
+          failed=
+          for t in packages/ir/tests/test_*.py apps/*/tests/test_*.py; do echo "== $t"; "$PY" "$t" || failed="$failed $t"; done
+          [ -z "$failed" ] || { echo "FAILED:$failed"; exit 1; }
+
+      - name: A reel, from a voice to the finished video
+        run: |
+          export REEL_HOME="$TOP/Zoë's reels" REEL_MODELS_DIR="${REEL_MODELS_DIR:-$DATA/models}"
+          say="Hello, this is a test of the editor. It listens to every word that I say. Then it takes out the pauses, and writes the captions."
+          case "$RUNNER_OS" in
+            macOS) say -o voice.aiff "$say" ;;
+            Linux) espeak-ng -w voice.wav "$say" ;;
+            Windows) powershell -Command "Add-Type -AssemblyName System.Speech; \$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; \$s.SetOutputToWaveFile((Join-Path (Get-Location) 'voice.wav')); \$s.Speak('$say'); \$s.Dispose()" ;;
+          esac
+          ffmpeg -v error -f lavfi -i testsrc2=s=720x1280:r=30 -i voice.* -shortest -pix_fmt yuv420p voice.mp4
+          reel() { bash start.sh --data "$DATA" reel "$@"; }
+          reel new --video "$PWD/voice.mp4"
+          reel download-models # the page does it before the first analysis
+          reel analyze --project voice
+          reel render --project voice --1080
+          ffprobe -v error -show_entries stream=codec_name,width,height,duration -of compact "$REEL_HOME/projects/voice/exports/reel-1080.mp4"
+          grep -i editor "$REEL_HOME/projects/voice/exports/reel-1080.srt"
+          "$PY" -c "import numpy as np; from reel_pipeline import cover; print(cover._person(np.zeros((640, 360, 3), np.uint8)).shape)"
+
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/ui/web
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx --yes pnpm@12 install --frozen-lockfile
+      - run: npx --yes pnpm@12 test
+      - run: npx --yes pnpm@12 build && git diff --exit-code # what people get is what the sources make
+
+  release: # when plugin.json on main has a version that is not out yet. docs/marketplace.json, which people install from, points to the newest one's zip
+    if: github.ref == 'refs/heads/main'
+    needs: [app, page]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          tag=v$(jq -r .version .claude-plugin/plugin.json)
+          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is out already"; exit; fi
+          zip=$RUNNER_TEMP/this-must-be-the-reel.zip
+          git archive --format=zip -o "$zip" HEAD
+          unzip -q "$zip" -d "$RUNNER_TEMP/unpacked"
+          claude() { npx --yes @anthropic-ai/claude-code "$@"; }
+          claude plugin validate "$RUNNER_TEMP/unpacked" --strict
+          claude plugin install this-must-be-the-reel --marketplace "$RUNNER_TEMP/unpacked"
+          gh release create "$tag" "$zip" --target "$GITHUB_SHA" --title "$tag" --generate-notes \
+            --notes "There is nothing to download by hand: [how to get it](https://github.com/$GITHUB_REPOSITORY#readme), and how to update it."

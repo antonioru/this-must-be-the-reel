@@ -1,0 +1,125 @@
+"""The two files the page works on, derived from analysis.json.
+
+scenes.json  (output/analysis) every scene (a passage of the script, as attempted in the recording) with its
+             usable takes; false starts and incomplete attempts are listed apart under `excluded`. Each
+             take carries its own cut and framing: clips (long pauses shortened), shots (where the
+             picture cuts and how each is framed), its automatic speed and its words for the captions
+             (captions.py). With them, the sound the
+             analysis proposes (sound.py), which the edit starts with.
+cut.json     (output/edit) the take and speed of each scene, with the take's shots and words: what the
+             render plays. Automatic until the user saves their own.
+
+Cuts are planned by cuts.py and framed by framing.py, each take on its own, so any take the user
+picks plays exactly as planned. Speed: each take's pace is measured in syllables per second of its
+clips, and every scene is sped up (1x to 1.2x) towards language.pace(), the reference reels'.
+
+Re-running the analysis rewrites scenes.json and the automatic choices (with the shots as now planned), but
+keeps every pick and speed the user saved that still matches a take; if one no longer does, the old cut is
+kept as a backup.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from reel_ir import Analysis, Cut, CutScene, FaceSample, Scene, Scenes, SceneTake, Sound, put, save, select
+
+from . import captions, cuts, framing, language
+from .config import FramingSettings
+
+log = logging.getLogger(__name__)
+
+COMPLETE = 0.85  # share of the scene said for a take to count as complete (as in reel/takes.py)
+MAX_SPEED = 1.2  # inclusive: 1.2 is allowed, 1.21 is not
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def speed_for(pace: float) -> float:
+    """The speed that brings a pace to language.pace(), within 1..MAX_SPEED."""
+    return round(min(MAX_SPEED, max(1.0, language.pace() / pace)), 2) if pace else 1.0
+
+
+def build(a: Analysis, faces: list[FaceSample], env: np.ndarray, fs: FramingSettings, sound: Sound | None = None) -> Scenes:
+    takes = {t.id: t for t in a.takes}
+    words = a.transcript.words
+    marks, seen = cuts.marks(a), framing.Faces(faces)
+    w, h, thr = a.source.width, a.source.height, a.audio.speech_threshold_db
+    scenes = []
+    for g in a.groups:
+        rows = []
+        for c in g.candidates:
+            flags = c.flags + [f for f in takes[c.take].flags if f not in c.flags]
+            clips, plan = cuts.plan(words, c.words[0], c.words[1], env, thr, marks,
+                                    cuts.LAST_END_S if g is a.groups[-1] else cuts.END_S)
+            runtime = sum(b - a for a, b in clips)
+            pace = cuts.syllables(" ".join(x.text for x in words[c.words[0]: c.words[1] + 1])) / runtime
+            speed = speed_for(pace)
+            rows.append(SceneTake(take=c.take, start=c.start, end=c.end, text=c.text, coverage=c.coverage,
+                                  fidelity=c.fidelity, score=c.score, rank=c.rank, criteria=c.criteria,
+                                  pace=round(pace, 2), speed=speed, clips=clips,
+                                  shots=framing.frame(plan, seen, fs, w, h, speed, flags),
+                                  words=captions.words(a, c.words[0], c.words[1], env), flags=flags))
+        flags = g.flags + [r.reason for r in a.review if r.ref in g.sentences]
+        usable = [r for r in rows if r.coverage >= COMPLETE]
+        if not usable:
+            usable = [r for r in rows if takes[r.take].kind != "false_start"] or rows
+            flags.append("no complete take: every take misses part of the script")
+        keep = {r.take for r in usable}
+        excluded = [r for r in rows if r.take not in keep]
+        for r in excluded:
+            r.reason = "false start" if takes[r.take].kind == "false_start" else f"incomplete ({r.coverage:.0%} of the scene)"
+        scenes.append(Scene(id=g.id, paragraphs=g.paragraphs, sentences=g.sentences, script_text=g.script_text,
+                            auto=min(usable, key=lambda r: r.rank).take, takes=usable, excluded=excluded,
+                            flags=flags))
+    return Scenes(generated_at=_now(), analysis="analysis.json", source=a.source, output=framing.OUTPUT,
+                  eye_target=(fs.eye_x, fs.eye_y), pace_target=language.pace(), max_speed=MAX_SPEED, scenes=scenes,
+                  sound=sound or Sound())
+
+
+def _key(x: CutScene | SceneTake) -> tuple[float, ...]:
+    return round(x.start, 2), round(x.end, 2)  # a choice is matched to a take by timing, which survives renumbering
+
+
+def write(a: Analysis, faces: list[FaceSample], env: np.ndarray, fs: FramingSettings, analysis: Path, edit: Path,
+          sound: Sound | None = None) -> Scenes:
+    sc = build(a, faces, env, fs, sound)
+    save(analysis / "scenes.json", sc)
+    path = edit / "cut.json"
+    picks = {s.id: s.auto for s in sc.scenes}
+    speeds: dict[str, float] = {}
+    if path.exists():
+        try:
+            old = Cut.model_validate_json(path.read_text())
+            mine = {_key(c): c for c in old.scenes if c.by == "user" or c.speed_by == "user"}
+        except ValueError:
+            mine = {("unreadable",): None}  # nothing can be kept: back it up below
+        kept = 0
+        for s in sc.scenes:
+            ts = s.takes + s.excluded
+            t = next((t for t in ts if (c := mine.get(_key(t))) and c.by == "user"), None) \
+                or next(t for t in ts if t.take == s.auto)
+            if c := mine.get(_key(t)):
+                picks[s.id] = t.take
+                if c.speed_by == "user" and not 1.0 <= c.speed <= sc.max_speed:
+                    continue  # over today's limit: the automatic speed instead, and a backup below
+                kept += 1
+                if c.speed_by == "user":
+                    speeds[s.id] = c.speed
+        if kept < len(mine):
+            backup = path.with_name(f"cut.{_now().replace(':', '-')}.json")
+            put(path, backup)
+            log.warning("%d of your %d saved choices no longer fit (the take changed, or the speed is over %sx); "
+                        "the old cut is in %s", len(mine) - kept, len(mine), sc.max_speed, backup)
+        elif kept:
+            log.info("kept your %d saved choice(s)", kept)
+    save(path, select(sc, picks, speeds))
+    log.info("%d scenes written to %s and %s (pace target %.1f syllables/s)", len(sc.scenes),
+             analysis / "scenes.json", path, sc.pace_target)
+    return sc

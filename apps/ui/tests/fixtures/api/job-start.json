@@ -1,0 +1,14 @@
+{
+ "kind": "export",
+ "state": "running",
+ "step": null,
+ "progress": null,
+ "detail": null,
+ "started": "2026-12-20T17:58:02+00:00",
+ "ended": null,
+ "error": null,
+ "options": {
+  "size": "4k"
+ },
+ "log": ""
+}

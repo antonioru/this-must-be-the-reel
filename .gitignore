@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+.DS_Store
+.claude/settings.local.json
+# downloaded by `reel download-models`
+apps/pipeline/models/
+# everything a run writes: output/analysis/ (what the analysis found, reports, caches), output/edit/ (the edit), the final videos
+output/
+# what is uploaded in the page: videos, and the texts they were read from
+input/
+# the reels made in the page: their analysis, their edit, their exports
+projects/
+# the packages the page is built with. What `pnpm build` makes, apps/ui/reel_ui/dist/, is kept: the skill then runs without Node
+apps/ui/web/node_modules/
+# the user's own memes, logos and sounds: they are not part of what others get
+library/
+.data/

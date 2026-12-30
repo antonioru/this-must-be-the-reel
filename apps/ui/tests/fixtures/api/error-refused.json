@@ -1,0 +1,11 @@
+{
+ "error": "Not saved. overlays/gull.svg: there is no file overlays/gull.svg in this reel",
+ "code": "refused",
+ "entries": [
+  {
+   "key": "760e0534adfb",
+   "name": "overlays/gull.svg",
+   "error": "there is no file overlays/gull.svg in this reel"
+  }
+ ]
+}

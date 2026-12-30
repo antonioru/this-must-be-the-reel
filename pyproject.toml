@@ -1,0 +1,25 @@
+# One environment for every app and package here, at the versions in uv.lock.
+[project]
+name = "this-must-be-the-reel"
+version = "0"
+requires-python = "==3.13.*"
+dependencies = ["reel-ir", "reel-pipeline", "reel-ui"]
+
+[tool.uv]
+package = false
+# the versions that the app was tested with, those of what the packages bring along too
+constraint-dependencies = [
+    "annotated-types==0.8.0", "click==8.5.1", "numpy==2.5.5", "opencv-python==5.1.0.95", "platformdirs==4.16.0", "pydantic==2.14.4", "pydantic-core==2.50.5",
+    "resvg-py==0.5.0", "scenedetect==0.7.4", "sherpa-onnx==2.0.4", "sherpa-onnx-core==2.0.4", "tqdm==4.70.2", "typing-extensions==4.16.0",
+    "typing-inspection==0.4.5",
+]
+# on a system that these have no ready-made files for, the set-up says so at once: to build them takes a compiler
+no-build-package = ["numpy", "opencv-python", "pydantic-core", "resvg-py", "sherpa-onnx"]
+
+[tool.uv.workspace]
+members = ["packages/ir", "apps/pipeline", "apps/ui"]
+
+[tool.uv.sources]
+reel-ir = { workspace = true }
+reel-pipeline = { workspace = true }
+reel-ui = { workspace = true }

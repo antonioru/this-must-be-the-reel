@@ -1,0 +1,1365 @@
+{
+ "schema_version": "3.0",
+ "generated_at": "2026-12-20T16:46:31+00:00",
+ "analysis": "analysis.json",
+ "source": {
+  "path": "/Users/you/Movies/Reels/harbour-walk.mov",
+  "size_bytes": 812345678,
+  "mtime": 1797000000.0,
+  "duration_s": 312.4,
+  "fps": 25.0,
+  "frame_count": 7810,
+  "width": 1080,
+  "height": 1920,
+  "video_codec": "h264",
+  "pix_fmt": "yuv420p",
+  "audio_codec": "aac",
+  "audio_sample_rate": 48000,
+  "audio_channels": 2,
+  "encoder": null,
+  "creation_time": "2026-12-20T15:58:10Z"
+ },
+ "output": [
+  720,
+  1280
+ ],
+ "eye_target": [
+  0.5,
+  0.38
+ ],
+ "pace_target": 4.1,
+ "max_speed": 1.2,
+ "scenes": [
+  {
+   "id": "G01",
+   "paragraphs": [
+    "P1"
+   ],
+   "sentences": [
+    "P1.S1"
+   ],
+   "script_text": "Every morning I walk down to the harbour before the shops open.",
+   "auto": "T03",
+   "takes": [
+    {
+     "take": "T02",
+     "start": 14.12,
+     "end": 18.8,
+     "text": "Every morning I walk down to the harbour before the shops open.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.82,
+     "rank": 2,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       14.12,
+       18.8
+      ]
+     ],
+     "shots": [
+      {
+       "start": 14.12,
+       "end": 16.0,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 16.0,
+       "end": 18.8,
+       "cut": "split",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "Every",
+       "start": 14.2,
+       "end": 14.57,
+       "heard": null
+      },
+      {
+       "text": "morning",
+       "start": 14.6,
+       "end": 15.07,
+       "heard": null
+      },
+      {
+       "text": "I",
+       "start": 15.1,
+       "end": 15.29,
+       "heard": null
+      },
+      {
+       "text": "walk",
+       "start": 15.32,
+       "end": 15.65,
+       "heard": null
+      },
+      {
+       "text": "down",
+       "start": 15.68,
+       "end": 16.01,
+       "heard": null
+      },
+      {
+       "text": "to",
+       "start": 16.04,
+       "end": 16.28,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 16.31,
+       "end": 16.6,
+       "heard": null
+      },
+      {
+       "text": "harbour",
+       "start": 16.63,
+       "end": 17.09,
+       "heard": null
+      },
+      {
+       "text": "before",
+       "start": 17.12,
+       "end": 17.54,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 17.57,
+       "end": 17.86,
+       "heard": null
+      },
+      {
+       "text": "shops",
+       "start": 17.89,
+       "end": 18.27,
+       "heard": null
+      },
+      {
+       "text": "open.",
+       "start": 18.3,
+       "end": 18.67,
+       "heard": null
+      }
+     ],
+     "flags": [
+      "long pause"
+     ],
+     "reason": null
+    },
+    {
+     "take": "T03",
+     "start": 27.52,
+     "end": 32.2,
+     "text": "Every morning I walk down to the harbour before the shops open.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.93,
+     "rank": 1,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       27.52,
+       32.2
+      ]
+     ],
+     "shots": [
+      {
+       "start": 27.52,
+       "end": 29.4,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 29.4,
+       "end": 30.96,
+       "cut": "split",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 30.96,
+       "end": 32.2,
+       "cut": "beat",
+       "level": "tight",
+       "crop": {
+        "zoom": 1.6,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "Every",
+       "start": 27.6,
+       "end": 27.98,
+       "heard": null
+      },
+      {
+       "text": "morning",
+       "start": 28.01,
+       "end": 28.47,
+       "heard": null
+      },
+      {
+       "text": "I",
+       "start": 28.5,
+       "end": 28.7,
+       "heard": null
+      },
+      {
+       "text": "walk",
+       "start": 28.73,
+       "end": 29.06,
+       "heard": null
+      },
+      {
+       "text": "down",
+       "start": 29.09,
+       "end": 29.42,
+       "heard": null
+      },
+      {
+       "text": "to",
+       "start": 29.45,
+       "end": 29.69,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 29.72,
+       "end": 30.0,
+       "heard": null
+      },
+      {
+       "text": "harbour",
+       "start": 30.03,
+       "end": 30.5,
+       "heard": null
+      },
+      {
+       "text": "before",
+       "start": 30.53,
+       "end": 30.95,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 30.98,
+       "end": 31.26,
+       "heard": null
+      },
+      {
+       "text": "shops",
+       "start": 31.29,
+       "end": 31.67,
+       "heard": null
+      },
+      {
+       "text": "open.",
+       "start": 31.7,
+       "end": 32.07,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    }
+   ],
+   "excluded": [
+    {
+     "take": "T01",
+     "start": 6.0,
+     "end": 7.68,
+     "text": "Every morning I walk",
+     "coverage": 0.36,
+     "fidelity": 1.0,
+     "score": 0.31,
+     "rank": 3,
+     "criteria": {
+      "completeness": 0.36,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       6.0,
+       7.68
+      ]
+     ],
+     "shots": [
+      {
+       "start": 6.0,
+       "end": 7.68,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "Every",
+       "start": 6.1,
+       "end": 6.47,
+       "heard": null
+      },
+      {
+       "text": "morning",
+       "start": 6.5,
+       "end": 6.97,
+       "heard": null
+      },
+      {
+       "text": "I",
+       "start": 7.0,
+       "end": 7.2,
+       "heard": null
+      },
+      {
+       "text": "walk",
+       "start": 7.23,
+       "end": 7.56,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": "false start"
+    }
+   ],
+   "flags": []
+  },
+  {
+   "id": "G02",
+   "paragraphs": [
+    "P2"
+   ],
+   "sentences": [
+    "P2.S1"
+   ],
+   "script_text": "The old ferry leaves at seven, and nobody is ever late for it.",
+   "auto": "T06",
+   "takes": [
+    {
+     "take": "T04",
+     "start": 51.92,
+     "end": 57.6,
+     "text": "The old ferry leaves at seven, and nobody is ever late for it.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.88,
+     "rank": 2,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       51.92,
+       54.32
+      ],
+      [
+       55.04,
+       57.6
+      ]
+     ],
+     "shots": [
+      {
+       "start": 51.92,
+       "end": 54.32,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 55.04,
+       "end": 57.6,
+       "cut": "pause",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "The",
+       "start": 52.0,
+       "end": 52.28,
+       "heard": null
+      },
+      {
+       "text": "old",
+       "start": 52.31,
+       "end": 52.6,
+       "heard": null
+      },
+      {
+       "text": "ferry",
+       "start": 52.63,
+       "end": 53.0,
+       "heard": null
+      },
+      {
+       "text": "leaves",
+       "start": 53.03,
+       "end": 53.45,
+       "heard": null
+      },
+      {
+       "text": "at",
+       "start": 53.48,
+       "end": 53.73,
+       "heard": null
+      },
+      {
+       "text": "seven,",
+       "start": 53.76,
+       "end": 54.18,
+       "heard": null
+      },
+      {
+       "text": "and",
+       "start": 55.11,
+       "end": 55.39,
+       "heard": null
+      },
+      {
+       "text": "nobody",
+       "start": 55.42,
+       "end": 55.84,
+       "heard": null
+      },
+      {
+       "text": "is",
+       "start": 55.87,
+       "end": 56.11,
+       "heard": null
+      },
+      {
+       "text": "ever",
+       "start": 56.14,
+       "end": 56.47,
+       "heard": null
+      },
+      {
+       "text": "late",
+       "start": 56.5,
+       "end": 56.83,
+       "heard": null
+      },
+      {
+       "text": "for",
+       "start": 56.86,
+       "end": 57.15,
+       "heard": null
+      },
+      {
+       "text": "it.",
+       "start": 57.18,
+       "end": 57.46,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    },
+    {
+     "take": "T06",
+     "start": 80.32,
+     "end": 85.08,
+     "text": "The old ferry leaves at seven, and nobody is ever late for it.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.89,
+     "rank": 1,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       80.32,
+       85.08
+      ]
+     ],
+     "shots": [
+      {
+       "start": 80.32,
+       "end": 82.56,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 82.56,
+       "end": 85.08,
+       "cut": "split",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "The",
+       "start": 80.4,
+       "end": 80.69,
+       "heard": null
+      },
+      {
+       "text": "old",
+       "start": 80.72,
+       "end": 81.0,
+       "heard": null
+      },
+      {
+       "text": "ferry",
+       "start": 81.03,
+       "end": 81.41,
+       "heard": null
+      },
+      {
+       "text": "leaves",
+       "start": 81.44,
+       "end": 81.86,
+       "heard": null
+      },
+      {
+       "text": "at",
+       "start": 81.89,
+       "end": 82.13,
+       "heard": null
+      },
+      {
+       "text": "seven,",
+       "start": 82.16,
+       "end": 82.58,
+       "heard": null
+      },
+      {
+       "text": "and",
+       "start": 82.61,
+       "end": 82.89,
+       "heard": null
+      },
+      {
+       "text": "nobody",
+       "start": 82.92,
+       "end": 83.34,
+       "heard": null
+      },
+      {
+       "text": "is",
+       "start": 83.37,
+       "end": 83.61,
+       "heard": null
+      },
+      {
+       "text": "ever",
+       "start": 83.64,
+       "end": 83.97,
+       "heard": null
+      },
+      {
+       "text": "late",
+       "start": 84.0,
+       "end": 84.33,
+       "heard": null
+      },
+      {
+       "text": "for",
+       "start": 84.36,
+       "end": 84.65,
+       "heard": null
+      },
+      {
+       "text": "it.",
+       "start": 84.68,
+       "end": 84.96,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    }
+   ],
+   "excluded": [
+    {
+     "take": "T05",
+     "start": 66.24,
+     "end": 68.92,
+     "text": "The old ferry leaves at seven, and",
+     "coverage": 0.54,
+     "fidelity": 1.0,
+     "score": 0.42,
+     "rank": 3,
+     "criteria": {
+      "completeness": 0.54,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       66.24,
+       68.92
+      ]
+     ],
+     "shots": [
+      {
+       "start": 66.24,
+       "end": 68.92,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "The",
+       "start": 66.3,
+       "end": 66.59,
+       "heard": null
+      },
+      {
+       "text": "old",
+       "start": 66.62,
+       "end": 66.9,
+       "heard": null
+      },
+      {
+       "text": "ferry",
+       "start": 66.93,
+       "end": 67.31,
+       "heard": null
+      },
+      {
+       "text": "leaves",
+       "start": 67.34,
+       "end": 67.76,
+       "heard": null
+      },
+      {
+       "text": "at",
+       "start": 67.79,
+       "end": 68.03,
+       "heard": null
+      },
+      {
+       "text": "seven,",
+       "start": 68.06,
+       "end": 68.48,
+       "heard": null
+      },
+      {
+       "text": "and",
+       "start": 68.51,
+       "end": 68.79,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": "incomplete (54% of the scene)"
+    }
+   ],
+   "flags": [
+    "close call"
+   ]
+  },
+  {
+   "id": "G03",
+   "paragraphs": [
+    "P3"
+   ],
+   "sentences": [
+    "P3.S1"
+   ],
+   "script_text": "So I asked Tidemark how they keep the time without a single clock.",
+   "auto": "T08",
+   "takes": [
+    {
+     "take": "T07",
+     "start": 121.44,
+     "end": 126.36,
+     "text": "So I asked Tidemark how they keep the time without a single clock.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.8,
+     "rank": 2,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       121.44,
+       126.36
+      ]
+     ],
+     "shots": [
+      {
+       "start": 121.44,
+       "end": 122.88,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 122.88,
+       "end": 126.36,
+       "cut": "split",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "So",
+       "start": 121.5,
+       "end": 121.74,
+       "heard": null
+      },
+      {
+       "text": "I",
+       "start": 121.77,
+       "end": 121.97,
+       "heard": null
+      },
+      {
+       "text": "asked",
+       "start": 122.0,
+       "end": 122.37,
+       "heard": null
+      },
+      {
+       "text": "Tidemark",
+       "start": 122.4,
+       "end": 122.91,
+       "heard": null
+      },
+      {
+       "text": "how",
+       "start": 122.94,
+       "end": 123.23,
+       "heard": null
+      },
+      {
+       "text": "they",
+       "start": 123.26,
+       "end": 123.59,
+       "heard": null
+      },
+      {
+       "text": "keep",
+       "start": 123.62,
+       "end": 123.95,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 123.98,
+       "end": 124.26,
+       "heard": null
+      },
+      {
+       "text": "time",
+       "start": 124.29,
+       "end": 124.62,
+       "heard": null
+      },
+      {
+       "text": "without",
+       "start": 124.65,
+       "end": 125.12,
+       "heard": null
+      },
+      {
+       "text": "a",
+       "start": 125.15,
+       "end": 125.34,
+       "heard": null
+      },
+      {
+       "text": "single",
+       "start": 125.37,
+       "end": 125.79,
+       "heard": null
+      },
+      {
+       "text": "clock.",
+       "start": 125.82,
+       "end": 126.24,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    },
+    {
+     "take": "T08",
+     "start": 139.72,
+     "end": 144.32,
+     "text": "So I asked Tidemark how they keep the time without any clock.",
+     "coverage": 1.0,
+     "fidelity": 0.92,
+     "score": 0.87,
+     "rank": 1,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 0.92,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       139.72,
+       144.32
+      ]
+     ],
+     "shots": [
+      {
+       "start": 139.72,
+       "end": 140.64,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 140.64,
+       "end": 141.88,
+       "cut": "beat",
+       "level": "tight",
+       "crop": {
+        "zoom": 1.6,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 141.88,
+       "end": 144.32,
+       "cut": "split",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "So",
+       "start": 139.8,
+       "end": 140.04,
+       "heard": null
+      },
+      {
+       "text": "I",
+       "start": 140.07,
+       "end": 140.27,
+       "heard": null
+      },
+      {
+       "text": "asked",
+       "start": 140.3,
+       "end": 140.67,
+       "heard": null
+      },
+      {
+       "text": "Tidemark",
+       "start": 140.7,
+       "end": 141.21,
+       "heard": null
+      },
+      {
+       "text": "how",
+       "start": 141.24,
+       "end": 141.53,
+       "heard": null
+      },
+      {
+       "text": "they",
+       "start": 141.56,
+       "end": 141.89,
+       "heard": null
+      },
+      {
+       "text": "keep",
+       "start": 141.92,
+       "end": 142.25,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 142.28,
+       "end": 142.56,
+       "heard": null
+      },
+      {
+       "text": "time",
+       "start": 142.59,
+       "end": 142.92,
+       "heard": null
+      },
+      {
+       "text": "without",
+       "start": 142.95,
+       "end": 143.42,
+       "heard": null
+      },
+      {
+       "text": "any",
+       "start": 143.45,
+       "end": 143.73,
+       "heard": null
+      },
+      {
+       "text": "clock.",
+       "start": 143.76,
+       "end": 144.18,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    }
+   ],
+   "excluded": [],
+   "flags": []
+  },
+  {
+   "id": "G04",
+   "paragraphs": [
+    "P4"
+   ],
+   "sentences": [
+    "P4.S1",
+    "P4.S2"
+   ],
+   "script_text": "They look at the gulls. When the gulls land, the ferry goes.",
+   "auto": "T10",
+   "takes": [
+    {
+     "take": "T09",
+     "start": 187.92,
+     "end": 193.36,
+     "text": "They look at the gulls. When the gulls land, the ferry goes.",
+     "coverage": 1.0,
+     "fidelity": 1.0,
+     "score": 0.79,
+     "rank": 2,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 1.0,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       187.92,
+       189.84
+      ],
+      [
+       190.56,
+       193.36
+      ]
+     ],
+     "shots": [
+      {
+       "start": 187.92,
+       "end": 189.84,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 190.56,
+       "end": 193.36,
+       "cut": "pause",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "They",
+       "start": 188.0,
+       "end": 188.33,
+       "heard": null
+      },
+      {
+       "text": "look",
+       "start": 188.36,
+       "end": 188.69,
+       "heard": null
+      },
+      {
+       "text": "at",
+       "start": 188.72,
+       "end": 188.96,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 188.99,
+       "end": 189.28,
+       "heard": null
+      },
+      {
+       "text": "gulls.",
+       "start": 189.31,
+       "end": 189.73,
+       "heard": null
+      },
+      {
+       "text": "When",
+       "start": 190.66,
+       "end": 190.99,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 191.02,
+       "end": 191.3,
+       "heard": null
+      },
+      {
+       "text": "gulls",
+       "start": 191.33,
+       "end": 191.71,
+       "heard": null
+      },
+      {
+       "text": "land,",
+       "start": 191.74,
+       "end": 192.11,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 192.14,
+       "end": 192.43,
+       "heard": null
+      },
+      {
+       "text": "ferry",
+       "start": 192.46,
+       "end": 192.83,
+       "heard": null
+      },
+      {
+       "text": "goes.",
+       "start": 192.86,
+       "end": 193.24,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    },
+    {
+     "take": "T10",
+     "start": 214.6,
+     "end": 220.08,
+     "text": "They look at the gulls. When the girls land, the ferry goes.",
+     "coverage": 1.0,
+     "fidelity": 0.97,
+     "score": 0.91,
+     "rank": 1,
+     "criteria": {
+      "completeness": 1.0,
+      "wording": 0.97,
+      "delivery": 0.84
+     },
+     "pace": 3.8,
+     "speed": 1.08,
+     "clips": [
+      [
+       214.6,
+       216.56
+      ],
+      [
+       217.28,
+       220.08
+      ]
+     ],
+     "shots": [
+      {
+       "start": 214.6,
+       "end": 216.56,
+       "cut": "start",
+       "level": "medium",
+       "crop": {
+        "zoom": 1.0,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": null,
+       "zoom_from": null,
+       "note": ""
+      },
+      {
+       "start": 217.28,
+       "end": 220.08,
+       "cut": "pause",
+       "level": "close",
+       "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.46
+       },
+       "crop_end": {
+        "zoom": 1.625,
+        "x": 0.5,
+        "y": 0.44
+       },
+       "zoom_from": 218.68,
+       "note": ""
+      }
+     ],
+     "words": [
+      {
+       "text": "They",
+       "start": 214.7,
+       "end": 215.03,
+       "heard": null
+      },
+      {
+       "text": "look",
+       "start": 215.06,
+       "end": 215.39,
+       "heard": null
+      },
+      {
+       "text": "at",
+       "start": 215.42,
+       "end": 215.66,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 215.69,
+       "end": 215.98,
+       "heard": null
+      },
+      {
+       "text": "gulls.",
+       "start": 216.01,
+       "end": 216.43,
+       "heard": null
+      },
+      {
+       "text": "When",
+       "start": 217.36,
+       "end": 217.69,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 217.72,
+       "end": 218.0,
+       "heard": null
+      },
+      {
+       "text": "gulls",
+       "start": 218.03,
+       "end": 218.41,
+       "heard": "girls"
+      },
+      {
+       "text": "land,",
+       "start": 218.44,
+       "end": 218.81,
+       "heard": null
+      },
+      {
+       "text": "the",
+       "start": 218.84,
+       "end": 219.13,
+       "heard": null
+      },
+      {
+       "text": "ferry",
+       "start": 219.16,
+       "end": 219.53,
+       "heard": null
+      },
+      {
+       "text": "goes.",
+       "start": 219.56,
+       "end": 219.94,
+       "heard": null
+      }
+     ],
+     "flags": [],
+     "reason": null
+    }
+   ],
+   "excluded": [],
+   "flags": []
+  }
+ ],
+ "sound": {
+  "by": "auto",
+  "highpass": 85.0,
+  "low_freq": 200.0,
+  "low_gain": 1.5,
+  "mid_freq": 3000.0,
+  "mid_gain": -2.0,
+  "mid_q": 1.0,
+  "high_freq": 6000.0,
+  "high_gain": 2.5,
+  "gate_threshold": -48.0,
+  "gate_range": -12.0,
+  "threshold": -28.0,
+  "ratio": 2.5,
+  "attack": 20.0,
+  "release": 250.0,
+  "loudness": -15.5
+ }
+}

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "reel-pipeline"
+version = "0.1.0"
+description = "Analyses a multi-take talking-head recording: takes, scenes, eye-centred framing and speeds"
+requires-python = ">=3.12"
+# Also needs reel-ir (packages/ir), which is not on PyPI: the root pyproject.toml installs it beside this one.
+dependencies = [
+    "numpy>=2.5",
+    "opencv-python>=5.1",
+    "pydantic>=2.14,<3",
+    "resvg-py>=0.5,<0.6",
+    "scenedetect>=0.7.4,<0.8",
+    "sherpa-onnx>=2.0.4",
+]
+
+[project.scripts]
+reel = "reel_pipeline.__main__:main"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "reel_pipeline"

@@ -1,0 +1,679 @@
+{
+ "rev": "3c6598c62c7a",
+ "overlays": [
+  {
+   "key": "9694d86b945b",
+   "entry": {
+    "words": "Every morning",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": null,
+    "until": "cut",
+    "enter": "slide-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "user",
+    "note": "The sun comes up over the water: it is early.",
+    "position": "above",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.4,
+    "type": "icon",
+    "asset": "overlays/sunrise.svg",
+    "confetti": false
+   }
+  },
+  {
+   "key": "8e39323db582",
+   "entry": {
+    "words": "leaves at seven",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": null,
+    "until": "cut",
+    "enter": "fade-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "auto",
+    "note": "The hour, as they say it.",
+    "position": "above",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.34,
+    "type": "text",
+    "text": "7:00"
+   }
+  },
+  {
+   "key": "b9bf1508f2ca",
+   "entry": {
+    "words": "nobody is ever late",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": null,
+    "until": "scene",
+    "enter": "slide-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.0,
+    "by": "auto",
+    "note": "A cat that will not get up: the opposite of a town that is never late.",
+    "type": "meme",
+    "asset": "overlays/sleepy-cat.gif",
+    "layout": "top-half"
+   }
+  },
+  {
+   "key": "f2e0c2c40923",
+   "entry": {
+    "words": "Tidemark",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": 1.4,
+    "until": null,
+    "enter": "slide-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "user",
+    "note": "Added by hand.",
+    "position": "above",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.5,
+    "type": "text",
+    "text": "Tidemark"
+   }
+  },
+  {
+   "key": "7a0388d2e787",
+   "entry": {
+    "words": "a single clock",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": 1.6,
+    "until": null,
+    "enter": "slide-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "user",
+    "note": "A clock with no hands.",
+    "position": "above",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.3,
+    "type": "icon",
+    "asset": "overlays/clock.svg",
+    "confetti": false
+   }
+  },
+  {
+   "key": "760e0534adfb",
+   "entry": {
+    "words": "look at the gulls",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": null,
+    "until": "cut",
+    "enter": "slide-in",
+    "side": "left",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "user",
+    "note": "One gull, looking back at you.",
+    "position": "tracking",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.3,
+    "type": "icon",
+    "asset": "overlays/gull.svg",
+    "confetti": false
+   }
+  },
+  {
+   "key": "38a2034c52f0",
+   "entry": {
+    "words": "the ferry goes",
+    "nth": 1,
+    "event": "start",
+    "at": null,
+    "dur": 1.2,
+    "until": null,
+    "enter": "slide-in",
+    "side": "right",
+    "enter_dur": 0.4,
+    "exit_dur": 0.2,
+    "by": "auto",
+    "note": "The ferry leaves on the last words.",
+    "position": "above",
+    "path": [],
+    "offset": [
+     0.0,
+     0.0
+    ],
+    "width": 0.45,
+    "type": "icon",
+    "asset": "overlays/ferry.png",
+    "confetti": true
+   }
+  }
+ ],
+ "effects": [
+  {
+   "key": "f116066e38b9",
+   "entry": {
+    "asset": "sfx/soft-wave.mp3",
+    "at": null,
+    "overlay": null,
+    "words": null,
+    "scene": "G01",
+    "nth": 1,
+    "event": "start",
+    "offset": 0.0,
+    "dur": 3.0,
+    "volume": -22.0,
+    "fade_in": 0.3,
+    "fade_out": 0.8,
+    "play": "once",
+    "by": "user",
+    "note": "The sea, far away, under the first line."
+   }
+  },
+  {
+   "key": "d1551c20fba0",
+   "entry": {
+    "asset": "sfx/whoosh.wav",
+    "at": null,
+    "overlay": "7:00",
+    "words": null,
+    "scene": null,
+    "nth": 1,
+    "event": "start",
+    "offset": 0.0,
+    "dur": null,
+    "volume": -16.0,
+    "fade_in": 0.0,
+    "fade_out": 0.0,
+    "play": "once",
+    "by": "auto",
+    "note": "As the hour comes in."
+   }
+  },
+  {
+   "key": "5012fe497be7",
+   "entry": {
+    "asset": "sfx/blip.wav",
+    "at": null,
+    "overlay": null,
+    "words": "Tidemark",
+    "scene": null,
+    "nth": 1,
+    "event": "start",
+    "offset": -0.05,
+    "dur": null,
+    "volume": -14.0,
+    "fade_in": 0.0,
+    "fade_out": 0.0,
+    "play": "once",
+    "by": "user",
+    "note": "Added by hand."
+   }
+  },
+  {
+   "key": "926e841fd636",
+   "entry": {
+    "asset": "sfx/ferry-bell.wav",
+    "at": null,
+    "overlay": "overlays/ferry.png",
+    "words": null,
+    "scene": null,
+    "nth": 1,
+    "event": "landed",
+    "offset": 0.0,
+    "dur": null,
+    "volume": -12.0,
+    "fade_in": 0.0,
+    "fade_out": 0.0,
+    "play": "once",
+    "by": "auto",
+    "note": "The ferry's bell, made for this reel. Nobody has heard it yet."
+   }
+  }
+ ],
+ "removed": {
+  "overlays": [
+   {
+    "key": "97ae0b197924",
+    "entry": {
+     "words": null,
+     "nth": 1,
+     "event": "start",
+     "at": 216.1,
+     "dur": 1.5,
+     "until": null,
+     "enter": "slide-in",
+     "side": "left",
+     "enter_dur": 0.4,
+     "exit_dur": 0.2,
+     "by": "auto",
+     "note": "A flag in the hand that points at the sea.",
+     "position": "above",
+     "path": [
+      [
+       216.1,
+       0.3,
+       0.6
+      ],
+      [
+       216.9,
+       0.42,
+       0.55
+      ]
+     ],
+     "offset": [
+      0.05,
+      -0.1
+     ],
+     "width": 0.3,
+     "type": "icon",
+     "asset": "overlays/flag.svg",
+     "confetti": false
+    }
+   }
+  ],
+  "effects": [
+   {
+    "key": "dd919ceefeaf",
+    "entry": {
+     "asset": "sfx/drum-loop.wav",
+     "at": 140.5,
+     "overlay": null,
+     "words": null,
+     "scene": null,
+     "nth": 1,
+     "event": "start",
+     "offset": 0.0,
+     "dur": 4.0,
+     "volume": -24.0,
+     "fade_in": 0.0,
+     "fade_out": 0.0,
+     "play": "loop",
+     "by": "auto",
+     "note": "A drum under the question."
+    }
+   }
+  ]
+ },
+ "check": {
+  "made_at": "2026-12-20T17:58:40+00:00",
+  "cut_saved_at": "2026-12-20T17:05:12+00:00",
+  "ok": false,
+  "refused": [
+   {
+    "key": "760e0534adfb",
+    "name": "overlays/gull.svg",
+    "error": "there is no file overlays/gull.svg in this reel"
+   }
+  ],
+  "left_out": [
+   {
+    "key": "7a0388d2e787",
+    "name": "overlays/clock.svg",
+    "why": "'a single clock' is not said in the reel, or only as it ends"
+   }
+  ],
+  "warnings": [
+   {
+    "key": "b9bf1508f2ca",
+    "text": "Already used in Window garden."
+   }
+  ],
+  "overlays": [
+   {
+    "key": "9694d86b945b",
+    "start": 0.0,
+    "end": 1.76,
+    "frame": "check/9694d86b945b.jpg",
+    "frame_end": null,
+    "track": [
+     [
+      0.0,
+      0.5,
+      0.16,
+      0.4,
+      0.18,
+      0.0
+     ]
+    ],
+    "media": "check/9694d86b945b.png"
+   },
+   {
+    "key": "8e39323db582",
+    "start": 5.36,
+    "end": 6.56,
+    "frame": "check/8e39323db582.jpg",
+    "frame_end": null,
+    "track": [
+     [
+      5.36,
+      0.5,
+      0.16,
+      0.34,
+      0.153,
+      0.0
+     ]
+    ],
+    "media": "check/8e39323db582.png"
+   },
+   {
+    "key": "b9bf1508f2ca",
+    "start": 6.92,
+    "end": 8.92,
+    "frame": "check/b9bf1508f2ca.jpg",
+    "frame_end": "check/b9bf1508f2ca-end.jpg",
+    "track": [
+     [
+      6.92,
+      0.5,
+      0.25,
+      1.0,
+      0.5,
+      0.28
+     ]
+    ],
+    "media": null
+   },
+   {
+    "key": "f2e0c2c40923",
+    "start": 9.76,
+    "end": 11.16,
+    "frame": null,
+    "frame_end": null,
+    "track": [
+     [
+      9.76,
+      0.5,
+      0.16,
+      0.5,
+      0.225,
+      0.0
+     ]
+    ],
+    "media": "check/f2e0c2c40923.png"
+   },
+   {
+    "key": "38a2034c52f0",
+    "start": 16.24,
+    "end": 17.32,
+    "frame": "check/38a2034c52f0.jpg",
+    "frame_end": null,
+    "track": [
+     [
+      16.24,
+      0.5,
+      0.16,
+      0.45,
+      0.203,
+      0.0
+     ]
+    ],
+    "media": "check/38a2034c52f0.png"
+   }
+  ],
+  "sounds": [
+   {
+    "key": "f116066e38b9",
+    "start": 0.0,
+    "end": 3.0,
+    "frame": null,
+    "frame_end": null,
+    "track": [],
+    "media": "check/f116066e38b9.wav"
+   },
+   {
+    "key": "d1551c20fba0",
+    "start": 5.36,
+    "end": 5.98,
+    "frame": null,
+    "frame_end": null,
+    "track": [],
+    "media": "check/d1551c20fba0.wav"
+   },
+   {
+    "key": "5012fe497be7",
+    "start": 9.78,
+    "end": 10.02,
+    "frame": null,
+    "frame_end": null,
+    "track": [],
+    "media": "check/5012fe497be7.wav"
+   },
+   {
+    "key": "926e841fd636",
+    "start": 16.56,
+    "end": 17.32,
+    "frame": null,
+    "frame_end": null,
+    "track": [],
+    "media": "check/926e841fd636.wav"
+   }
+  ],
+  "lines": [
+   {
+    "scene": "G01",
+    "start": 0.074,
+    "end": 1.759,
+    "text": "Every morning I walk down"
+   },
+   {
+    "scene": "G01",
+    "start": 1.787,
+    "end": 3.176,
+    "text": "to the harbour before"
+   },
+   {
+    "scene": "G01",
+    "start": 3.204,
+    "end": 4.213,
+    "text": "the shops open."
+   },
+   {
+    "scene": "G02",
+    "start": 4.394,
+    "end": 6.413,
+    "text": "The old ferry leaves at seven,"
+   },
+   {
+    "scene": "G02",
+    "start": 6.625,
+    "end": 8.801,
+    "text": "and nobody is ever late for it."
+   },
+   {
+    "scene": "G03",
+    "start": 8.994,
+    "end": 9.8,
+    "text": "So I asked"
+   },
+   {
+    "scene": "G03",
+    "start": 9.827,
+    "end": 10.929,
+    "text": "Tidemark how they"
+   },
+   {
+    "scene": "G03",
+    "start": 10.957,
+    "end": 13.05,
+    "text": "keep the time without any clock."
+   },
+   {
+    "scene": "G04",
+    "start": 13.247,
+    "end": 14.751,
+    "text": "They look at the gulls."
+   },
+   {
+    "scene": "G04",
+    "start": 14.95,
+    "end": 17.193,
+    "text": "When the gulls land, the ferry goes."
+   }
+  ],
+  "amount": {
+   "overlays": 5,
+   "seconds": 17.32,
+   "every_s": 3.5,
+   "on_screen": 0.43,
+   "alone": [
+    [
+     11.16,
+     16.24
+    ]
+   ]
+  }
+ },
+ "check_stale": false,
+ "report": {
+  "made_at": "2026-12-20T17:33:40+00:00",
+  "icons": "hand",
+  "minutes": 13.2,
+  "summary": "I drew five pictures and made one sound. The ferry and its bell close the reel; the middle is left quiet, so that the question is heard.",
+  "added": [
+   {
+    "key": "9694d86b945b",
+    "kind": "overlay",
+    "name": "overlays/sunrise.svg",
+    "note": "The sun comes up over the water: it is early.",
+    "made_by": "make/icons.py"
+   },
+   {
+    "key": "8e39323db582",
+    "kind": "overlay",
+    "name": "7:00",
+    "note": "The hour, as they say it.",
+    "made_by": null
+   },
+   {
+    "key": "b9bf1508f2ca",
+    "kind": "overlay",
+    "name": "overlays/sleepy-cat.gif",
+    "note": "A cat that will not get up: the opposite of a town that is never late.",
+    "made_by": null
+   },
+   {
+    "key": "7a0388d2e787",
+    "kind": "overlay",
+    "name": "overlays/clock.svg",
+    "note": "A clock with no hands.",
+    "made_by": "make/icons.py"
+   },
+   {
+    "key": "760e0534adfb",
+    "kind": "overlay",
+    "name": "overlays/gull.svg",
+    "note": "One gull, looking back at you.",
+    "made_by": "make/icons.py"
+   },
+   {
+    "key": "38a2034c52f0",
+    "kind": "overlay",
+    "name": "overlays/ferry.png",
+    "note": "The ferry leaves on the last words.",
+    "made_by": "make/ferry.py"
+   },
+   {
+    "key": "97ae0b197924",
+    "kind": "overlay",
+    "name": "overlays/flag.svg",
+    "note": "A flag in the hand that points at the sea.",
+    "made_by": "make/icons.py"
+   },
+   {
+    "key": "f116066e38b9",
+    "kind": "sound",
+    "name": "sfx/soft-wave.mp3",
+    "note": "The sea, far away, under the first line.",
+    "made_by": null
+   },
+   {
+    "key": "d1551c20fba0",
+    "kind": "sound",
+    "name": "sfx/whoosh.wav",
+    "note": "As the hour comes in.",
+    "made_by": null
+   },
+   {
+    "key": "926e841fd636",
+    "kind": "sound",
+    "name": "sfx/ferry-bell.wav",
+    "note": "The ferry's bell, made for this reel. Nobody has heard it yet.",
+    "made_by": "make/bell.py"
+   },
+   {
+    "key": "dd919ceefeaf",
+    "kind": "sound",
+    "name": "sfx/drum-loop.wav",
+    "note": "A drum under the question.",
+    "made_by": null
+   }
+  ],
+  "refused": [
+   {
+    "key": "a6cc7d043196",
+    "name": "overlays/harp.svg",
+    "error": "overlays/harp.svg is not a picture that can be read"
+   }
+  ],
+  "asks": [
+   {
+    "kind": "logo",
+    "name": "Tidemark's logo",
+    "why": "It is named, and library/logos/ does not have it.",
+    "words": "I asked Tidemark"
+   },
+   {
+    "kind": "meme",
+    "name": "Man looks at his bare wrist",
+    "why": "It would fit a town with no clocks better than the drawing.",
+    "words": "without any clock"
+   },
+   {
+    "kind": "sound",
+    "name": "Gulls",
+    "why": "No sound of the library has gulls in it.",
+    "words": null
+   }
+  ],
+  "warnings": [
+   "An entry of yours was changed by the run: it was left as you had it."
+  ],
+  "replaced": 0,
+  "kept": 1
+ },
+ "seconds": 17.32
+}

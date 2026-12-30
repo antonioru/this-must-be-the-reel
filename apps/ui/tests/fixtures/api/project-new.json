@@ -1,0 +1,25 @@
+{
+ "slug": "first-bread",
+ "name": "First bread",
+ "duration_s": 184.2,
+ "changed_at": "2026-12-20T17:52:40+00:00",
+ "problem": null,
+ "stages": {
+  "analysis": {
+   "state": "ready",
+   "note": "Not analysed yet"
+  },
+  "scenes": {
+   "state": "blocked",
+   "note": "The analysis has not run yet."
+  },
+  "creative": {
+   "state": "blocked",
+   "note": "Save the scenes first."
+  },
+  "export": {
+   "state": "blocked",
+   "note": "Save the scenes first."
+  }
+ }
+}

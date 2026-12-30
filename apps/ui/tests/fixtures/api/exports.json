@@ -1,0 +1,98 @@
+{
+ "open": [
+  {
+   "code": "script",
+   "text": "The script was never confirmed",
+   "stage": "analysis"
+  },
+  {
+   "code": "not_reviewed",
+   "text": "3 proposals not reviewed",
+   "stage": "creative"
+  },
+  {
+   "code": "left_out",
+   "text": "1 icon lost its moment: \"clock.svg\"",
+   "stage": "creative"
+  }
+ ],
+ "exports": [
+  {
+   "file": "reel-1080-20261220-184931.mp4",
+   "size": "1080",
+   "made_at": "2026-12-20T17:50:22+00:00",
+   "bytes": 18402117,
+   "stale": false,
+   "srt": "reel-1080-20261220-184931.srt",
+   "cover": "reel-1080-20261220-184931.jpg",
+   "captions": {
+    "words": 49,
+    "heard": 47,
+    "to_check": [
+     {
+      "at": 9.78,
+      "text": "\"Tidemark how\": captioned \"tidemark\", heard \"tide mark\" in the reel; the recording's transcription heard it as captioned"
+     },
+     {
+      "at": 14.9,
+      "text": "\"When the gulls\": captioned \"gulls\", heard \"girls\" in the reel; the recording's transcription heard \"girls\" for \"gulls\""
+     }
+    ]
+   }
+  },
+  {
+   "file": "reel-4k-20261220-181002.mp4",
+   "size": "4k",
+   "made_at": "2026-12-20T17:11:20+00:00",
+   "bytes": 61230944,
+   "stale": true,
+   "srt": "reel-4k-20261220-181002.srt",
+   "cover": null,
+   "captions": null
+  }
+ ],
+ "preview": {
+  "file": "reel.mp4",
+  "size": "preview",
+  "made_at": "2026-12-20T17:38:09+00:00",
+  "bytes": 7911300,
+  "stale": true,
+  "srt": "reel.srt",
+  "cover": null,
+  "captions": {
+   "words": 49,
+   "heard": 48,
+   "to_check": [
+    {
+     "at": 9.78,
+     "text": "\"Tidemark how\": captioned \"tidemark\", heard \"tide mark\" in the reel; the recording's transcription heard it as captioned"
+    }
+   ]
+  }
+ },
+ "credits": [
+  {
+   "file": "ferry-bell.wav",
+   "licence": "none",
+   "text": ""
+  },
+  {
+   "file": "blip.wav",
+   "licence": "own",
+   "text": ""
+  },
+  {
+   "file": "soft-wave.mp3",
+   "licence": "credit",
+   "text": "\"Soft wave\" by Example Sounds (CC BY 4.0)"
+  },
+  {
+   "file": "whoosh.wav",
+   "licence": "unknown",
+   "text": ""
+  }
+ ],
+ "pictures": [
+  "sleepy-cat.gif"
+ ]
+}
