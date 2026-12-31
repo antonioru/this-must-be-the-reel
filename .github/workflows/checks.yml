@@ -99,7 +99,7 @@ jobs:
       - run: npx --yes pnpm@12 test
       - run: npx --yes pnpm@12 build && git diff --exit-code # what people get is what the sources make
 
-  release: # when plugin.json on main has a version that is not out yet. docs/marketplace.json, which people install from, points to the newest one's zip
+  release: # when plugin.json on main has a version that is not out yet. README.md and docs/marketplace.json lead to the newest one's zip
     if: github.ref == 'refs/heads/main'
     needs: [app, page]
     runs-on: ubuntu-latest
@@ -120,4 +120,4 @@ jobs:
           claude plugin validate "$RUNNER_TEMP/unpacked" --strict
           claude plugin install this-must-be-the-reel --marketplace "$RUNNER_TEMP/unpacked"
           gh release create "$tag" "$zip" --target "$GITHUB_SHA" --title "$tag" --generate-notes \
-            --notes "There is nothing to download by hand: [how to get it](https://github.com/$GITHUB_REPOSITORY#readme), and how to update it."
+            --notes "Download this-must-be-the-reel.zip below, leave it zipped, and give it to Claude: [how](https://github.com/$GITHUB_REPOSITORY#get-it-in-three-steps-no-tech-skills-needed)."

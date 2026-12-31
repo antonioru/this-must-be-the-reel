@@ -26,6 +26,9 @@ An editor with four steps, Upload, Scenes, Creative and Export, in the pane besi
 what the user wants beyond the buttons, they write here, and you do it in the page. You are the only Claude there is for it. They may know
 nothing of video or of computers. Speak of steps and buttons, not of servers, commands or files.
 
+It opens only in Claude Code, on the user's own computer. In the Claude app's normal chat, in Cowork and in a cloud session, run nothing of this skill. Tell
+them where it opens: in the app's tab **Code**, in a new chat with **Local** chosen under the box, when they write "Open the reel editor" there.
+
 If your task is to run `tell ideas`, you are a helper: read "The commands", do what you were told, and leave the rest of this skill alone.
 
 ## The commands
@@ -148,10 +151,15 @@ protection off is for them alone to decide: never do it for them, nor advise it.
 
 ## Update it
 
-Run `claude plugin marketplace update effortless`, then `claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that
-runs this conversation, as another one on this computer can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell
-`& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about each of the two: tell them before that they can allow it. An editor that is open stays
-as it was, until it gets a new start.
+Mostly they gave it to Claude as a file, and do that again. First they quit Claude and open it again, as [a new start](#a-new-start) says. Then they
+download https://github.com/antonioru/this-must-be-the-reel/releases/latest/download/this-must-be-the-reel.zip, and leave it zipped. In the app they
+click **Plugins** at the side (or **Customize**, then **Plugins**), **Add**, **Upload plugin**, and choose that file. If the app asks, they choose
+**Replace**. The new version is there in the next chat.
+
+Only if `${CLAUDE_PLUGIN_DATA}` ends in `-effortless`, a command installed it, and you update it: run `claude plugin marketplace update effortless`,
+then `claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that runs this conversation, as another one on this
+computer can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell `& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about each of the two:
+tell them before that they can allow it. An editor that is open stays as it was, until it gets a new start.
 
 ## A new start
 
