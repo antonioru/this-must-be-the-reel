@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "take-picker",
+      "name": "editor",
       "runtimeExecutable": ".venv/bin/reel-ui",
       "runtimeArgs": ["--port", "8766", "--no-browser"],
       "port": 8766

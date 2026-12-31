@@ -1,5 +1,5 @@
-// What the server and the page send each other (roadmap/dev/00-contracts.md, C6 and C10). The second half mirrors the
-// Pydantic models of packages/ir/reel_ir/__init__.py field for field: a change there is a change here. The server writes
+// What the server and the page send each other (docs/contracts.md, C6 and C10). The second half mirrors the
+// Pydantic models of packages/ir/reel_ir field for field: a change there is a change here. The server writes
 // every field out, null where there is none.
 
 // ---------- jobs (C6) ----------

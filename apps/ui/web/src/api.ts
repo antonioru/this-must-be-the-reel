@@ -1,4 +1,4 @@
-// The server's routes (roadmap/dev/00-contracts.md, C10), one function each. All throw ApiError.
+// The server's routes (docs/contracts.md, C10), one function each. All throw ApiError.
 import type {
   ApiFailure, Card, Color, ColorTables, Cover, CoverState, Creative, CreativeSave, Cut, CutSave, Detail, Exports, Job, Jobs, Kind,
   LibraryFile, Links, NewProject, Projects, RecordingCheck, Refused, Said, Scenes, Script, Shots, Sound, SoundLevel, Told,

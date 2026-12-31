@@ -1,8 +1,11 @@
-"""A newspaper article for the split screen: who published it, its headline and a few of its words, on a page over the top half of the
+"""A newspaper article for the split screen.
+
+It shows who published it, its headline and a few of its words, on a page over the top half of the
 frame, with a marker that goes over the words that matter.
 
-It is a picture over the top half like any other (OVERLAYS.md, Memes): a PNG that moves once and then stays, drawn here one time and
-kept in the edit. What it shows is a quotation: `source` lets no word through that the article does not have.
+It is a picture over the top half like any other (OVERLAYS.md, Memes): a PNG that moves once and
+then stays, drawn here one time and kept in the edit. What it shows is a quotation: `source` lets
+no word through that the article does not have.
 """
 
 from __future__ import annotations
@@ -19,18 +22,33 @@ from pydantic import Field
 from reel_ir import Model, system
 
 from . import captions
-from .overlays import _cover, _svg
+from .overlays import cover_area, draw_svg
 
 W, H = 1080, 960  # the top half of a frame 1080 px wide; all sizes below are of this page
-CARD, PAD, TALLEST, MIDDLE = 972, 54, 840, 470  # the caption lies on the lower edge: the card ends above it
+# the caption lies on the lower edge: the card ends above it
+CARD, PAD, TALLEST, MIDDLE = 972, 54, 840, 470
 WIDE = CARD - 2 * PAD
-SIZES = range(84, 48, -2)  # of the words that carry the marker: as large as fits. Below that nobody reads them on a phone
-INK, GREY, YELLOW, PLAIN = "#1a1a1a", "#6b6b6b", (77, 225, 255), (75, 160, 245)  # the last two as OpenCV has them: blue first
-WAIT_MS, STEP_MS, SPEED = 500, 40, 1400  # the marker starts once the page is in place, and goes this many px a second
-# Georgia, by its weights, where macOS and Windows have it. Elsewhere the captions' font, which is always there
-GEORGIA = [{400: f"{at}.ttf", 700: f"{at}{bold}.ttf"} for at, bold in (("/System/Library/Fonts/Supplemental/Georgia", " Bold"), ("C:/Windows/Fonts/georgia", "b"))]
-FONTS = next((f for f in GEORGIA if all(Path(x).is_file() for x in f.values())), {400: str(captions.FONT), 700: str(captions.FONT)})
-FAMILY, ASCENT = ("Georgia", 0.917) if FONTS in GEORGIA else ("Geist", 1.005)  # of its em: OpenCV sizes a font by it, and an SVG by the em
+# of the words that carry the marker: as large as fits. Below that nobody reads them on a phone
+SIZES = range(84, 48, -2)
+# the last two as OpenCV has them: blue first
+INK, GREY, YELLOW, PLAIN = "#1a1a1a", "#6b6b6b", (77, 225, 255), (75, 160, 245)
+# the marker starts once the page is in place, and goes this many px a second
+WAIT_MS, STEP_MS, SPEED = 500, 40, 1400
+# Georgia, by its weights, where macOS and Windows have it. Elsewhere the captions' font, which is
+# always there
+GEORGIA = [
+    {400: f"{at}.ttf", 700: f"{at}{bold}.ttf"}
+    for at, bold in (
+        ("/System/Library/Fonts/Supplemental/Georgia", " Bold"),
+        ("C:/Windows/Fonts/georgia", "b"),
+    )
+]
+FONTS = next(
+    (f for f in GEORGIA if all(Path(x).is_file() for x in f.values())),
+    {400: str(captions.FONT), 700: str(captions.FONT)},
+)
+# of its em: OpenCV sizes a font by it, and an SVG by the em
+FAMILY, ASCENT = ("Georgia", 0.917) if FONTS in GEORGIA else ("Geist", 1.005)
 
 
 class Article(Model):
@@ -49,26 +67,51 @@ def _plain(text: str) -> str:
 
 
 def source(a: Article, pages: dict[str, str], own: str = "") -> str:
-    """The address of the page that has all these words, or "" when the user wrote them (own). A ValueError says which are nowhere."""
-    said = [x for x in (a.outlet, a.headline, *re.split(r"\[?(?:…|\.{3})\]?", a.excerpt)) if _plain(x).strip()]
-    missing = {url: [x for x in said if _plain(x) not in _plain(text) + _plain(own)] for url, text in {**pages, "": ""}.items()}
+    """The address of the page that has all these words, or "" when the user wrote them (own).
+
+    A ValueError says which are nowhere.
+    """
+    said = [
+        x
+        for x in (a.outlet, a.headline, *re.split(r"\[?(?:…|\.{3})\]?", a.excerpt))
+        if _plain(x).strip()
+    ]
+    missing = {
+        url: [x for x in said if _plain(x) not in _plain(text) + _plain(own)]
+        for url, text in {**pages, "": ""}.items()
+    }
     url = min(missing, key=lambda u: len(missing[u]))
     if not (pages.get(url, "") + own).strip():
-        raise ValueError(f"there are no words to quote from {url or 'without its link'}: ask for the article first, and do what its answer says")
+        raise ValueError(
+            f"there are no words to quote from {url or 'without its link'}: ask for the article "
+            "first, and do what its answer says"
+        )
     if missing[url]:
-        raise ValueError(f"not in the article word for word: {missing[url][0]!r}. Copy it from there as it stands, with … where words are left out")
+        raise ValueError(
+            f"not in the article word for word: {missing[url][0]!r}. Copy it from there as it "
+            "stands, with … where words are left out"
+        )
     return url
 
 
 @cache
 def _wide(words: str, weight: int) -> float:
     """How wide they are set, in ems."""
-    return cv2.getTextSize((0, 0), words, (0, 0), cv2.FontFace(system.plain(FONTS[weight])), round(1000 * ASCENT))[2] / 1000
+    return (
+        cv2.getTextSize(
+            (0, 0), words, (0, 0), cv2.FontFace(system.plain(FONTS[weight])), round(1000 * ASCENT)
+        )[2]
+        / 1000
+    )
 
 
 def _lines(text: str, size: float, weight: int) -> list[list[tuple[int, str, float]]]:
-    """The text in lines as wide as the card: of each word, where it is in the text, itself, and its x."""
-    lines, x = [[]], 0.0
+    """The text in lines as wide as the card.
+
+    Of each word: where it is in the text, itself, and its x.
+    """
+    lines: list[list[tuple[int, str, float]]] = [[]]
+    x = 0.0
     for m in re.finditer(r"\S+", text):
         wide = _wide(m[0], weight) * size
         if lines[-1] and x + wide > WIDE:
@@ -80,17 +123,29 @@ def _lines(text: str, size: float, weight: int) -> list[list[tuple[int, str, flo
 
 
 def draw(a: Article, behind: Path | None = None) -> bytes:
-    """The page as a PNG that moves: the marker goes over the highlight, once. behind: the picture that the card lies on."""
+    """The page as a PNG that moves: the marker goes over the highlight, once.
+
+    behind: the picture that the card lies on.
+    """
     text, weight = (a.excerpt, 400) if a.excerpt else (a.headline, 700)
     marked = re.search(r"\W+".join(map(re.escape, re.findall(r"\w+", a.highlight))), text, re.I)
     if not marked:
-        raise ValueError(f"the highlight {a.highlight!r} is not in the {'excerpt' if a.excerpt else 'headline'}, word for word")
+        raise ValueError(
+            f"the highlight {a.highlight!r} is not in the "
+            f"{'excerpt' if a.excerpt else 'headline'}, word for word"
+        )
     svg, y = [], 0.0  # of the card, from its upper edge
 
-    def put(words: str, x: float, line: float, size: float, weight: int, colour: str = INK) -> None:
-        svg.append(f'<text x="{PAD + x:.1f}" y="{line:.1f}" font-size="{size:g}" font-weight="{weight}" fill="{colour}">{escape(words)}</text>')
+    def put(
+        words: str, x: float, line: float, size: float, weight: int, colour: str = INK
+    ) -> None:
+        svg.append(
+            f'<text x="{PAD + x:.1f}" y="{line:.1f}" font-size="{size:g}" font-weight="{weight}" '
+            f'fill="{colour}">{escape(words)}</text>'
+        )
 
-    row = min(36, WIDE / (_wide(a.outlet, 700) + _wide(a.date, 400) + 1))  # who, and when: on one line
+    # who, and when: on one line
+    row = min(36, WIDE / (_wide(a.outlet, 700) + _wide(a.date, 400) + 1))
     y = PAD + 34
     put(a.outlet, 0, y, row, 700)
     put(a.date, WIDE - _wide(a.date, 400) * row, y, row, 400, GREY)
@@ -104,30 +159,47 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
         y += 20
     for size in SIZES:
         lines, step = _lines(text, size, weight), size * (1.3 if a.excerpt else 1.2)
-        if y + len(lines) * step + PAD <= TALLEST and all(x + _wide(word, weight) * size <= WIDE for line in lines for _, word, x in line):
+        if y + len(lines) * step + PAD <= TALLEST and all(
+            x + _wide(word, weight) * size <= WIDE for line in lines for _, word, x in line
+        ):
             break
     else:
         raise ValueError("it is too long to be read on a phone: a shorter excerpt")
+
+    def at(line: list[tuple[int, str, float]], i: int) -> float:
+        """The x of a letter of the text, which is on this line."""
+        start, word, x = next(w for w in reversed(line) if w[0] <= i)
+        return x + _wide(word[: i - start], weight) * size if i > start else x
+
     marks = []  # x, y, width and height on the card
     for line in lines:
         base = y + step / 2 + 0.34 * size
         for _, word, x in line:
             put(word, x, base, size, weight)
-
-        def at(i: int) -> float:  # the x of a letter of the text on this line
-            start, word, x = next(w for w in reversed(line) if w[0] <= i)
-            return x + _wide(word[: i - start], weight) * size if i > start else x
-        first, last = max(marked.start(), line[0][0]), min(marked.end(), line[-1][0] + len(line[-1][1]))
+        first = max(marked.start(), line[0][0])
+        last = min(marked.end(), line[-1][0] + len(line[-1][1]))
         if first < last:
-            marks.append((PAD + at(first) - 6, base - 0.82 * size, at(last) - at(first) + 12, 1.1 * size))
+            marks.append(
+                (
+                    PAD + at(line, first) - 6,
+                    base - 0.82 * size,
+                    at(line, last) - at(line, first) + 12,
+                    1.1 * size,
+                )
+            )
         y += step
     y += PAD - 6
     left, top = (W - CARD) / 2, MIDDLE - y / 2
 
     def page(inside: str) -> np.ndarray:
-        return _svg(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" font-family="{FAMILY}"><filter id="s"><feDropShadow dx="0" dy="8" '
-                    f'stdDeviation="16" flood-opacity="0.4"/></filter><g transform="translate({left} {top})">{inside}</g></svg>',
-                    skip_system_fonts=True, font_files=list(FONTS.values())).astype(np.float32)
+        return draw_svg(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
+            f'font-family="{FAMILY}"><filter id="s"><feDropShadow dx="0" dy="8" '
+            f'stdDeviation="16" flood-opacity="0.4"/></filter><g transform="translate({left} '
+            f'{top})">{inside}</g></svg>',
+            skip_system_fonts=True,
+            font_files=list(FONTS.values()),
+        ).astype(np.float32)
 
     def lay(img: np.ndarray, pic: np.ndarray) -> np.ndarray:
         alpha = pic[..., 3:] / 255
@@ -135,8 +207,14 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
 
     data = behind.read_bytes() if behind and behind.is_file() else b""
     pattern = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
-    ground = np.full((H, W, 3), PLAIN, np.float32) if pattern is None else _cover(pattern, W, H)[..., :3]
-    ground = lay(ground, page(f'<rect width="{CARD}" height="{y}" rx="24" fill="#fff" filter="url(#s)"/>'))
+    ground = (
+        np.full((H, W, 3), PLAIN, np.float32)
+        if pattern is None
+        else cover_area(pattern, W, H)[..., :3]
+    )
+    ground = lay(
+        ground, page(f'<rect width="{CARD}" height="{y}" rx="24" fill="#fff" filter="url(#s)"/>')
+    )
     words, whole = page("".join(svg)), sum(m[2] for m in marks)
     steps, frames = max(8, round(whole / SPEED * 1000 / STEP_MS)), []
     for k in range(steps + 1):
@@ -144,9 +222,13 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
         for mx, my, mw, mh in marks:
             if ink > 0:
                 x0, y0 = round(left + mx), round(top + my)
-                cv2.rectangle(img, (x0, y0), (round(x0 + min(ink, mw)), round(y0 + mh)), YELLOW, -1)
+                cv2.rectangle(
+                    img, (x0, y0), (round(x0 + min(ink, mw)), round(y0 + mh)), YELLOW, -1
+                )
             ink -= mw
         frames.append(lay(img, words).round().astype(np.uint8))
     moving = cv2.Animation()
-    moving.frames, moving.durations, moving.loop_count = frames, [WAIT_MS] + [STEP_MS] * (steps - 1) + [1000], 1
+    moving.frames = frames
+    moving.durations = [WAIT_MS] + [STEP_MS] * (steps - 1) + [1000]
+    moving.loop_count = 1
     return cv2.imencodeanimation(".png", moving)[1].tobytes()

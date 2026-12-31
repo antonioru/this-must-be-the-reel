@@ -1,10 +1,12 @@
-"""Script → paragraphs → sentences → normalised tokens. It is Markdown; plain text and subtitles become it (to_markdown).
+"""Script → paragraphs → sentences → normalised tokens.
 
-The same normalisation is applied to the transcript, so that "90%", "ninety per cent" and
-"ninety percent" (or "Coca-Cola" and "Coca Cola") become identical token sequences.
+It is Markdown; plain text and subtitles become it (to_markdown).
 
-Each script token also records how strong a break precedes it (BREAK_*): restarts and new
-takes almost always begin at one, so alignment and take segmentation use it as evidence.
+The same normalisation is applied to the transcript, so that "90%", "ninety per cent" and "ninety
+percent" (or "Coca-Cola" and "Coca Cola") become identical token sequences.
+
+Each script token also records how strong a break precedes it (BREAK_*): restarts and new takes
+almost always begin at one, so alignment and take segmentation use it as evidence.
 """
 
 from __future__ import annotations
@@ -22,26 +24,41 @@ NEW_PASSAGE_S = 2.0  # a gap this long between two subtitles starts a new passag
 
 BREAK_NONE, BREAK_PHRASE, BREAK_SENTENCE, BREAK_PARAGRAPH = 0, 1, 2, 3
 
-_ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
-         "sixteen seventeen eighteen nineteen").split()
+_ONES = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen"
+).split()
 _TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
 
 def number_words(n: int) -> list[str]:
+    """A number in English words, as it is said."""
     if n < 20:
         return [_ONES[n]]
     if n < 100:
         return [_TENS[n // 10]] + ([_ONES[n % 10]] if n % 10 else [])
-    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand"), (100, "hundred")):
+    for size, name in (
+        (10**9, "billion"),
+        (10**6, "million"),
+        (1000, "thousand"),
+        (100, "hundred"),
+    ):
         if n >= size:
             rest = n % size
             return number_words(n // size) + [name] + (number_words(rest) if rest else [])
     return [str(n)]
 
 
-_CONTRACTIONS = {"won't": "will not", "can't": "can not", "cannot": "can not", "shan't": "shall not",
-                 "ain't": "is not", "let's": "let us"}
-_S_IS = frozenset("it that what there here he she who where how".split())  # 's = is; otherwise possessive
+_CONTRACTIONS = {
+    "won't": "will not",
+    "can't": "can not",
+    "cannot": "can not",
+    "shan't": "shall not",
+    "ain't": "is not",
+    "let's": "let us",
+}
+# 's = is; otherwise possessive
+_S_IS = frozenset("it that what there here he she who where how".split())
 _SUFFIX = {"n't": "not", "'re": "are", "'ve": "have", "'ll": "will", "'m": "am", "'d": "would"}
 
 
@@ -65,7 +82,9 @@ def amounts(words: list[str]) -> list[str]:
     """Words in a row, each as it is said there: "$5 million" is said "5 million dollars"."""
     out = list(words)
     for k, (a, b) in enumerate(zip(words, words[1:])):
-        if re.search(r"\$[\d.,]*\d$", a) and re.match(r"(thousand|million|billion|trillion)\b", b, re.I):
+        if re.search(r"\$[\d.,]*\d$", a) and re.match(
+            r"(thousand|million|billion|trillion)\b", b, re.I
+        ):
             out[k], out[k + 1] = a.replace("$", " "), f"{b} dollars"
     return out
 
@@ -76,9 +95,19 @@ def normalize(text: str) -> list[str]:
         return language.words(text)
     s = text.lower().replace("\u2019", "'").replace("\u2018", "'").replace("`", "'")
     s = re.sub(r"(\d),(\d{3})", r"\1\2", s)  # 2,000 -> 2000
-    # $700 is said "seven hundred dollars", and $5M "five million dollars"; "$5 million" is two words: amounts()
-    s = re.sub(r"\$\s*(\d[\d.]*)(?:(k|m|bn?|tn)\b)?", lambda m: f" {m[1]} {_BIG.get(m[2], '')} dollars ", s)
-    s = s.replace("%", " percent ").replace("&", " and ").replace("$", " dollars ").replace("+", " plus ")
+    # $700 is said "seven hundred dollars", and $5M "five million dollars"; "$5 million" is two
+    # words: amounts()
+    s = re.sub(
+        r"\$\s*(\d[\d.]*)(?:(k|m|bn?|tn)\b)?",
+        lambda m: f" {m[1]} {_BIG.get(m[2], '')} dollars ",
+        s,
+    )
+    s = (
+        s.replace("%", " percent ")
+        .replace("&", " and ")
+        .replace("$", " dollars ")
+        .replace("+", " plus ")
+    )
     out: list[str] = []
     for part in re.split(r"[\s\-\u2013\u2014/]+", s):
         part = part.strip(".,;:!?\"'()[]{}*_\u2026")
@@ -110,8 +139,12 @@ def _seconds(time: str) -> float:
 
 
 def _cues(text: str, vtt: bool) -> list[tuple[float, float, list[str]]]:
-    """(start, end, lines) of each subtitle: what follows its times, up to an empty line in WebVTT (notes, styles and names
-    may come after it), else up to the next one's number, so that an empty line inside a subtitle loses no words."""
+    """Each subtitle as (start, end, lines).
+
+    Its lines are what follows its times, up to an empty line in WebVTT (notes, styles and names
+    may come after it), else up to the next one's number, so that an empty line inside a subtitle
+    loses no words.
+    """
     cues: list[tuple[float, float, list[str]]] = []
     inside = False
     for line in text.split("\n"):
@@ -123,16 +156,20 @@ def _cues(text: str, vtt: bool) -> list[tuple[float, float, list[str]]]:
         elif vtt and not line:
             inside = False
         elif inside:
-            line = re.sub(r"</?[a-zA-Z0-9][^<>]*>|\{\\[^}]*\}", "", line)  # <i>, <v Name>, <00:01.000>, {\an8}
+            # <i>, <v Name>, <00:01.000>, {\an8}
+            line = re.sub(r"</?[a-zA-Z0-9][^<>]*>|\{\\[^}]*\}", "", line)
             if line := " ".join(html.unescape(line).split()):
                 cues[-1][2].append(line)
     return cues
 
 
 def to_markdown(path: Path) -> str:
-    """The script in a file, as Markdown. Plain text keeps its paragraphs and [directions], and none of its lines is a
-    heading. Subtitles lose their numbers, times and tags, and a pause or an empty one starts a new passage: their times
-    belong to one cut of the recording, and the analysis times the words on the voice itself."""
+    """The script in a file, as Markdown.
+
+    Plain text keeps its paragraphs and [directions], and none of its lines is a heading. Subtitles
+    lose their numbers, times and tags, and a pause or an empty one starts a new passage: their
+    times belong to one cut of the recording, and the analysis times the words on the voice itself.
+    """
     ext = path.suffix.lower()
     if ext not in FORMATS:
         raise ValueError(f"{path.name} is not a .md, .txt, .srt or .vtt file.")
@@ -149,8 +186,16 @@ def to_markdown(path: Path) -> str:
         for start, end, lines in _cues(text, ext == ".vtt"):
             if not lines or start - last_end >= NEW_PASSAGE_S:
                 passages.append([])
-            # rolling captions show a line again until it has scrolled away: only what is new counts
-            seen = next((k for k in range(min(len(before), len(lines)), 0, -1) if before[-k:] == lines[:k]), 0)
+            # rolling captions show a line again until it has scrolled away: only what is new
+            # counts
+            seen = next(
+                (
+                    k
+                    for k in range(min(len(before), len(lines)), 0, -1)
+                    if before[-k:] == lines[:k]
+                ),
+                0,
+            )
             passages[-1] += lines[seen:]
             before, last_end = lines or before, end
         text = "\n\n".join(" ".join(p) for p in passages if p) + "\n"
@@ -166,16 +211,25 @@ def _strip_markdown(line: str) -> str:
     return re.sub(r"[*_`]+", "", line).strip()
 
 
-def _ends_sentence(raw: str) -> bool:
-    core = raw.rstrip("\"')\u201d\u2019\u201c\u00bb\u00ab")  # also “ and », as German and Italian end a quotation
-    return bool(re.search(r"[.!?]$", core)) and not core.endswith("..") and not core.endswith("\u2026")
+def ends_sentence(raw: str) -> bool:
+    """Whether a sentence ends with this word. Three dots end none."""
+    # also “ and », as German and Italian end a quotation
+    core = raw.rstrip("\"')\u201d\u2019\u201c\u00bb\u00ab")
+    return (
+        bool(re.search(r"[.!?]$", core))
+        and not core.endswith("..")
+        and not core.endswith("\u2026")
+    )
 
 
 def _ends_phrase(raw: str) -> bool:
-    return bool(re.search(r"([,;:\u2026\u2014]|\.\.\.?)[\"')\u201d\u2019\u201c\u00bb\u00ab]*$", raw)) or raw in ("-", "\u2013")
+    return bool(
+        re.search(r"([,;:\u2026\u2014]|\.\.\.?)[\"')\u201d\u2019\u201c\u00bb\u00ab]*$", raw)
+    ) or raw in ("-", "\u2013")
 
 
 def parse(md: str, path: Path, non_spoken: list[str]) -> Script:
+    """The script of a Markdown text. The headings in `non_spoken` begin what is not read out."""
     md = re.sub(r"<!--.*?-->", " ", md, flags=re.S)
     skip_titles = {re.sub(r"[^a-z]", "", t.lower()) for t in non_spoken}
     blocks: list[tuple[str | None, list[str]]] = []  # (section, lines of one paragraph)
@@ -216,8 +270,12 @@ def parse(md: str, path: Path, non_spoken: list[str]) -> Script:
         groups: list[list[str]] = [[]]
         for k, w in enumerate(raw_words):
             groups[-1].append(w)
-            nxt = raw_words[k + 1].lstrip("\"'\u201c\u201e\u00ab\u00bb(¿¡") if k + 1 < len(raw_words) else ""
-            if _ends_sentence(w) and (nxt[:1].isupper() or nxt[:1].isdigit()):
+            nxt = (
+                raw_words[k + 1].lstrip("\"'\u201c\u201e\u00ab\u00bb(¿¡")
+                if k + 1 < len(raw_words)
+                else ""
+            )
+            if ends_sentence(w) and (nxt[:1].isupper() or nxt[:1].isdigit()):
                 groups.append([])
         p_start = len(tokens)
         sids: list[str] = []
@@ -241,16 +299,37 @@ def parse(md: str, path: Path, non_spoken: list[str]) -> Script:
                 breaks += [strength] + [BREAK_NONE] * (len(toks) - 1)
                 prev = w
             if len(tokens) > s_start:
-                sentences.append(ScriptSentence(id=sid, paragraph=pid, text=" ".join(words),
-                                                tokens=(s_start, len(tokens) - 1)))
+                sentences.append(
+                    ScriptSentence(
+                        id=sid,
+                        paragraph=pid,
+                        text=" ".join(words),
+                        tokens=(s_start, len(tokens) - 1),
+                    )
+                )
                 sids.append(sid)
         if len(tokens) > p_start:
-            paragraphs.append(ScriptParagraph(id=pid, section=sec, text=text, sentences=sids,
-                                              tokens=(p_start, len(tokens) - 1)))
+            paragraphs.append(
+                ScriptParagraph(
+                    id=pid,
+                    section=sec,
+                    text=text,
+                    sentences=sids,
+                    tokens=(p_start, len(tokens) - 1),
+                )
+            )
     if not tokens:
         raise ValueError(f"No spoken text found in {path}")
-    return Script(path=str(path), tokens=tokens, raw=raw, breaks=breaks, paragraphs=paragraphs, sentences=sentences)
+    return Script(
+        path=str(path),
+        tokens=tokens,
+        raw=raw,
+        breaks=breaks,
+        paragraphs=paragraphs,
+        sentences=sentences,
+    )
 
 
 def load(path: Path, non_spoken: list[str]) -> Script:
+    """The script in a file of any kind that `to_markdown` reads."""
     return parse(to_markdown(path), path, non_spoken)

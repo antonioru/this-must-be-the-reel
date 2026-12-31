@@ -9,13 +9,16 @@ overlay. `reel analyze` starts it empty, `reel sfx` proposes effects into it, an
 With `--project`, for a reel with a folder of its own ([Projects](README.md#projects)), read `projects/<slug>/edit/` for
 `output/edit/` and `projects/<slug>/analysis/sounds.json` for `output/sounds.json`. The library is the same one.
 
+**Contents**: [Proposing effects](#proposing-effects), [Adding an effect by hand](#adding-an-effect-by-hand),
+[How they are mixed](#how-they-are-mixed), [The library](#the-library), [What the reference reels do](#what-the-reference-reels-do)
+
 ## Proposing effects
 
 Once the overlays are in the edit:
 
 ```bash
-.venv/bin/reel sfx      # library/sfx/ -> output/sounds.json -> output/edit/sfx.json, and the sounds it uses -> output/edit/sfx/
-.venv/bin/reel render
+uv run reel sfx      # library/sfx/ -> output/sounds.json -> output/edit/sfx.json, and the sounds it uses -> output/edit/sfx/
+uv run reel render
 ```
 
 It puts the sounds of `library/sfx/` on the moments they go with. `output/sounds.json`, which the analysis makes from the

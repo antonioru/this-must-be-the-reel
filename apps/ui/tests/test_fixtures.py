@@ -1,15 +1,30 @@
-"""Checks of the example answers in fixtures/api/ (roadmap/dev/00-contracts.md, C12): one for each JSON route of C10, all of one
-made-up reel. The page is built on them, and the server's tests compare what it really answers with them (same_shape).
-
-Run: .venv/bin/python apps/ui/tests/test_fixtures.py   (or pytest, if installed)
+"""Checks of the example answers in fixtures/api/ (docs/contracts.md, C12): one for each
+JSON route of C10, all of one made-up reel. The page is built on them, and the server's tests
+compare what it really answers with them (same_shape).
 """
 
 import json
 import tempfile
 from pathlib import Path
 
-from reel_ir import Check, Color, Cover, Cut, Icon, Meme, Refused, Removed, Report, Scenes, Shots, Sound, SoundEffect, Text, entry_key
-from reel_ui.jobs import Place
+from reel_ir import (
+    Check,
+    Color,
+    Cover,
+    Cut,
+    Icon,
+    Meme,
+    Refused,
+    Removed,
+    Report,
+    Scenes,
+    Shots,
+    Sound,
+    SoundEffect,
+    Text,
+    entry_key,
+)
+from reel_ui.base import Place
 from reel_ui.projects import undecided
 
 API = Path(__file__).with_name("fixtures") / "api"
@@ -54,15 +69,28 @@ def fixture(name: str):
 
 
 def same_shape(real, example, at: str = "answer") -> bool:
-    """True when `real` has the shape of `example`: the same keys and the same JSON types, all the way down; null matches
-    anything, and each item of a list has to match one of the example's. Else an AssertionError that names the place."""
+    """True when `real` has the shape of `example`: the same keys and the same JSON types, all the
+    way down; null matches anything, and each item of a list has to match one of the example's.
+    Else an AssertionError that names the place.
+    """
     if real is None or example is None:
         return True
-    kinds = [("true or false" if isinstance(x, bool) else "a number" if isinstance(x, (int, float)) else type(x).__name__)
-             for x in (real, example)]
+    kinds = [
+        (
+            "true or false"
+            if isinstance(x, bool)
+            else "a number"
+            if isinstance(x, (int, float))
+            else type(x).__name__
+        )
+        for x in (real, example)
+    ]
     assert kinds[0] == kinds[1], f"{at}: {kinds[0]}, not {kinds[1]}"
     if isinstance(real, dict) and at.rpartition(".")[2] not in MAPS:
-        assert real.keys() == example.keys(), f"{at}: missing {sorted(example.keys() - real.keys())}, unknown {sorted(real.keys() - example.keys())}"
+        assert real.keys() == example.keys(), (
+            f"{at}: missing {sorted(example.keys() - real.keys())}, unknown "
+            f"{sorted(real.keys() - example.keys())}"
+        )
         for k in real:
             same_shape(real[k], example[k], f"{at}.{k}")
     elif isinstance(real, list) and example:
@@ -75,18 +103,39 @@ def same_shape(real, example, at: str = "answer") -> bool:
                 except AssertionError as e:
                     why.append(str(e))
             else:
-                raise AssertionError(f"{at}[{i}] is like none of the example's: {'; '.join(dict.fromkeys(why))}")
+                raise AssertionError(
+                    f"{at}[{i}] is like none of the example's: {'; '.join(dict.fromkeys(why))}"
+                )
     return True
 
 
 def test_same_shape() -> None:
-    a = {"n": 1, "s": "x", "list": [{"type": "a", "x": 1}, {"type": "b", "y": [0.5, 2]}], "options": {"size": "4k"}, "none": None}
-    for ok in (a, a | {"n": 2.5}, a | {"s": None, "none": [1]}, a | {"list": []}, a | {"options": {}},
-               a | {"list": [{"type": "c", "y": [1]}] * 3}):
+    a = {
+        "n": 1,
+        "s": "x",
+        "list": [{"type": "a", "x": 1}, {"type": "b", "y": [0.5, 2]}],
+        "options": {"size": "4k"},
+        "none": None,
+    }
+    for ok in (
+        a,
+        a | {"n": 2.5},
+        a | {"s": None, "none": [1]},
+        a | {"list": []},
+        a | {"options": {}},
+        a | {"list": [{"type": "c", "y": [1]}] * 3},
+    ):
         assert same_shape(ok, a), ok
-    for bad, where in ((a | {"n": "1"}, "answer.n"), (a | {"n": True}, "answer.n"), (a | {"more": 1}, "more"), ({"n": 1}, "list"),
-                       (a | {"list": [{"type": "a", "y": 1}]}, "answer.list[0]"), (a | {"list": {}}, "answer.list"),
-                       (a | {"list": [{"type": "b", "y": ["1"]}]}, "answer.list[0].y[0]"), ([a], "answer")):
+    for bad, where in (
+        (a | {"n": "1"}, "answer.n"),
+        (a | {"n": True}, "answer.n"),
+        (a | {"more": 1}, "more"),
+        ({"n": 1}, "list"),
+        (a | {"list": [{"type": "a", "y": 1}]}, "answer.list[0]"),
+        (a | {"list": {}}, "answer.list"),
+        (a | {"list": [{"type": "b", "y": ["1"]}]}, "answer.list[0].y[0]"),
+        ([a], "answer"),
+    ):
         try:
             same_shape(bad, a)
         except AssertionError as e:
@@ -96,7 +145,10 @@ def test_same_shape() -> None:
 
 
 def test_models() -> None:
-    """What mirrors a model of reel_ir is one, with every field written out, as the server sends it."""
+    """What mirrors a model of reel_ir is one, with every field written out, as the server sends
+    it.
+    """
+
     def whole(model, x) -> None:
         assert model.model_validate(x).model_dump(mode="json") == x, model.__name__
 
@@ -108,7 +160,9 @@ def test_models() -> None:
     for name, model in (("color", Color), ("color-default", Color), ("sound", Sound)):
         whole(model, fixture(name))
     for name, model in (("color-schema", Color), ("sound-schema", Sound)):
-        assert fixture(name) == model.model_json_schema(), f"{name}.json is not what the model says now"
+        assert fixture(name) == model.model_json_schema(), (
+            f"{name}.json is not what the model says now"
+        )
     whole(Refused, fixture("error-refused")["entries"][0])
     c = fixture("creative")
     whole(Check, c["check"])
@@ -124,39 +178,87 @@ def test_models() -> None:
 
 def test_one_story() -> None:
     """The answers fit one another, and show the states the page has to draw."""
-    c, cut, scenes, jobs, one = (fixture(n) for n in ("creative", "cut", "scenes", "jobs", "project"))
+    c, cut, scenes, jobs, one = (
+        fixture(n) for n in ("creative", "cut", "scenes", "jobs", "project")
+    )
     check, exports, cards = c["check"], fixture("exports"), fixture("projects")
     slug = P.rpartition("/")[2]
-    assert one["slug"] == slug and [x for x in cards["projects"] if x["slug"] == slug] == [{k: one[k] for k in cards["projects"][0]}]
-    assert fixture("project-new") in cards["projects"] and cards["running"] == jobs["running"] and jobs["running"]["project"] == slug
-    assert fixture("models") == jobs["jobs"]["models"] and all(k == j["kind"] for k, j in jobs["jobs"].items())
-    assert {j["state"] for j in [*jobs["jobs"].values(), fixture("job-stop")]} == {"idle", "running", "done", "failed", "stopped", "interrupted"}
+    assert one["slug"] == slug and [x for x in cards["projects"] if x["slug"] == slug] == [
+        {k: one[k] for k in cards["projects"][0]}
+    ]
+    assert (
+        fixture("project-new") in cards["projects"]
+        and cards["running"] == jobs["running"]
+        and jobs["running"]["project"] == slug
+    )
+    assert fixture("models") == jobs["jobs"]["models"] and all(
+        k == j["kind"] for k, j in jobs["jobs"].items()
+    )
+    assert {j["state"] for j in [*jobs["jobs"].values(), fixture("job-stop")]} == {
+        "idle",
+        "running",
+        "done",
+        "failed",
+        "stopped",
+        "interrupted",
+    }
     states = {s["state"] for x in cards["projects"] for s in x["stages"].values()}
-    assert states == {"blocked", "ready", "running", "attention", "done"} and any(x["problem"] for x in cards["projects"])
+    assert states == {"blocked", "ready", "running", "attention", "done"} and any(
+        x["problem"] for x in cards["projects"]
+    )
     takes = {s["id"]: [t["take"] for t in s["takes"] + s["excluded"]] for s in scenes["scenes"]}
-    assert [s["scene"] for s in cut["scenes"]] == list(takes) and all(s["take"] in takes[s["scene"]] for s in cut["scenes"])
-    assert cut["analysed_at"] == scenes["generated_at"] == one["summary"]["analysed_at"] and cut["source"] == scenes["source"]
-    assert {x["scene"] for x in check["lines"]} == set(takes) and check["cut_saved_at"] == cut["saved_at"] and not c["check_stale"]
-    # each entry of the edit is shown, left out or refused, once; and some of them each, kept and not decided
+    assert [s["scene"] for s in cut["scenes"]] == list(takes) and all(
+        s["take"] in takes[s["scene"]] for s in cut["scenes"]
+    )
+    assert (
+        cut["analysed_at"] == scenes["generated_at"] == one["summary"]["analysed_at"]
+        and cut["source"] == scenes["source"]
+    )
+    assert (
+        {x["scene"] for x in check["lines"]} == set(takes)
+        and check["cut_saved_at"] == cut["saved_at"]
+        and not c["check_stale"]
+    )
+    # each entry of the edit is shown, left out or refused, once; and some of them each, kept and
+    # not decided
     said = [x["key"] for k in ("overlays", "sounds", "left_out", "refused") for x in check[k]]
     entries = c["overlays"] + c["effects"]
-    assert sorted(said) == sorted(x["key"] for x in entries) and {w["key"] for w in check["warnings"]} <= set(said)
-    assert all((check["left_out"], check["refused"], check["warnings"], c["removed"]["overlays"], c["removed"]["effects"], c["report"]["asks"]))
+    assert sorted(said) == sorted(x["key"] for x in entries) and {
+        w["key"] for w in check["warnings"]
+    } <= set(said)
+    assert all(
+        (
+            check["left_out"],
+            check["refused"],
+            check["warnings"],
+            c["removed"]["overlays"],
+            c["removed"]["effects"],
+            c["report"]["asks"],
+        )
+    )
     for kind in ("overlays", "effects"):
         assert {x["entry"]["by"] for x in c[kind]} == {"auto", "user"}
-    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"} and c["seconds"] == check["amount"]["seconds"]
-    with tempfile.TemporaryDirectory() as d:  # counted as the server counts them: a picture and its sounds are one
+    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"} and c[
+        "seconds"
+    ] == check["amount"]["seconds"]
+    # counted as the server counts them: a picture and its sounds are one
+    with tempfile.TemporaryDirectory() as d:
         for name, part in (("overlays", "overlays"), ("sfx", "effects")):
-            (Path(d) / f"{name}.json").write_text(json.dumps({part: [x["entry"] for x in c[part]]}))
+            (Path(d) / f"{name}.json").write_text(
+                json.dumps({part: [x["entry"] for x in c[part]]})
+            )
         _, todo = undecided(Place(slug, "", Path(d), None, Path(d), Path(d)))
-    assert next(o["text"] for o in exports["open"] if o["code"] == "not_reviewed") == f"{todo} proposals not reviewed"
+    assert (
+        next(o["text"] for o in exports["open"] if o["code"] == "not_reviewed")
+        == f"{todo} proposals not reviewed"
+    )
     assert one["stages"]["creative"]["note"] == f"{todo} to review"
-    assert {x["licence"] for x in exports["credits"]} == {"none", "credit", "own", "unknown"} and exports["exports"][0]["captions"]["to_check"]
-    assert {f"sfx/{x['file']}" for x in exports["credits"]} == {x["entry"]["asset"] for x in c["effects"]}
-
-
-if __name__ == "__main__":
-    test_same_shape()
-    test_models()
-    test_one_story()
-    print("ok")
+    assert {x["licence"] for x in exports["credits"]} == {
+        "none",
+        "credit",
+        "own",
+        "unknown",
+    } and exports["exports"][0]["captions"]["to_check"]
+    assert {f"sfx/{x['file']}" for x in exports["credits"]} == {
+        x["entry"]["asset"] for x in c["effects"]
+    }

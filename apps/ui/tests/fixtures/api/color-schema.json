@@ -1,6 +1,6 @@
 {
  "additionalProperties": false,
- "description": "The look of the reel (output/edit/color.json): the colour correction and the skin smoothing. The defaults\nleave the picture as it is; a new edit starts from the house look instead (house_look). Applied to every frame\nin this order: skin smoothing (skin_tables), then white balance and exposure (in linear light), then contrast,\nhighlights and shadows (a curve), then saturation (color_tables).",
+ "description": "The look of the reel (output/edit/color.json): the colour correction and the skin smoothing.\n\nThe defaults leave the picture as it is; a new edit starts from the house look instead\n(house_look). Applied to every frame in this order: skin smoothing (skin_tables), then white\nbalance and exposure (in linear light), then contrast, highlights and shadows (a curve), then\nsaturation (color_tables).",
  "properties": {
   "exposure": {
    "default": 0.0,

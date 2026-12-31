@@ -1,18 +1,17 @@
 """Signal-level audio analysis: loudness envelope, voiced regions, silences, level metrics.
 
-Thresholds adapt to the recording (noise floor and speech level are measured, not assumed),
-so the same code works whatever the microphone gain.
+Thresholds adapt to the recording (noise floor and speech level are measured, not assumed), so the
+same code works whatever the microphone gain.
 """
 
 from __future__ import annotations
 
 import numpy as np
-
 from reel_ir import AudioAnalysis, Span
 
 HOP_S = 0.01  # 10 ms analysis frames
-LATE_S = 1.0  # how far from its sound the transcript can time a word: up to 0.8 s, measured on takes' last words
-SILENCE_DB = -120.0
+# how far from its sound the transcript can time a word: up to 0.8 s, measured on takes' last words
+LATE_S = 1.0
 
 
 def envelope_db(samples: np.ndarray, sample_rate: int) -> np.ndarray:
@@ -24,14 +23,17 @@ def envelope_db(samples: np.ndarray, sample_rate: int) -> np.ndarray:
     return (20 * np.log10(np.maximum(rms, 1e-6))).astype(np.float32)
 
 
-def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+def stretches(mask: np.ndarray) -> list[tuple[int, int]]:
     """[start, end) index pairs of the True runs in a boolean array."""
     padded = np.concatenate([[False], mask, [False]])
     edges = np.flatnonzero(padded[1:] != padded[:-1])
     return list(zip(edges[::2].tolist(), edges[1::2].tolist()))
 
 
-def analyse(samples: np.ndarray, sample_rate: int, env: np.ndarray, min_pause_s: float) -> AudioAnalysis:
+def analyse(
+    samples: np.ndarray, sample_rate: int, env: np.ndarray, min_pause_s: float
+) -> AudioAnalysis:
+    """How loud the recording is, where somebody speaks in it, and where nobody does."""
     floor = float(np.percentile(env, 10))
     speech = float(np.percentile(env, 95))
     # Speech is anything clearly above the room noise; 40 % of the way from floor to speech
@@ -39,7 +41,7 @@ def analyse(samples: np.ndarray, sample_rate: int, env: np.ndarray, min_pause_s:
     threshold = floor + max(6.0, 0.4 * (speech - floor))
     voiced: list[list[int]] = []
     min_gap = int(round(min_pause_s / HOP_S))
-    for a, b in _runs(env > threshold):
+    for a, b in stretches(env > threshold):
         if b - a < 3:  # < 30 ms: clicks, not speech
             continue
         if voiced and a - voiced[-1][1] < min_gap:
@@ -63,6 +65,7 @@ def analyse(samples: np.ndarray, sample_rate: int, env: np.ndarray, min_pause_s:
 
 
 def window(env: np.ndarray, start: float, end: float) -> np.ndarray:
+    """The levels of `env` from start to end (s): one of them at least."""
     a = max(0, int(start / HOP_S))
     b = min(len(env), max(a + 1, int(np.ceil(end / HOP_S))))
     return env[a:b]
@@ -71,16 +74,22 @@ def window(env: np.ndarray, start: float, end: float) -> np.ndarray:
 def longest_silence(env: np.ndarray, start: float, end: float, threshold: float) -> float:
     """Longest stretch below the speech threshold inside [start, end], in seconds."""
     seg = window(env, start, end)
-    runs = _runs(seg <= threshold)
+    runs = stretches(seg <= threshold)
     return max((b - a for a, b in runs), default=0) * HOP_S
 
 
-def refine_edges(env: np.ndarray, start: float, end: float, threshold: float,
-                 lead: float = 0.3, tail: float = 0.5) -> tuple[float, float]:
+def refine_edges(
+    env: np.ndarray,
+    start: float,
+    end: float,
+    threshold: float,
+    lead: float = 0.3,
+    tail: float = 0.5,
+) -> tuple[float, float]:
     """Move ASR word edges to where the sound really starts / decays.
 
-    Searches up to `lead` s before the first word and `tail` s after the last one, and stops
-    at the first silent frame so it never reaches into a neighbouring utterance.
+    Searches up to `lead` s before the first word and `tail` s after the last one, and stops at the
+    first silent frame so it never reaches into a neighbouring utterance.
     """
     a = int(start / HOP_S)
     lo = max(0, a - int(lead / HOP_S))
@@ -93,8 +102,13 @@ def refine_edges(env: np.ndarray, start: float, end: float, threshold: float,
     return round(a * HOP_S, 3), round((b + 1) * HOP_S, 3)
 
 
-def level_metrics(env: np.ndarray, start: float, end: float, threshold: float, floor: float) -> tuple[float | None, float | None]:
-    """Median speech level (dBFS) of the voiced frames in [start, end] and its distance to the noise floor."""
+def level_metrics(
+    env: np.ndarray, start: float, end: float, threshold: float, floor: float
+) -> tuple[float | None, float | None]:
+    """How loud the speech in [start, end] is, and how far it is over the noise floor.
+
+    The median level (dBFS) of the voiced frames there.
+    """
     seg = window(env, start, end)
     voiced = seg[seg > threshold]
     if len(voiced) == 0:

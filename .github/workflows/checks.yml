@@ -53,20 +53,24 @@ jobs:
         run: |
           [ -d "$DATA/ffmpeg" ] || "$PY" -c "import pathlib, sys; from reel_ui import ffmpeg; ffmpeg._fetch(pathlib.Path(sys.argv[1]))" "$DATA/ffmpeg"
           echo "$DATA/ffmpeg" >> "$GITHUB_PATH"
+          # and for the next steps: the uv that start.sh fetched, on the environment that it made
+          echo "$DATA"/uv-* >> "$GITHUB_PATH"
+          echo "UV_PROJECT_ENVIRONMENT=$DATA/env" >> "$GITHUB_ENV"
 
-      - name: uv.lock is made from the lists of packages as they are now
+      - name: The lock file, the layout and the types of the code
         if: runner.os == 'Linux'
-        run: PATH="$PATH:$(echo "$DATA"/uv-*)" uv lock --check
+        run: |
+          uv lock --check
+          uv run --frozen ruff check
+          uv run --frozen ruff format --check
+          uv run --frozen mypy
 
       - name: A voice, and a font with emoji
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -qy espeak-ng fonts-noto-color-emoji
 
       - name: Every test
-        run: |
-          failed=
-          for t in packages/ir/tests/test_*.py apps/*/tests/test_*.py; do echo "== $t"; "$PY" "$t" || failed="$failed $t"; done
-          [ -z "$failed" ] || { echo "FAILED:$failed"; exit 1; }
+        run: uv run --frozen pytest
 
       - name: A reel, from a voice to the finished video
         run: |

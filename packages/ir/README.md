@@ -32,7 +32,7 @@ what `overlays.json` needs (its pictures, in `overlays/`, and `faces.json`) and 
 they are all `reel render` reads. A project has the same two folders, `analysis/` and `edit/`, in its own.
 
 "ui" in the rows with `projects/` is its server, which writes and reads them all for the page. `projects/credits.json`, the licences you set for the library's sounds, is
-the server's alone (`Licences` in `apps/ui/reel_ui/review.py`).
+the server's alone (`Licences` in `apps/ui/reel_ui/library.py`).
 
 Conventions:
 - Times are seconds from the start of the source; frames are source frame indices.
@@ -221,8 +221,8 @@ save(edit / "cut.json", cut)
   1.2 passes and 1.21 or 1.201 don't; a scene without one gets its take's automatic speed.
 
 `save(path, model)` writes a model as JSON through a temporary file, so a crash never leaves a
-half-written one. It makes the folder if needed. Any other argument goes to Pydantic's `model_dump_json`:
-`exclude_none=True` leaves out the fields that say nothing.
+half-written one. It makes the folder if needed. `exclude_none=True` leaves out the fields that say nothing.
+`read(path, Model)` reads such a file again, and gives an empty model when there is none.
 
 ## Changing a format
 
@@ -232,10 +232,15 @@ code they started with, so restart them. If old files can no longer be read, bum
 A Node app would get its types from the models' JSON Schema (`Scenes.model_json_schema()`). Only
 `Color`'s and `Sound`'s are served so far, by `reel-ui` (`/api/color/schema`, `/api/sound/schema`).
 
-## Check
+## Layout
 
-```bash
-.venv/bin/python packages/ir/tests/test_project.py     # a project and its recording, entry_key, `by`, the memes used, the creative files
-.venv/bin/python packages/ir/tests/test_selection.py   # what select() accepts and refuses, save(), the colour curves, the skin tables, the sound filters
-.venv/bin/python packages/ir/tests/test_system.py      # a program's end with all that it started, the lock, making(), plain()
+Each module of `reel_ir/` has one format, or a few that belong together: the first lines of [`__init__.py`](reel_ir/__init__.py) list them.
+Every name can be imported from `reel_ir` itself.
+
+```
+tests/test_formats.py     a project and its recording, entry_key, `by`, the memes used, the creative files
+tests/test_selection.py   what select() accepts and refuses, save(), the colour curves, the skin tables, the sound filters
+tests/test_system.py      a program's end with all that it started, the lock, making(), plain()
+tests/test_start.py       the start script of the repository, with stand-ins for uv and curl
+tests/as_windows.py       runs a test of any package as if on Windows
 ```

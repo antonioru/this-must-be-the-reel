@@ -1,7 +1,6 @@
-"""The script: the formats it comes in (script.to_markdown), the one made from the recording when none is given
-(selfscript.py), and that another recording's audio is never reused. Needs ffmpeg for the last one.
-
-Run: .venv/bin/python apps/pipeline/tests/test_script.py   (or pytest, if installed)
+"""The script: the formats it comes in (script.to_markdown), the one made from the recording when
+none is given (selfscript.py), and that another recording's audio is never reused. Needs ffmpeg for
+the last one.
 """
 
 import subprocess
@@ -9,7 +8,6 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-
 from reel_ir import AudioAnalysis, Shot, Sound, Source, Transcript, VisualAnalysis, Word
 from reel_pipeline import pipeline, script, selfscript
 from reel_pipeline.config import Inputs, Settings
@@ -83,7 +81,10 @@ def load(name: str, data: str | bytes) -> script.Script:
 
 def same(a: script.Script, b: script.Script) -> None:
     assert (a.tokens, a.raw, a.breaks) == (b.tokens, b.raw, b.breaks), (a.raw, b.raw)
-    assert [p.text for p in a.paragraphs] == [p.text for p in b.paragraphs], (a.paragraphs, b.paragraphs)
+    assert [p.text for p in a.paragraphs] == [p.text for p in b.paragraphs], (
+        a.paragraphs,
+        b.paragraphs,
+    )
 
 
 def no_words(name: str, data: str) -> None:
@@ -113,12 +114,25 @@ def test_formats() -> None:
 
 def test_rolling() -> None:
     """Captions that stay while the next line comes in, as YouTube writes them, are said once."""
+
     def srt(*cues: str) -> str:
-        return "\n\n".join(f"{i}\n00:00:{i:02},000 --> 00:00:{i + 1:02},000\n{c}" for i, c in enumerate(cues, 1))
-    for cues in (["one two", "one two", "three four"], ["one two", "one two\nthree four", "three four"],
-                 ["one two\nthree four", "one two\nthree four"]):
+        return "\n\n".join(
+            f"{i}\n00:00:{i:02},000 --> 00:00:{i + 1:02},000\n{c}" for i, c in enumerate(cues, 1)
+        )
+
+    for cues in (
+        ["one two", "one two", "three four"],
+        ["one two", "one two\nthree four", "three four"],
+        ["one two\nthree four", "one two\nthree four"],
+    ):
         assert load("a.srt", srt(*cues)).tokens == ["one", "two", "three", "four"], cues
-    assert load("a.srt", srt("one two", "three", "one two")).tokens == ["one", "two", "three", "one", "two"]
+    assert load("a.srt", srt("one two", "three", "one two")).tokens == [
+        "one",
+        "two",
+        "three",
+        "one",
+        "two",
+    ]
     for name in ("a.md", "a.txt", "a.srt", "a.vtt"):
         no_words(name, "")
     no_words("a.srt", srt("", "", ""))
@@ -136,16 +150,24 @@ def spoken(*said: tuple[str, float]) -> list[Word]:
     words: list[Word] = []
     for text, t in said:
         for k, w in enumerate(text.split()):
-            words.append(Word(i=len(words), text=w, start=t + 0.4 * k, end=t + 0.4 * k + 0.3, conf=0.9))
+            words.append(
+                Word(i=len(words), text=w, start=t + 0.4 * k, end=t + 0.4 * k + 0.3, conf=0.9)
+            )
     return words
 
 
-TAKES = spoken(("The baker's cat sleeps on", 0), ("The baker's cat sleep on the oven. It does not mind the heat at all.", 5),
-               ("Okay, one more time.", 14), (CAT, 18),
-               ("On Mondays she sells warm bread to everyone in the village.", 28), ("On Mondays she", 36),
-               ("On Mondays she sells warm bread to everyone in the village.", 40),
-               ("In the evening they close the", 50), ("In the evening they close the shop and sing one very old song", 55),
-               (SONG, 66))
+TAKES = spoken(
+    ("The baker's cat sleeps on", 0),
+    ("The baker's cat sleep on the oven. It does not mind the heat at all.", 5),
+    ("Okay, one more time.", 14),
+    (CAT, 18),
+    ("On Mondays she sells warm bread to everyone in the village.", 28),
+    ("On Mondays she", 36),
+    ("On Mondays she sells warm bread to everyone in the village.", 40),
+    ("In the evening they close the", 50),
+    ("In the evening they close the shop and sing one very old song", 55),
+    (SONG, 66),
+)
 
 
 def passages(md: str) -> list[str]:
@@ -155,24 +177,50 @@ def passages(md: str) -> list[str]:
 def test_make() -> None:
     md = selfscript.make(TAKES, 1.5)
     assert md.startswith(selfscript.HEAD + "\n") and passages(md) == [CAT, BREAD, SONG], md
-    assert '<!-- Left out: 14.0 s "Okay, one more time." -->' in md and md.count("Left out") == 1, md
+    assert (
+        '<!-- Left out: 14.0 s "Okay, one more time." -->' in md and md.count("Left out") == 1
+    ), md
 
 
 def test_make_pieces() -> None:
-    """Passages tried whole and in halves; a remark in one breath with a take, a slip, and an end that only the last take has."""
+    """Passages tried whole and in halves; a remark in one breath with a take, a slip, and an end
+    that only the last take has.
+    """
     a, b = CAT.split(". ")
     a += "."
-    md = selfscript.make(spoken((CAT, 0), (a, 10), (b, 20), (f"No, not good. {CAT} Let's do it again.", 30), (CAT, 50),
-                                (BREAD, 60), ("On Mondays she sells warm On Mondays she sells warm bread to everyone in the "
-                                              "village.", 70), (f"{BREAD} Come and see us.", 80)), 1.5)
+    md = selfscript.make(
+        spoken(
+            (CAT, 0),
+            (a, 10),
+            (b, 20),
+            (f"No, not good. {CAT} Let's do it again.", 30),
+            (CAT, 50),
+            (BREAD, 60),
+            (
+                "On Mondays she sells warm On Mondays she sells warm bread to everyone in the "
+                "village.",
+                70,
+            ),
+            (f"{BREAD} Come and see us.", 80),
+        ),
+        1.5,
+    )
     assert passages(md) == [CAT, f"{BREAD} Come and see us."], md
-    assert '30.0 s "No, not good."' in md and '''"Let's do it again."''' in md and md.count("Left out") == 2, md
+    assert (
+        '30.0 s "No, not good."' in md
+        and '''"Let's do it again."''' in md
+        and md.count("Left out") == 2
+    ), md
 
 
 def test_make_once() -> None:
-    """Nothing repeats: whatever is long enough is a passage, also sentences that are alike, and the short is listed."""
+    """Nothing repeats: whatever is long enough is a passage, also sentences that are alike, and
+    the short is listed.
+    """
     alike = "Nobody owns the plan for it. Nobody reads the plan for it."
-    md = selfscript.make(spoken((CAT, 0), ("Okay.", 10), (BREAD, 15), (alike, 25), ("And then we ate.", 35)), 1.5)
+    md = selfscript.make(
+        spoken((CAT, 0), ("Okay.", 10), (BREAD, 15), (alike, 25), ("And then we ate.", 35)), 1.5
+    )
     assert passages(md) == [CAT, BREAD, alike, "And then we ate."] and '10.0 s "Okay."' in md, md
     for few in ([], spoken(("One two three four", 0))):
         try:
@@ -184,51 +232,123 @@ def test_make_once() -> None:
 
 
 def test_analysis() -> None:
-    """The analysis writes the script it makes, and finds the same takes with it once it is given back unchanged."""
+    """The analysis writes the script it makes, and finds the same takes with it once it is given
+    back unchanged.
+    """
     end = TAKES[-1].end + 1
     env = np.full(int(end / 0.01), -80.0)
     for w in TAKES:
-        env[int(w.start / 0.01): int(w.end / 0.01)] = -35.0
-    aud = AudioAnalysis(sample_rate=16000, hop_s=0.01, noise_floor_db=-80, speech_level_db=-35, speech_threshold_db=-60,
-                        peak_db=-20, clipped_samples=0, voiced=[], silences=[])
-    src = Source(path="x.mov", size_bytes=0, mtime=0, duration_s=end, fps=25, frame_count=int(end * 25), width=1080,
-                 height=1920, video_codec="none")
-    vis = VisualAnalysis(analysis_size=(270, 480), shot_detector="none", faces=[], motion=[], brightness=[],
-                         shots=[Shot(id="S1", start=0, end=end, start_frame=0, end_frame=int(end * 25))])
+        env[int(w.start / 0.01) : int(w.end / 0.01)] = -35.0
+    aud = AudioAnalysis(
+        sample_rate=16000,
+        hop_s=0.01,
+        noise_floor_db=-80,
+        speech_level_db=-35,
+        speech_threshold_db=-60,
+        peak_db=-20,
+        clipped_samples=0,
+        voiced=[],
+        silences=[],
+    )
+    src = Source(
+        path="x.mov",
+        size_bytes=0,
+        mtime=0,
+        duration_s=end,
+        fps=25,
+        frame_count=int(end * 25),
+        width=1080,
+        height=1920,
+        video_codec="none",
+    )
+    vis = VisualAnalysis(
+        analysis_size=(270, 480),
+        shot_detector="none",
+        faces=[],
+        motion=[],
+        brightness=[],
+        shots=[Shot(id="S1", start=0, end=end, start_frame=0, end_frame=int(end * 25))],
+    )
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
         (d / "edit").mkdir()
 
         def detect(given: Path | None):
-            p = pipeline.Project(Inputs(video=d / "x.mov", script=given), d / "analysis", d / "edit", Settings(), set())
-            a = p.detect(src, env, aud, Transcript(model="none", chunks=[], words=TAKES), vis, Sound())
+            p = pipeline.StageRunner(
+                Inputs(video=d / "x.mov", script=given),
+                d / "analysis",
+                d / "edit",
+                Settings(),
+                set(),
+            )
+            a = p.detect(
+                src, env, aud, Transcript(model="none", chunks=[], words=TAKES), vis, Sound()
+            )
             return a.takes, a.groups, a.off_script
+
         made = detect(None)
         assert [g.script_text for g in made[1]] == [CAT, BREAD, SONG] and len(made[0]) == 9, made
         assert detect(None) == made
         (d / "script.md").write_text((d / "analysis/script.generated.md").read_text())
         assert detect(d / "script.md") == made
-        itself = evaluate(d / "analysis/analysis.json", d / "analysis/analysis.json")  # one run against another
-        assert "Passages: 3, 3 in the other" in itself and "9 detected, 9 in truth, 9 matched" in itself, itself
+        # one run against another
+        itself = evaluate(d / "analysis/analysis.json", d / "analysis/analysis.json")
+        assert (
+            "Passages: 3, 3 in the other" in itself
+            and "9 detected, 9 in truth, 9 matched" in itself
+        ), itself
 
 
 def test_another_recording() -> None:
-    """Another recording in the same analysis folder is heard anew, also after a run that was stopped while it was heard."""
+    """Another recording in the same analysis folder is heard anew, also after a run that was
+    stopped while it was heard.
+    """
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
         for name, seconds in (("a", 1), ("b", 2)):
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:r=25", "-f", "lavfi", "-i", "sine", "-t",
-                            str(seconds), "-pix_fmt", "yuv420p", str(d / f"{name}.mov")], check=True)
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc=s=64x64:r=25",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine",
+                    "-t",
+                    str(seconds),
+                    "-pix_fmt",
+                    "yuv420p",
+                    str(d / f"{name}.mov"),
+                ],
+                check=True,
+            )
 
         def heard(name: str) -> int:
-            p = pipeline.Project(Inputs(video=d / f"{name}.mov", script=None), d / "analysis", d / "edit", Settings(), set())
+            p = pipeline.StageRunner(
+                Inputs(video=d / f"{name}.mov", script=None),
+                d / "analysis",
+                d / "edit",
+                Settings(),
+                set(),
+            )
             samples, sr, env, _ = p.audio(p.look()[0])
-            assert abs(len(env) * 0.01 - len(samples) / sr) < 0.05, "the envelope is another recording's"
+            assert abs(len(env) * 0.01 - len(samples) / sr) < 0.05, (
+                "the envelope is another recording's"
+            )
             return round(len(samples) / sr)
+
         assert (heard("a"), heard("b"), heard("a")) == (1, 2, 1)
         was = (d / "analysis/audio16k.wav").stat().st_mtime_ns
-        assert heard("a") == 1 and (d / "analysis/audio16k.wav").stat().st_mtime_ns == was, "not reused"
-        envelope, pipeline.audio.envelope_db = pipeline.audio.envelope_db, None  # b's wav is there, and then it stops
+        assert heard("a") == 1 and (d / "analysis/audio16k.wav").stat().st_mtime_ns == was, (
+            "not reused"
+        )
+        # b's wav is there, and then it stops
+        envelope, pipeline.audio.envelope_db = pipeline.audio.envelope_db, None
         try:
             heard("b")
         except TypeError:
@@ -236,10 +356,3 @@ def test_another_recording() -> None:
         finally:
             pipeline.audio.envelope_db = envelope
         assert heard("a") == 1
-
-
-if __name__ == "__main__":
-    for name, test in list(globals().items()):
-        if name.startswith("test_"):
-            test()
-    print("ok")

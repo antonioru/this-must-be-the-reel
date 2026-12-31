@@ -6,13 +6,16 @@ or a still PNG for a meme, never new code.
 The file is yours, or an AI agent's, to write: `reel analyze` starts it empty and never changes it.
 In a [project](README.md#projects), read `projects/<slug>/edit/` for `output/edit/`.
 
+**Contents**: [Adding an overlay](#adding-an-overlay), [Memes](#memes), [Articles](#articles), [How they are drawn](#how-they-are-drawn),
+[What the reference reels do](#what-the-reference-reels-do)
+
 ## Adding an overlay
 
 1. **Choose the words it goes with**, spelled as the captions have them: two or three that the reel says once, and that
    every take of the scene says. This prints what each scene says:
 
    ```bash
-   .venv/bin/python -c "import json; [print(s['scene'], ' '.join(w['text'] for w in s['words'])) for s in json.load(open('output/edit/cut.json'))['scenes']]"
+   uv run python -c "import json; [print(s['scene'], ' '.join(w['text'] for w in s['words'])) for s in json.load(open('output/edit/cut.json'))['scenes']]"
    ```
 
 2. **For an icon or a meme, add its picture** to `output/edit/overlays/`. For an icon, an SVG (sharp at any size, 4K too),
@@ -113,7 +116,7 @@ presenter in view below, and a marker that goes over the words that matter. It i
 - **By hand**, draw the page, then add its entry:
 
   ```bash
-  .venv/bin/python -c "from pathlib import Path; from reel_pipeline.article import Article, draw; Path('output/edit/overlays/article-notes.png').write_bytes(draw(Article(outlet='The Daily Acme', date='1 May 2026', headline='Robots go unread', excerpt='Nobody checks what they write.', highlight='Nobody checks'), Path('library/patterns/1.jpg')))"
+  uv run python -c "from pathlib import Path; from reel_pipeline.article import Article, draw; Path('output/edit/overlays/article-notes.png').write_bytes(draw(Article(outlet='The Daily Acme', date='1 May 2026', headline='Robots go unread', excerpt='Nobody checks what they write.', highlight='Nobody checks'), Path('library/patterns/1.jpg')))"
   ```
 
   ```json

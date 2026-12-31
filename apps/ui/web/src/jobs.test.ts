@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import file from "../../tests/fixtures/api/jobs.json";
-import asr from "../../../pipeline/reel_pipeline/asr.py?raw";
 import rules from "../../../pipeline/reel_pipeline/language.py?raw";
+import tools from "../../../pipeline/reel_pipeline/models.py?raw";
 import { busy, coming, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where } from "./jobs";
 import type { Job, Jobs, Kind } from "./types";
 
@@ -67,7 +67,7 @@ test("what a new video waits for: the tools first, and a fetch of them that fail
   for (const bad of ["failed", "stopped", "interrupted"] as const) expect(again(job(bad))).toMatchObject({ kind: "analyze", wrong: { state: bad }, auto: false });
   expect(again(none)).toEqual({ kind: "models", wrong: null, auto: true });
   expect(again(job("failed"), idle, "2026-12-20T08:00").wrong).toBe(null); // the scenes were made since, by a command
-  expect(asr).toContain(`NO_MODELS = "${NO_MODELS}`);
+  expect(tools).toContain(`NO_MODELS = "${NO_MODELS}`);
   // a fetch for English is none for the others, nor theirs for English: one that was stopped holds up no video that does not need it
   const of = (language: string, j: Job) => ({ ...j, options: { language } }), good = job("done", "2026-12-20T09:00", null, "2026-12-20T09:06");
   expect(next(idle, of("it", job("stopped")), null, "en")).toEqual({ kind: "analyze", wrong: null, auto: true });
