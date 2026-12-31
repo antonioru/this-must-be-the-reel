@@ -21,7 +21,7 @@ Every step is also a command. B-roll, video clips that replace the picture, is n
 
 ## As a Claude Code plugin
 
-This folder is the plugin: `.claude-plugin/` names it, [`SKILL.md`](SKILL.md) tells Claude when to use it and how, and [`start.sh`](start.sh)
+This folder is the plugin: `.claude-plugin/` names it, [`SKILL.md`](skills/open/SKILL.md) tells Claude when to use it and how, and [`start.sh`](start.sh)
 (on Windows [`start.ps1`](start.ps1)) sets it up the first time and opens the page. It works in Claude Code on macOS, Windows and Linux: in the
 desktop app's Code tab, where the page is in the pane beside the conversation, or in a terminal, where it is in the browser. It cannot work on
 claude.ai or in the app's normal chat, as the page runs on the user's own computer.
@@ -32,16 +32,20 @@ running editor (`start.sh … tell WORD`), and what the page wants of Claude goe
 which take minutes, it starts a helper, [`agents/ideas.md`](agents/ideas.md), and stays free for the user.
 
 **To release a new version**, raise `version` in `.claude-plugin/plugin.json` and push to `main`. Once the checks have passed, the workflow
-(`.github/workflows/checks.yml`) makes the release with the zip that people install. That is all of it: [`docs/marketplace.json`](docs/marketplace.json),
-which GitHub Pages serves at the address in [README.md](README.md), always points to the zip of the newest release. People have the new version when they
-ask for it ([how](README.md#update-it-or-remove-it)). A change without a new number reaches nobody.
+(`.github/workflows/checks.yml`) makes the release with the zip that people get. That is all of it: the link in [README.md](README.md) always leads to
+the zip of the newest release, and so does [`docs/marketplace.json`](docs/marketplace.json), which GitHub Pages serves for those who install it in a
+terminal. People have the new version when they fetch it ([how](README.md#update-it-or-remove-it)). A change without a new number reaches nobody.
 
-- **That address is not one on github.com**: Claude Code takes such an address for a git repository, and the installation fails.
+- **People upload the zip** to their Claude account, in the app: Claude refuses to install a plugin that a pasted text names, and is right to. The
+  [format for that](https://claude.com/docs/plugins/build) has each skill in a folder of its own under `skills/`. The app then loads the plugin into each chat
+  of its Code tab. What the start fetches is in `~/.claude/plugins/data/this-must-be-the-reel-inline`, and stays when the plugin is removed. A copy that a
+  command installed has its own such folder (`…-effortless`). With both, the app takes the uploaded one.
+- **The address of `marketplace.json` is not one on github.com**: Claude Code takes such an address for a git repository, and the installation fails.
 - **What stays out of the zip** (the tests, the sources of the page, what is for developers) is in `.gitattributes`.
 - **It works without a library.** Claude draws the icons and makes the sounds for each video, and finds the memes and logos on the web:
   those that a video shows are the beginning of a library of their own.
 - **What a user has is not in the plugin's folder**, which changes with every update. What the start fetches (Python, the packages, ffmpeg, the
-  models) is in the plugin's data folder, which goes when the plugin is removed. What they make is in `Movies/Reels` or `Videos/Reels`, and stays.
+  models) is in the plugin's data folder. What they make is in `Movies/Reels` or `Videos/Reels`, and stays.
 
 To try it as a user has it, install a release in a separate configuration of Claude Code, never this folder itself: Claude Code would read
 all of it, your videos too. Then delete `/tmp/try`:
@@ -244,11 +248,11 @@ Not built, and to know about:
 
 ```
 README.md            for the people who use the editor
-docs/                the site at the address that people install from: marketplace.json, which points to the newest release, and README.md's pictures (readme/)
+docs/                the site that a terminal installs from: marketplace.json, which points to the newest release, and README.md's pictures (readme/)
 DEVELOPING.md        this file: the system
 .github/workflows/   what runs with every push: the checks on Windows and Linux, and the release of a new version
 .claude-plugin/      the plugin: its name and version (plugin.json), the catalogue that offers it from this folder (marketplace.json), its icon
-SKILL.md             the plugin's skill: when to use it, how to open the page, and how Claude does what the user and the page want
+skills/open/         the plugin's skill, SKILL.md: when to use it, how to open the page, and how Claude does what the user and the page want
 start.sh, start.ps1  set up what is missing, and open the page
 pyproject.toml, uv.lock  every app and package, and the versions of what they need
 apps/

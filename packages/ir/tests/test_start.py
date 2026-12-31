@@ -192,7 +192,7 @@ def test_windows() -> None:
 
 def test_skill() -> None:
     """Claude Code asks the user about each command that no rule of the skill lets run. In PowerShell, only a rule with the whole line does."""
-    head, text = (ROOT / "SKILL.md").read_text().split("\n---\n", 1)
+    head, text = (ROOT / "skills/open/SKILL.md").read_text().split("\n---\n", 1)
     rules, lines = re.findall(r"- PowerShell\((.*)\)", head), re.findall(r'& "[^`\n]*', text)
     assert rules and sorted(rules) == sorted(lines), (rules, lines)
     rule, lines = re.search(r"- Bash\((.*)\*\)", head)[1], re.findall(r"(?m)^bash .*", text)

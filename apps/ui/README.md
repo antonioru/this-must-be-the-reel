@@ -77,7 +77,7 @@ The page has no chat, and the app starts no Claude. The user writes to the Claud
 the page wants of Claude goes to that one too. A `claude` that the app started would need a sign-in of its own, and could have another account.
 
 **Claude's side** is one command, `start.sh … tell WORD` (`tell.py`), which asks the running server (`claude.py`), and what to do with the answer is in
-the plugin's [skill](../../SKILL.md):
+the plugin's [skill](../../skills/open/SKILL.md):
 
 | | |
 |---|---|

@@ -38,41 +38,37 @@ You never see a timeline.
 
 ## Get it in three steps, no tech skills needed
 
-It is a plugin for Claude Code, and it runs on your own computer. You copy one text, and Claude does the installing.
+It is a plugin for Claude Code, and it runs on your own computer. You download one small file, and give it to Claude.
 
 <p align="center">
-  <img src="docs/readme/install.webp" width="100%" alt="One: copy and paste 'Please install this plugin for me'. Claude asks: may I run that? You say yes. Two: start a new chat, in the Code tab. Three: ask for it, 'Open the reel editor', and the editor opens.">
+  <img src="docs/readme/install.webp" width="100%" alt="One: download it, the file this-must-be-the-reel.zip, and leave it zipped. Two: give it to Claude: Plugins, Add, Upload plugin. Three: ask for it in the Code tab, 'Open the reel editor', and the editor opens.">
 </p>
 
-> [!IMPORTANT]
-> All of this happens in the tab **Code** of the Claude app. The app's normal chat does not know the editor.
+**Before you start**, get the [Claude app](https://claude.com/download) and sign in. You need a paid Claude plan: the tab **Code**, where the editor
+opens, does not work with the free one. ([What else you need](#what-you-need))
 
-**Before you start**, get the [Claude app](https://claude.com/download) and sign in. You need a paid Claude plan: the tab **Code** does not work
-with the free one. ([What else you need](#what-you-need))
+### 1. Download it
 
-### 1. Copy this, and paste it to Claude
+**[Download this-must-be-the-reel.zip](https://github.com/antonioru/this-must-be-the-reel/releases/latest/download/this-must-be-the-reel.zip)**
+(1 MB), and leave it zipped: Claude takes the file as it is.
 
-Open the Claude app, choose the tab **Code**, and press **+ New** (in some versions, **New session**). Under the box that you write in, choose two
-things: your own computer (**Local**, not **Cloud**), and a folder. Any new, empty folder will do, as the editor does not use it.
+On a Mac, Safari may unpack it by itself, and you find a folder in its place. Then click that folder with the right button, and choose **Compress**.
 
-Copy this text with the button in its corner, paste it into the box, and send it:
+### 2. Give it to Claude
 
-```
-Please install this plugin for me. Run:
-claude plugin install this-must-be-the-reel --marketplace https://antonioru.github.io/this-must-be-the-reel/marketplace.json
-For claude, use the program that runs this conversation:
-CLAUDE_CODE_EXECPATH names it, or CLAUDE_PID is the number of its process.
-```
+In the Claude app, click **Plugins** at the side. (If it says **Customize** there, click that, then **Plugins**.) Click **Add** (or **New**), then
+**Upload plugin**. Choose the file, and press **Upload**.
 
-Claude asks whether it may run that. Say yes. That was the installation.
-
-### 2. Start a new chat
-
-In the same tab, press **+ New** again. It has to be a new chat: the first one began before the editor was there, and does not know it.
+Claude may ask whether you trust it, as a plugin can run programs on your computer. This one does: it is a video editor. All of its code is on this page,
+for anybody to read.
 
 ### 3. Ask for the editor
 
-Write this, and send it:
+> [!IMPORTANT]
+> This happens in the tab **Code** of the Claude app. The app's normal chat cannot open the editor.
+
+Choose the tab **Code**, and press **+ New** (in some versions, **New session**). Under the box that you write in, choose two things: your own
+computer (**Local**, not **Cloud**), and a folder. Any new, empty folder will do, as the editor does not use it. Then write this, and send it:
 
 ```
 Open the reel editor
@@ -82,6 +78,30 @@ Claude asks whether it may use "this-must-be-the-reel:open". Say yes, and that i
 the first time, that takes a few minutes, because it fetches its tools.
 
 Now drop your video in. From here on, this is all you do: a new chat in **Code**, and "Open the reel editor".
+
+<details>
+<summary>You are on Linux, or like a terminal better? These are the lines to type there.</summary>
+
+To install it. Then start `claude`, and write: Open the reel editor
+
+```bash
+claude plugin install this-must-be-the-reel --marketplace https://antonioru.github.io/this-must-be-the-reel/marketplace.json
+```
+
+To update it:
+
+```bash
+claude plugin marketplace update effortless
+claude plugin update this-must-be-the-reel@effortless
+```
+
+To remove it, with all that it fetched:
+
+```bash
+claude plugin uninstall this-must-be-the-reel@effortless
+```
+
+</details>
 
 ## Ten jobs you no longer have
 
@@ -222,7 +242,8 @@ You changed your mind? **Undo** takes it back. All of it runs on your own Claude
 - **A computer**: a Mac with macOS 15 or later, a PC with Windows 10 or later, or Linux. 5 GB free on its disk, and room for your videos.
 - **Claude Code**, with a paid Claude plan. On a Mac or a PC, the easiest way is the [Claude app](https://claude.com/download), with its **Code** tab.
   This page takes you there step by step: https://code.claude.com/docs/en/desktop-quickstart. On Linux, or if you like a terminal better:
-  https://code.claude.com/docs/en/setup. There, a Console account does too, and you pay for each use; the editor then opens in your browser.
+  https://code.claude.com/docs/en/setup, and then the lines at the end of [step 3](#3-ask-for-the-editor). There, a Console account does too, and you
+  pay for each use; the editor then opens in your browser.
 - **A video of you, talking to the camera.** In English, or in one of 24 other languages, which are a beta for now: Bulgarian, Croatian, Czech, Danish,
   Dutch, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak,
   Slovenian, Spanish, Swedish and Ukrainian. You choose yours under the video. If you forget, it notices, and asks.
@@ -256,31 +277,26 @@ tells you what it knows.
 ## Update it, or remove it
 
 First quit Claude, and open it again: that closes the editor. To close the window of the Claude app is not enough. On a Mac press Cmd+Q, on
-Windows quit it with a right click on its icon beside the clock. A restart of the computer does it too. Then paste one of these into a new
-chat in the tab **Code**.
+Windows quit it with a right click on its icon beside the clock. A restart of the computer does it too.
 
-To update it. The new version is there in the next chat after that:
+**To update it**, [download the file again](https://github.com/antonioru/this-must-be-the-reel/releases/latest/download/this-must-be-the-reel.zip),
+and [give it to Claude](#2-give-it-to-claude) as you did the first time. If the app asks, choose **Replace**. The new version is there in the next
+chat.
 
-```
-Please update my plugin. Run: claude plugin marketplace update effortless
-Then run: claude plugin update this-must-be-the-reel@effortless
-For claude, use the program that runs this conversation:
-CLAUDE_CODE_EXECPATH names it, or CLAUDE_PID is the number of its process.
-```
+**To remove it**, click **Plugins** at the side, open it there, and choose **Remove** in its menu. Your folder `Reels` stays as it is. The tools that it
+fetched stay too, about 2 GB, in a folder that your computer hides. To delete them:
 
-To remove it, with all that it fetched. Your folder `Reels` stays as it is:
-
-```
-Please remove my plugin. Run: claude plugin uninstall this-must-be-the-reel@effortless
-For claude, use the program that runs this conversation:
-CLAUDE_CODE_EXECPATH names it, or CLAUDE_PID is the number of its process.
-```
+- On a Mac, click on the desktop, press Cmd+Shift+G, paste `~/.claude/plugins/data`, and press Enter.
+- On Windows, open any folder, paste `%USERPROFILE%\.claude\plugins\data` into the line at its top, and press Enter.
+- There, delete the folder `this-must-be-the-reel-inline`.
 
 ## When something does not work
 
 | What you see | What to do |
 |---|---|
-| Claude does not know the editor, or asks which one you mean | You are in the app's normal chat, or in the chat that installed it. Start a new one in the tab **Code**, and write it there. |
+| There is no **Upload plugin** | Update the Claude app. In a Team or Enterprise plan, its owner decides who may add plugins: ask them. |
+| Claude does not take the file | Download it again, with another browser than Safari, and choose `this-must-be-the-reel.zip` itself, not a folder and not a file from inside it. |
+| Claude does not know the editor, or asks which one you mean | You are in the app's normal chat, or in one that is older than step 2. Start a new one in the tab **Code**, and write it there. Still not? Quit Claude, open it again, and start one more. |
 | Nothing opens | Ask Claude, in the same chat: "why did the editor not open?" Most often the computer is not online, or its disk is full. |
 | Claude says that it may not open the editor | Write: `/this-must-be-the-reel:open You may start the editor.` If Claude asks, say yes. |
 | "Write this to Claude in the chat" | Claude did not notice that you pressed a button. Copy the words that the page shows there into the chat that opened the editor, and send them. |
