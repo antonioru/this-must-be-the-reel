@@ -1,13 +1,10 @@
 # What the parts share: files, commands and routes
 
-Everything that two parts touch is defined here, once, in numbered sections (C1 to C12). The texts a user reads are in [../ux.md](../ux.md) ("Errors", by
-code).
-
-Parts of it were written before the page became a wizard of four steps ([../ux.md](../ux.md)). What is about the old page's screens (the dock, the take
-table, the file browser, the review one card at a time, the cover's editor) is history; the formats, the jobs, the stages, the rules and the routes hold.
+Everything that two parts touch is defined here, once, in numbered sections (C1 to C12). The code names them: "C5" in a comment is the section below.
+The texts a user reads are in [ux.md](ux.md) ("Errors", by code). What each part is for is in [project-architecture.md](project-architecture.md).
 
 The page has no chat, and the app starts no Claude: all of that is done by the Claude of the conversation that opened the page
-([how](../../apps/ui/README.md#claude-and-the-page)).
+([how](../apps/ui/README.md#claude-and-the-page)).
 
 ## C1. Rules for all of it
 
@@ -33,7 +30,7 @@ def library_dir() -> Path: ...    # the same, with $REEL_LIBRARY_DIR and "librar
 def input_dir() -> Path: ...      # the same, with $REEL_INPUT_DIR and "input"
 ```
 
-`--project` runs use `library_dir()`. Runs without it keep today's relative `library/…`, `input/`, `output/`.
+`--project` runs use `library_dir()`. Runs without it use `library/…`, `input/` and `output/`, relative to the folder they are started in.
 
 `projects_dir()` is made when something is first written there. Folders whose name is no slug are not reels.
 
@@ -138,7 +135,7 @@ no_room bad_script script_type`.
 
 ## C5. Progress lines
 
-Commands log to stderr as today (`HH:MM:SS LEVEL name: message`). The runner reads three forms of message and nothing else:
+Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads three forms of message and nothing else:
 
 | message | example | regular expression, on the message |
 |---|---|---|
@@ -155,7 +152,7 @@ A count belongs to the last step before it. At most one count a second, at least
 | `creative` | `brief` `claude` `check` `finish` | in `claude`, what its last request was about; `now waiting for Claude` until it begins, `now quiet` when it gives no sign for long |
 | `check` | `check` | |
 | `sfx` | `sfx` | |
-| `render`, `export` | `draw` `sound` `captions` | `draw` frames (today's line, unchanged) |
+| `render`, `export` | `draw` `sound` `captions` | `draw` frames |
 
 A cached stage still logs its step. Steps are logged with and without `--project` (they are log lines, not files).
 
@@ -211,9 +208,9 @@ job is `interrupted`.
 
 ## C7. The `by` field, and an entry's key
 
-- `_Overlay` gets `by: Literal["auto", "user"] = "user"`, as `SoundEffect` has it. A file without it loads as today and means the user's.
+- `_Overlay` has `by: Literal["auto", "user"] = "user"`, as `SoundEffect` has it. An entry without it is the user's.
 - **`auto` = proposed and not decided. `user` = kept, or made by hand.** Nothing else means anything about review.
-- **Who replaces what**: `reel creative run` replaces the `auto` overlays and the `auto` sounds. `reel sfx` replaces the `auto` sounds, as today.
+- **Who replaces what**: `reel creative run` replaces the `auto` overlays and the `auto` sounds. `reel sfx` replaces the `auto` sounds.
   Neither ever changes, moves or drops a `user` entry.
 - The page sends every field of an entry, defaults written out, as the server's answers have them. Adding a field to an entry's model changes every key: do it only when there is no other way.
 - `Keep` sets `user`. Changing an entry sets `user`. `Remove` moves the entry to `removed.json`.
@@ -270,7 +267,7 @@ one of `creative`, `sfx`, `analyze` runs on that project. `check.json`: `creativ
 
 ## C10. Routes
 
-All JSON, all under `/api/`, on 127.0.0.1. Host check on every request; every method but GET also checks `Origin` as `/export` does today. `<p>` is a slug
+All JSON, all under `/api/`, on 127.0.0.1. Host check on every request; every method but GET also checks `Origin`. `<p>` is a slug
 (checked against its pattern before it is joined to a path). Bodies at most 1 MB, library files 50 MB. Every error is
 `{ "error": string, "code": string, "entries"?: Refused[] }` with 400 (bad request), 403 (host, origin, `outside`), 404, 409 (`busy`, `changed_elsewhere`), 413, 500, or 507
 (`disk_full`).
@@ -289,18 +286,18 @@ All JSON, all under `/api/`, on 127.0.0.1. Host check on every request; every me
 | DELETE `/api/projects/<p>/jobs/<kind>` | → `Job`, once it has ended |
 | GET, PUT `/api/projects/<p>/script` | GET → `Script`; PUT `{ text: string }` → `Script`: writes `script.md`, sets `script` |
 | PUT `/api/projects/<p>/language` | `{ language: string }` → `Detail`: what the user answered when the analysis asked |
-| GET `/api/projects/<p>/scenes` | → today's `/scenes.json` |
+| GET `/api/projects/<p>/scenes` | → `Scenes`: `analysis/scenes.json`, with the user's own shots in the takes |
 | GET, PUT `/api/projects/<p>/shots` | the user's own cuts, framing, smoothness and caption spellings → `Shots`; PUT is refused (400) when a scene could not play with them |
 | GET `/api/projects/<p>/frame?at=<s>` | a picture of the recording at that second, small |
 | POST `/api/page` | the page's: `{ page: string; used: number; said: Said \| null }` → `Told`, what Claude has it do, or `{}`. Held for 25 s. `page` is its own number, `used` when it was last touched, `said` its answer to what it was told before |
 | POST `/api/claude/look\|wait\|wish\|ideas` | `start.sh … tell WORD`: for `wish` and `ideas` the file's text → words for Claude to read, as plain text. `wait` is held for 25 s at a time |
 | GET, PUT `/api/projects/<p>/links` | → `Links`: the news that the user wants on screen |
 | POST `/api/projects/<p>/links/show` | they are wanted in the video now, beside the ideas that are there → `Links` |
-| GET, PUT `/api/projects/<p>/cut` | today's `/cut.json`; PUT also sets `scenes_saved_at`, but for one with `draft: true` (the page saves by itself). A cut equal to the saved one but for `saved_at` is not written again, so that the check stays valid |
-| GET, PUT `/api/projects/<p>/color`, `…/sound` | today's |
-| GET `/api/projects/<p>/sound-level?…` | today's |
+| GET, PUT `/api/projects/<p>/cut` | the edit's `cut.json`; PUT also sets `scenes_saved_at`, but for one with `draft: true` (the page saves by itself). A cut equal to the saved one but for `saved_at` is not written again, so that the check stays valid |
+| GET, PUT `/api/projects/<p>/color`, `…/sound` | the edit's `color.json` and `sound.json` |
+| GET `/api/projects/<p>/sound-level?…` | the gains (dB) that bring the preview to its loudness with these sound settings |
 | GET `/api/projects/<p>/video` | the recording, with ranges |
-| GET `/api/color/default`, `/api/color/schema`, `/api/color/tables?…`, `/api/sound/schema`, `/api/caption-font` | today's |
+| GET `/api/color/default`, `/api/color/schema`, `/api/color/tables?…`, `/api/sound/schema`, `/api/caption-font` | the house look, the ranges of the settings, what a look does to each level, and the font of the captions |
 | GET, PUT `/api/projects/<p>/creative` | → `Creative`; PUT `CreativeSave` → `Creative`; 409 `changed_elsewhere`; 400 `refused` + `entries` |
 | GET `/api/projects/<p>/media/<area>/<file>` | `area`: `overlays` `sfx` `check`; one file name, a regular file in that folder |
 | GET `/api/library` | → `Library` |
@@ -377,8 +374,8 @@ Worked out by the server from files alone, first row that fits:
 A project opens at the first stage that is not `done` and not `blocked`, not counting an Analysis whose only matter is an unconfirmed script; if there is none, at Export.
 A request for a stage that is blocked is answered 409 with that reason.
 
-**Single mode**: `reel-ui --analysis A --edit E` serves one pseudo-project, slug `edit`, `single: true`, with today's behaviour: Scenes works in full;
-Export offers 4K only, `reel render --4k --edit E --out <E's parent>/reel-4k.mp4`, log beside it, as today; Analysis and Creative are blocked with "Only for reels made in this
+**Single mode**: `reel-ui --analysis A --edit E` serves one pseudo-project, slug `edit`, `single: true`: Scenes works in full;
+Export offers 4K only, `reel render --4k --edit E --out <E's parent>/reel-4k.mp4`, log beside it; Analysis and Creative are blocked with "Only for reels made in this
 page." Its job state is `<E's parent>/jobs/`. `reel-ui` with neither option serves `projects_dir()`: without the two, the page works on the projects.
 
 ## C12. Tests both sides hold to
@@ -391,7 +388,7 @@ executable form:
 
 So the page is built and tested without the server, and the server without the page. A change to a fixture is a change to the contract.
 
-Tests keep the repository's style: plain functions, `python tests/test_x.py` prints `ok`. No test needs a Claude: `test_claude.py` plays both sides.
+No test needs a Claude: `test_claude.py` plays both sides. How tests are written: [python-best-practices.md](python-best-practices.md#11-tests).
 
 ## Decided while building
 
@@ -401,7 +398,7 @@ Tests keep the repository's style: plain functions, `python tests/test_x.py` pri
 - A frame of `check/` is drawn again too when its picture or an overlapping neighbour changed.
 - A wrong path pasted for a recording may come as an error (400 `no_file`, `not_video`, 403 `not_readable`) or as a `RecordingCheck` with `problems`: the page shows both in the same place.
 - **A job that ended while the page was not open is still announced**: the job bar shows the newest ended job from the state on disk, until it is dismissed; the page remembers the dismissed one by its kind and start, in `localStorage`.
-- The keys on a focused slider: they act when the mouse was used last, as today, not after Tab.
+- The keys on a focused slider: they act when the mouse was used last, not after Tab.
 - A script made from the recording needs at least 5 words, else `no_speech`.
 - An entry that the last check **refused** is an open item of Export (`refused`): the render would stop on it.
 - `check` runs by itself, so the job bar says nothing when it has finished; it does say that one failed.

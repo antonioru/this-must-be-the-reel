@@ -2,7 +2,7 @@
 
 A local web page that turns a raw recording into a finished reel in four steps: Upload, Scenes, Creative, Export. It is made for people
 who have never edited a video: the video is always in view, one button leads on, and what they want changed they tell Claude in their
-own words, in the conversation beside it. [ux.md](../../roadmap/ux.md) says what is on it and why, [design.md](../../roadmap/design.md) how it looks.
+own words, in the conversation beside it. [ux.md](../../docs/ux.md) says what is on it and why, [design.md](../../docs/design.md) how it looks.
 
 It is a friendly layer over the [pipeline](../pipeline/README.md), which does all the work on the video:
 - it shows what the analysis found (a reel's `projects/<reel>/analysis/`), which it only reads;
@@ -20,22 +20,16 @@ From the repository root:
 
 ```bash
 ./start.sh                                        # every reel of projects/, at http://127.0.0.1:8765/; the first time it sets up .venv
-.venv/bin/reel-ui --port 8766 --no-browser        # the same without the set-up; both take these options
-.venv/bin/reel-ui --analysis output/analysis --edit output/edit    # one edit in folders of your own: its scenes and its 4K export
-.venv/bin/python apps/ui/tests/test_server.py     # checks: who may ask, uploads, saving the edit, the ports in the page
-.venv/bin/python apps/ui/tests/test_jobs.py       # the background jobs, with a stand-in for the pipeline
-.venv/bin/python apps/ui/tests/test_projects.py   # the list, a new reel, what may be uploaded, the stages
-.venv/bin/python apps/ui/tests/test_claude.py     # between Claude and the page: a look, a wish, the ideas, who hears the page
-.venv/bin/python apps/ui/tests/test_fixtures.py   # the example answers against the formats
-.venv/bin/python apps/ui/tests/test_review.py     # the ideas, their pictures and sounds, the library, the exports, the credits, the cover
-.venv/bin/python apps/ui/tests/test_ffmpeg.py     # fetching ffmpeg: whole, checked and tried, or nothing (a server on this computer)
+uv run reel-ui --port 8766 --no-browser        # the same without the set-up; both take these options
+uv run reel-ui --analysis output/analysis --edit output/edit    # one edit in folders of your own: its scenes and its 4K export
+uv run pytest apps/ui                          # the server's tests, with stand-ins for the pipeline and for Claude
 ```
 
 Started again while it runs, it opens the one that is there. Ctrl+C stops the server, and the job it runs with it. Restart it after
 updating the code: a running server keeps the code it started with. `REEL_HOME` puts the reels, the uploads and the library into one other
 folder, as the plugin does; `REEL_PROJECTS_DIR`, `REEL_INPUT_DIR` and `REEL_LIBRARY_DIR` put each of them elsewhere.
 
-The page is written for a phone first ([design.md](../../roadmap/design.md), "In one hand"); narrow the window to see how it is laid out on one.
+The page is written for a phone first ([design.md](../../docs/design.md), "In one hand"); narrow the window to see how it is laid out on one.
 A phone itself cannot open it yet: the server answers only on this computer (Security, below).
 
 The built page is in `reel_ui/dist/` and ships with the app, so Node is only needed to change it (22.18 or later, and pnpm). In `apps/ui/web`:
@@ -209,12 +203,17 @@ second server, or the next one after a crash, never runs two. Another start is r
 reel_ui/
   __main__.py   command line (`reel-ui`)
   server.py     HTTP: who may ask, the routes, the page's files, the scenes and the edit, video with byte ranges
+  base.py       what the parts share: a reel's folders (`Place`), and `RequestError` with the errors' sentences
   projects.py   the reels: the list, how each step stands, uploads, the script, a new reel
-  jobs.py       the pipeline's commands in the background; the errors' sentences
+  jobs.py       the pipeline's commands in the background
   claude.py     between the page and the Claude of the conversation: what each wants of the other
   tell.py       `start.sh … tell WORD`, Claude's command: it asks the running server
-  review.py     the ideas and their pictures and sounds, the library, the exports, the credits
+  review.py     the ideas: what Claude proposed, and what the user decided on it
+  library.py    the logos, memes and sounds that the user keeps, and the sounds' licences
+  exports.py    the exported videos, what stands open before the next one, and whom to credit
   cover.py      the cover: its settings, its picture, the one Claude proposes
+  files.py      files by a name that the page sent, and files that a command made: they are looked at before they are used
+  ffmpeg.py     finds an ffmpeg on this computer that can do what the app asks, or fetches one
   dist/         the built page (ships with the app)
 web/            the page's source (React, TypeScript, Vite; no other library)
   mock.ts       `pnpm mock`
@@ -227,6 +226,6 @@ web/            the page's source (React, TypeScript, Vite; no other library)
   src/exact/    what has to match the render or run on time, without React: captions, zooms, overlays, gate, compressor, colour, the players
   src/styles.css    the look, all of it
   src/art/      the page's icons and its sky, written by hand; the wand in each style a reel's icons can have, and draw.py, which draws those
-tests/          test_*.py, and fixtures/: an example of each answer
+tests/          a file for each part, and fixtures/: an example of each answer
 pyproject.toml  dependencies and the `reel-ui` command
 ```

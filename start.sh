@@ -67,6 +67,7 @@ export UV_PROJECT_ENVIRONMENT="$env" UV_PYTHON_INSTALL_DIR="$data/python" UV_CAC
 export UV_SYSTEM_CERTS=1 # as curl does: many a company's network has a certificate of its own, which only the computer knows
 # a uv.toml of the user's could send uv elsewhere. This leaves out the settings of our pyproject.toml too, so that the list is here once more
 export UV_NO_CONFIG=1 UV_NO_BUILD_PACKAGE="numpy opencv-python pydantic-core resvg-py sherpa-onnx" UV_PYTHON_DOWNLOADS=automatic
+export UV_NO_DEV=1 # the tools of developers (pytest, ruff, mypy) are not for users
 # this file is there while uv installs, with the process number of its launcher. A package that uv was stopped in looks whole to it the next
 # time: when that launcher is gone, the environment is made again, from what is fetched already. While it is at work, uv waits for it, in
 # --check already: so the file is looked at after that

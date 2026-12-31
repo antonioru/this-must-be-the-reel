@@ -7,8 +7,7 @@ name = "reel-ui"
 version = "0.1.0"
 description = "The page: from a recording to a reel, with the server behind it"
 requires-python = ">=3.12"
-# Also needs reel-ir (packages/ir), which is not on PyPI: the root pyproject.toml installs it beside this one.
-dependencies = ["pydantic>=2.14,<3"]
+dependencies = ["pydantic>=2.14,<3", "reel-ir"]
 
 [project.scripts]
 reel-ui = "reel_ui.__main__:main"

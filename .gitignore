@@ -1,10 +1,13 @@
-.venv/
-__pycache__/
-*.pyc
-*.egg-info/
-build/
 .DS_Store
 .claude/settings.local.json
+# what start.sh fetches and sets up: uv, Python, ffmpeg, the packages
+.data/
+.venv/
+# what Python, the tests and the checks keep between two runs
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
 # downloaded by `reel download-models`
 apps/pipeline/models/
 # everything a run writes: output/analysis/ (what the analysis found, reports, caches), output/edit/ (the edit), the final videos
@@ -17,4 +20,3 @@ projects/
 apps/ui/web/node_modules/
 # the user's own memes, logos and sounds: they are not part of what others get
 library/
-.data/

@@ -1,16 +1,27 @@
-"""`reel creative run`: the overlays and the sounds of a reel, proposed by the Claude of the conversation that opened the editor. We start no
-Claude: we lay out what it needs, wait, and take over what it hands in.
+"""`reel creative run`: the overlays and the sounds of a reel, proposed by Claude.
 
-staging    Claude works in a folder of its own (reel_ir.desk_dir, work-…/) that is laid out as the repository is: the skill, the brief, the
-           library, the edit with only what the user kept. We hold it (system.making) for as long as we run. begin.md in it says what to do.
-           It writes the entries itself, and has the pictures and the sounds made by requests (ask.py), which take lists and no code
-waiting    the server tells the conversation (apps/ui, claude.py), whose Claude has a helper do it beside the conversation. A request of that
-           helper touches `sign`, with what it is about: the page shows it. Its last one leaves in-<n>.json, and we answer with back-<n>.json.
-           When nobody comes, or no sign for long, the page says what the user can write to Claude
-back       what comes out is not trusted: only entries that the format and the check accept, and plain files of the kinds an edit
-           has (_plain). What the check refuses goes back to Claude, TRIES times at most
-the edit   what the user kept (by: user) stays as it is; the proposals of the run before (by: auto) are replaced, and kept in
-           creative/history/. The cut, the framing, the colour and the voice are never written
+That is the Claude of the conversation that opened the editor. We start no Claude: we lay out what
+it needs, wait, and take over what it hands in.
+
+staging
+    Claude works in a folder of its own (reel_ir.desk_dir, work-…/) that is laid out as the
+    repository is: the skill, the brief, the library, the edit with only what the user kept. We
+    hold it (system.making) for as long as we run. begin.md in it says what to do. It writes the
+    entries itself, and has the pictures and the sounds made by requests (ask.py), which take lists
+    and no code.
+waiting
+    The server tells the conversation (apps/ui, claude.py), whose Claude has a helper do it beside
+    the conversation. A request of that helper touches `sign`, with what it is about: the page
+    shows it. Its last one leaves in-<n>.json, and we answer with back-<n>.json. When nobody comes,
+    or no sign for long, the page says what the user can write to Claude.
+back
+    What comes out is not trusted: only entries that the format and the check accept, and plain
+    files of the kinds an edit has (_plain). What the check refuses goes back to Claude, TRIES
+    times at most.
+the edit
+    What the user kept (by: user) stays as it is; the proposals of the run before (by: auto) are
+    replaced, and kept in creative/history/. The cut, the framing, the colour and the voice are
+    never written.
 """
 
 from __future__ import annotations
@@ -28,62 +39,104 @@ from itertools import count
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
-from reel_ir import (ROOT, Added, Ask, Icon, IconStyle, Overlay, Overlays, Project, Refused, Removed, Report, SoundEffect, SoundEffects, Text,
-                     desk_dir, entry_key, library_dir, put, save, system)
+from reel_ir import (
+    ROOT,
+    Added,
+    Ask,
+    Icon,
+    IconStyle,
+    Overlay,
+    Overlays,
+    Project,
+    Refused,
+    Removed,
+    Report,
+    SoundEffect,
+    SoundEffects,
+    Text,
+    desk_dir,
+    entry_key,
+    library_dir,
+    now,
+    put,
+    read,
+    save,
+    system,
+)
+from reel_ir.library import SOUND_ENDINGS
 
 from . import ask, creative, web
-from .creative import name_of, now, read
+from .creative import name_of
 from .overlays import span
+from .render import Timeline
 
 log = logging.getLogger(__name__)
 
 TRIES = 2  # how many times what the check refused goes back
-SILENT_S, QUIET_S = 300, 1500  # without a sign of Claude: until the page says so, once it has begun (it can think for minutes); and until we give up
+# without a sign of Claude: until the page says so, once it has begun (it can think for minutes);
+# and until we give up
+SILENT_S, QUIET_S = 300, 1500
 SKILL = ".claude/skills/creative-analysis"
 
 SETTLED = tuple(f"{n}.json" for n in ("cut", "shots", "color", "sound", "faces"))
-PICTURES, SOUNDS = (".svg", ".png", ".gif"), (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".aif", ".aiff")
+PICTURE_ENDINGS = (".svg", ".png", ".gif")
 MAKE = (".py", ".svg", ".png", ".json")
 MOST, MOST_ALL = 50 * 10**6, 500 * 10**6  # bytes: of one file that comes back, and of all
 
-BEGIN = """Do the creative analysis of the reel in {at}/output/edit. How is in {at}/skill/SKILL.md: read all of it first. It names its files from \
-{at}/, and "this folder", beside it, is {at}/skill/. Where it says <edit> or $ARGUMENTS, that is {at}/output/edit. The brief is made: \
-{at}/output/creative/brief.md, with the pictures in {at}/output/creative/storyboard/.
+BEGIN = """Do the creative analysis of the reel in {at}/output/edit. How is in \
+{at}/skill/SKILL.md: read all of it first. It names its files from {at}/, and "this folder", \
+beside it, is {at}/skill/. Where it says <edit> or $ARGUMENTS, that is {at}/output/edit. The \
+brief is made: {at}/output/creative/brief.md, with the pictures in \
+{at}/output/creative/storyboard/.
 {style}
-You work without a shell, as the skill's section "Making things without a shell" says: you find, draw and make things by requests, the same way as \
-you asked for this. Each time, write {desk}/ideas.json anew, {{"run": "{run}", "ask": […]}}, with one request or up to six in the list, \
-and run the command `tell ideas` with a timeout of 600000. Use no other command, and no tool but Read, Write and Edit unless an answer names it: \
-the owner would be asked whether you may, about something that they cannot judge. You need none: the brief has the second of every word and the room \
-above the head, and what does not fit, the check at the end tells you. The owner waits at the page, so go straight on. The requests are:
+You work without a shell, as the skill's section "Making things without a shell" says: you find, \
+draw and make things by requests, the same way as you asked for this. Each time, write \
+{desk}/ideas.json anew, {{"run": "{run}", "ask": […]}}, with one request or up to six in the \
+list, and run the command `tell ideas` with a timeout of 600000. Use no other command, and no \
+tool but Read, Write and Edit unless an answer names it: the owner would be asked whether you \
+may, about something that they cannot judge. You need none: the brief has the second of every \
+word and the room above the head, and what does not fit, the check at the end tells you. The \
+owner waits at the page, so go straight on. The requests are:
 {making}
-- {{"do": "done", "summary": "…"}} when all is written: it is checked then, and comes into the reel. summary: what the skill's section "When you are \
-done" asks for.
+- {{"do": "done", "summary": "…"}} when all is written: it is checked then, and comes into the \
+reel. summary: what the skill's section "When you are done" asks for.
 {news}
-The reel's owner does not want to look for files: ask for one in asks.json only when three searches for it, each with other words, found nothing that \
-fits. Nobody answers a question here: decide yourself. Write your entries into {at}/output/edit/overlays.json and {at}/output/edit/sfx.json \
-with Write and Edit as you finish them, not all at the end, and change nothing outside {at}/output/. The owner reads each entry's note beside its \
-picture: one plain sentence, what it shows and why there. No file names in it. When an answer says that this run was stopped, end at once."""
-STYLE = """The reel's owner chose the style "{icons}" for its icons: every icon, and every scene that you make, is drawn in it, as the skill's section "In \
-8-bit" says."""
-NEWS = """- {{"do": "article", "link": "https://…"}} gives the words of a page of the list below, or says how you get at them. \
-{{"do": "quote", "link": "https://…", "outlet": …, "date": …, "headline": …, "excerpt": …, "highlight": …}} makes the picture of it for a split screen.
-- {{"do": "leave", "link": "https://…", "why": …}}: this link is not shown, and why, in one short sentence for the owner.
-THE NEWS: the owner pasted these links, and wants each of them on screen, on a split screen, where the reel speaks of it:
+The reel's owner does not want to look for files: ask for one in asks.json only when three \
+searches for it, each with other words, found nothing that fits. Nobody answers a question here: \
+decide yourself. Write your entries into {at}/output/edit/overlays.json and \
+{at}/output/edit/sfx.json with Write and Edit as you finish them, not all at the end, and change \
+nothing outside {at}/output/. The owner reads each entry's note beside its picture: one plain \
+sentence, what it shows and why there. No file names in it. When an answer says that this run was \
+stopped, end at once."""
+STYLE = """The reel's owner chose the style "{icons}" for its icons: every icon, and every scene \
+that you make, is drawn in it, as the skill's section "In 8-bit" says."""
+NEWS = """- {{"do": "article", "link": "https://…"}} gives the words of a page of the list below, \
+or says how you get at them. {{"do": "quote", "link": "https://…", "outlet": …, "date": …, \
+"headline": …, "excerpt": …, "highlight": …}} makes the picture of it for a split screen.
+- {{"do": "leave", "link": "https://…", "why": …}}: this link is not shown, and why, in one short \
+sentence for the owner.
+THE NEWS: the owner pasted these links, and wants each of them on screen, on a split screen, \
+where the reel speaks of it:
 {links}
 Do them first, before everything else on top, and give each a place, or a reason why it has none.
 {how}"""
 BACK = """The check refused these entries, and the reel cannot have them as they are:
 {refused}
-Put each one right in its file, or take it out. Leave the others as they are. Then ask for "done" again."""
-OVER = """{what} The app saves it, and the page shows it: there is nothing left to check, and nothing to read. End now, with two or three short, plain \
-sentences for the owner: what came in, and what only they can judge."""
+Put each one right in its file, or take it out. Leave the others as they are. Then ask for "done" \
+again."""
+OVER = """{what} The app saves it, and the page shows it: there is nothing left to check, and \
+nothing to read. End now, with two or three short, plain sentences for the owner: what came in, \
+and what only they can judge."""
 
 
 # ---------- the staging folder ----------
 
 
 def _copy(of: Path, to: Path, *but: str) -> None:
-    """What is in the files of a folder, and not how they are kept: a copy that is read-only or locked, as the user's own can be, nobody could delete."""
+    """Copy what is in the files of a folder, and not how they are kept.
+
+    A copy that is read-only or locked, as the user's own can be, nobody could delete.
+    """
     to.mkdir(parents=True, exist_ok=True)
     for f in of.rglob("*"):
         name = f.relative_to(of)
@@ -112,7 +165,11 @@ def _stage(s: Path, edit: Path, out: Path, library: Path, sounds: Path) -> None:
     save(to / "overlays.json", Overlays(overlays=ovl), exclude_none=True)
     save(to / "sfx.json", SoundEffects(effects=sfx), exclude_none=True)
     for e in (*ovl, *sfx):
-        if not isinstance(e, Text) and (edit / e.asset).is_file() and (to / e.asset).parent.is_dir():
+        if (
+            not isinstance(e, Text)
+            and (edit / e.asset).is_file()
+            and (to / e.asset).parent.is_dir()
+        ):
             shutil.copyfile(edit / e.asset, to / e.asset)
     if sounds.exists():
         shutil.copyfile(sounds, s / "output/sounds.json")
@@ -123,8 +180,10 @@ def _stage(s: Path, edit: Path, out: Path, library: Path, sounds: Path) -> None:
 
 def _kept(edit: Path) -> tuple[list[Overlay], list[SoundEffect]]:
     """The entries that are the user's."""
-    return ([e for e in read(edit / "overlays.json", Overlays).overlays if e.by == "user"],
-            [e for e in read(edit / "sfx.json", SoundEffects).effects if e.by == "user"])
+    return (
+        [e for e in read(edit / "overlays.json", Overlays).overlays if e.by == "user"],
+        [e for e in read(edit / "sfx.json", SoundEffects).effects if e.by == "user"],
+    )
 
 
 # ---------- Claude, in the conversation ----------
@@ -140,13 +199,19 @@ def _signs(s: Path) -> tuple[float, str]:
     """The last sign of Claude, a request or what it wrote: when, and what it is about."""
     try:
         said = " ".join((s / "sign").read_text().split())[:80]
-        return max((s / f).stat().st_mtime for f in ("sign", "output/edit/overlays.json", "output/edit/sfx.json")), said
+        return max(
+            (s / f).stat().st_mtime
+            for f in ("sign", "output/edit/overlays.json", "output/edit/sfx.json")
+        ), said
     except OSError:
         return 0, ""
 
 
 def _handed_in(s: Path, n: int) -> dict | None:
-    """What Claude hands in for the n-th time; None when it has stopped on the way. Waits for it."""
+    """What Claude hands in for the n-th time; None when it has stopped on the way.
+
+    Waits for it.
+    """
     f, last, quiet, told = s / f"in-{n}.json", _signs(s), 0.0, False
     if not last[0]:
         log.info("now waiting for Claude")
@@ -168,7 +233,10 @@ def _handed_in(s: Path, n: int) -> dict | None:
 
 
 def _plain(s: Path, name: str) -> Path | None:
-    """A regular file of the staging folder, not too large; None when it is something else, or when a link is on the way."""
+    """A regular file of the staging folder, not too large.
+
+    None when it is something else, or when a link is on the way.
+    """
     f = s / name
     try:
         if any(p.is_symlink() for p in (f, *f.parents) if p != s and p.is_relative_to(s)):
@@ -180,7 +248,10 @@ def _plain(s: Path, name: str) -> Path | None:
 
 
 def _only_plain(s: Path) -> None:
-    """Takes out of the staging folder's library what may not come back, as `_plain` says: its pictures go into the edit and to the user."""
+    """Take out of the staging folder's library what may not come back, as `_plain` says.
+
+    Its pictures go into the edit and to the user.
+    """
     if (library := s / "library").is_symlink():
         library.unlink()
     for f in library.rglob("*"):  # it goes into no folder that is a link
@@ -193,28 +264,39 @@ def _same(a: Path, b: Path) -> bool:
 
 
 class Proposal:
-    """What Claude left in the staging folder, as far as it can be used: its entries, their files and its scripts."""
+    """What Claude left in the staging folder, as far as it can be used.
 
-    def __init__(self, s: Path, edit: Path, out: Path):
+    Its entries, their files and its scripts.
+    """
+
+    def __init__(self, s: Path, edit: Path, out: Path) -> None:
         self.s, self.edit = s, edit
         self.refused: list[Refused] = []
         self.warnings: list[str] = []
         self.room = MOST_ALL
-        self.pictures = {f"overlays/{f.name}": f for f in self._files("output/edit/overlays", PICTURES)}
-        self.pictures |= {f"sfx/{f.name}": f for f in self._files("output/edit/sfx", SOUNDS)}
+        self.pictures = {
+            f"overlays/{f.name}": f for f in self._files("output/edit/overlays", PICTURE_ENDINGS)
+        }
+        self.pictures |= {
+            f"sfx/{f.name}": f for f in self._files("output/edit/sfx", SOUND_ENDINGS)
+        }
         self.make = self._files("output/creative/make", MAKE)
         self.mine, self.my_sounds = _kept(edit)
-        theirs, sounds = self._entries("overlays", TypeAdapter(Overlay)), self._entries("effects", TypeAdapter(SoundEffect))
+        theirs = self._entries("overlays", TypeAdapter(Overlay))
+        sounds = self._entries("effects", TypeAdapter(SoundEffect))
         self.fate: dict[int, Overlay] = {}  # what each overlay of Claude's file is in the edit
         self.overlays = self._new(self.mine, theirs, self.fate)
         self.sounds = self._new(self.my_sounds, sounds, {})
         self.names: dict[str, str] = {}  # what a file is called here -> what Claude called it
         removed = read(out / "removed.json", Removed)
-        theirs = self._own_names(theirs, [*self.mine, *self.my_sounds, *removed.overlays, *removed.effects])
-        # which overlay each sound goes with: the entry, as its number among those of one name changes on the way
-        self.goes_with = {}
+        theirs = self._own_names(
+            theirs, [*self.mine, *self.my_sounds, *removed.overlays, *removed.effects]
+        )
+        # which overlay each sound goes with: the entry, as its number among those of one name
+        # changes on the way
+        self.goes_with: dict[int, Overlay | None] = {}
         for e in self.sounds:
-            same = [o for o, name in theirs if name == e.overlay][e.nth - 1:] if e.overlay else []
+            same = [o for o, name in theirs if name == e.overlay][e.nth - 1 :] if e.overlay else []
             if same:
                 self.goes_with[id(e)] = self.fate.get(id(same[0]))
         self._point()
@@ -226,7 +308,12 @@ class Proposal:
         out = []
         for f in sorted((self.s / folder).iterdir()):
             size = f.lstat().st_size
-            if f.name.startswith(".") or f.suffix.lower() not in types or not f.is_symlink() and f.is_dir():
+            if (
+                f.name.startswith(".")
+                or f.suffix.lower() not in types
+                or not f.is_symlink()
+                and f.is_dir()
+            ):
                 log.info("%s/%s stays in the staging folder", folder, f.name)
             elif not _plain(self.s, f"{folder}/{f.name}") or size > self.room:
                 self.warnings.append(f"{f.name} was not brought back: it is a link, or too large.")
@@ -237,11 +324,13 @@ class Proposal:
 
     def _entries(self, field: str, model: TypeAdapter) -> list:
         """The entries of overlays.json or sfx.json that have the right format."""
-        name, out = {"overlays": "overlays.json", "effects": "sfx.json"}[field], []
+        name = {"overlays": "overlays.json", "effects": "sfx.json"}[field]
+        out: list = []
 
-        def refuse(raw, called: str, error: str) -> None:
+        def refuse(raw: object, called: str, error: str) -> None:
             key = hashlib.sha1(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:12]
             self.refused.append(Refused(key=key, name=called[:200], error=error[:500]))
+
         f = _plain(self.s, f"output/edit/{name}")
         try:
             raw = json.loads(f.read_text())[field] if f else None
@@ -250,16 +339,29 @@ class Proposal:
         except (ValueError, KeyError, TypeError, RecursionError) as e:
             refuse(name, name, f"it cannot be read: {e!r}")
             return out
-        for i, e in enumerate(raw):
+        for i, one in enumerate(raw):
             try:
-                out.append(model.validate_python(e))
+                out.append(model.validate_python(one))
             except ValidationError as err:
-                called = str((e.get("asset") or e.get("text")) if isinstance(e, dict) else "") or f"{field}.{i}"
-                refuse(e, called, "; ".join(f"{'.'.join(map(str, x['loc'][1:] or x['loc']))}: {x['msg']}".strip(": ") for x in err.errors()))
+                called = (
+                    str((one.get("asset") or one.get("text")) if isinstance(one, dict) else "")
+                    or f"{field}.{i}"
+                )
+                refuse(
+                    one,
+                    called,
+                    "; ".join(
+                        f"{'.'.join(map(str, x['loc'][1:] or x['loc']))}: {x['msg']}".strip(": ")
+                        for x in err.errors()
+                    ),
+                )
         return out
 
     def _new(self, mine: list, theirs: list, fate: dict[int, Overlay]) -> list:
-        """Claude's own entries: those that are not the user's, nor one of the user's that it changed."""
+        """Claude's own entries.
+
+        Those that are not the user's, nor one of the user's that it changed.
+        """
         keys = {entry_key(e): e for e in mine}
         new = [e for e in theirs if entry_key(e) not in keys]
         fate |= {id(e): keys[k] for e in theirs if (k := entry_key(e)) in keys}
@@ -267,19 +369,27 @@ class Proposal:
         for e in mine:
             if entry_key(e) in there:
                 continue
-            changed = next((x for x in new if type(x) is type(e) and name_of(x) == name_of(e)), None)
+            changed = next(
+                (x for x in new if type(x) is type(e) and name_of(x) == name_of(e)), None
+            )
             if changed is not None:
                 new = [x for x in new if x is not changed]
                 fate[id(changed)] = e
-            self.warnings.append(f"Claude {'changed' if changed is not None else 'took out'} your {name_of(e)}: it stays as you had it.")
+            self.warnings.append(
+                f"Claude {'changed' if changed is not None else 'took out'} your {name_of(e)}: "
+                "it stays as you had it."
+            )
         for e in new:
             e.by = "auto"
             fate[id(e)] = e
         return new
 
     def _own_names(self, theirs: list[Overlay], protected: list) -> list[tuple[Overlay, str]]:
-        """Gives a file of Claude's a name of its own when the edit has another one of that name that an entry of the user's
-        shows or plays. Gives each overlay of Claude's file with the name it had there."""
+        """Give a file of Claude's a name of its own when the edit has another one of that name.
+
+        One that an entry of the user's shows or plays. Returns each overlay of Claude's file with
+        the name it had there.
+        """
         was = [(o, name_of(o)) for o in theirs]
         names = {name_of(e).lower() for e in protected if not isinstance(e, Text)}
         for asset, f in list(self.pictures.items()):
@@ -287,8 +397,12 @@ class Proposal:
             if asset.lower() not in names or not have.exists() or _same(have, f):
                 continue
             taken = {a.lower() for a in self.pictures}
-            to = next(a for n in count(2) if (a := f"{Path(asset).parent}/{f.stem}-{n}{f.suffix}").lower() not in taken
-                      and not (self.edit / a).exists())
+            to = next(
+                a
+                for n in count(2)
+                if (a := f"{Path(asset).parent}/{f.stem}-{n}{f.suffix}").lower() not in taken
+                and not (self.edit / a).exists()
+            )
             self.pictures[to], self.names[to] = self.pictures.pop(asset), asset
             for e in (*self.overlays, *self.sounds):
                 if not isinstance(e, Text) and e.asset == asset:
@@ -296,7 +410,10 @@ class Proposal:
         return was
 
     def _point(self) -> None:
-        """Each sound names its overlay by its name and its number among those of that name, as they are now."""
+        """Make each sound name its overlay as that one is called now.
+
+        By its name, and its number among those of that name.
+        """
         every = [*self.mine, *self.overlays]
         for e in self.sounds:
             if (o := self.goes_with.get(id(e))) is not None:
@@ -304,8 +421,14 @@ class Proposal:
                 e.overlay, e.nth = name_of(o), 1 + next(i for i, x in enumerate(same) if x is o)
 
     def both(self) -> tuple[Overlays, SoundEffects]:
-        """The edit's two files with the proposal in them: the user's entries first, as they were."""
-        return (Overlays(overlays=[*self.mine, *self.overlays]), SoundEffects(effects=[*self.my_sounds, *self.sounds]))
+        """The edit's two files with the proposal in them.
+
+        The user's entries come first, as they were.
+        """
+        return (
+            Overlays(overlays=[*self.mine, *self.overlays]),
+            SoundEffects(effects=[*self.my_sounds, *self.sounds]),
+        )
 
     def copy(self, to: Path) -> None:
         """Its pictures and sounds into the folder `to`, for the check."""
@@ -314,32 +437,57 @@ class Proposal:
             shutil.copyfile(f, to / asset)
 
     def reused(self, library: Path) -> list[Refused]:
-        """Claude's overlays that name a meme of the library: every reel gets fresh ones. The user may still add one by hand."""
+        """Claude's overlays that name a meme of the library: every reel gets fresh ones.
+
+        The user may still add one by hand.
+        """
         # ponytail: by name, as Claude has no copy of them in its folder to give another name to
-        memes, logos = ({f.stem.lower() for f in (library / d).glob("*")} for d in ("memes", "logos"))
+        memes, logos = (
+            {f.stem.lower() for f in (library / d).glob("*")} for d in ("memes", "logos")
+        )
         out = []
         for e in self.overlays:
             if isinstance(e, Text):
                 continue
             stem = Path(self.names.get(e.asset, e.asset)).stem.lower()
             if stem in memes and not (isinstance(e, Icon) and stem in logos):
-                out.append(Refused(key=entry_key(e), name=e.asset, error="it is a meme of the library, and those are not used again: "
-                                   "take it out, or find another one"))
+                out.append(
+                    Refused(
+                        key=entry_key(e),
+                        name=e.asset,
+                        error="it is a meme of the library, and those are not used again: "
+                        "take it out, or find another one",
+                    )
+                )
         return out
 
     def refuse(self, found: list[Refused]) -> None:
-        """Takes in what the check refused of it. (An entry of the user's that it refuses is not Claude's to mend.)"""
+        """Takes in what the check refused of it.
+
+        (An entry of the user's that it refuses is not Claude's to mend.)
+        """
         keys = {entry_key(e) for e in (*self.overlays, *self.sounds)}
-        self.refused += [r.model_copy(update={"name": self.names.get(r.name, r.name)}) for r in found if r.key in keys]
+        self.refused += [
+            r.model_copy(update={"name": self.names.get(r.name, r.name)})
+            for r in found
+            if r.key in keys
+        ]
 
     def drop_refused(self) -> None:
+        """Take out what is refused, and the sounds that went with it."""
         keys = {r.key for r in self.refused}
         gone = {id(e) for e in self.overlays if entry_key(e) in keys}
         self.overlays = [e for e in self.overlays if id(e) not in gone]
         for e in self.sounds:
             o = self.goes_with.get(id(e))
             if e.overlay and entry_key(e) not in keys and (o is None or id(o) in gone):
-                self.refused.append(Refused(key=entry_key(e), name=name_of(e), error=f"it goes with {e.overlay}, which is not there"))
+                self.refused.append(
+                    Refused(
+                        key=entry_key(e),
+                        name=name_of(e),
+                        error=f"it goes with {e.overlay}, which is not there",
+                    )
+                )
         keys = {r.key for r in self.refused}
         self.sounds = [e for e in self.sounds if entry_key(e) not in keys]
         self._point()
@@ -360,7 +508,10 @@ def _asks(s: Path, warnings: list[str]) -> list[Ask]:
         try:
             out.append(Ask.model_validate(x))
         except ValidationError:
-            warnings.append(f"Something that Claude asked for could not be read: {json.dumps(x, ensure_ascii=False)[:200]}")
+            warnings.append(
+                "Something that Claude asked for could not be read: "
+                f"{json.dumps(x, ensure_ascii=False)[:200]}"
+            )
     return out
 
 
@@ -378,14 +529,18 @@ def _put(f: Path, to: Path, history: Path) -> None:
 
 
 def _made_by(asset: str, make: list[Path], library: Path) -> str | None:
-    """What made a picture or a sound: the script that names it, or the list that a tool drew it from (web.Maker)."""
+    """What made a picture or a sound.
+
+    The script that names it, or the list that a tool drew it from (web.Maker).
+    """
     f = Path(asset)
     if any((library / d / f.name).exists() for d in ("memes", "logos", "sfx")):
         return None
     if any(p.name == f"{f.name}.json" for p in make):
         return f"make/{f.name}.json"
     scripts = {p.name: p.read_text(errors="replace") for p in make if p.suffix == ".py"}
-    for what in (rf"(?<![\w-]){re.escape(f.name)}", rf"""["']{re.escape(f.stem)}["']"""):  # icons.py may add the ".svg" itself
+    # icons.py may add the ".svg" itself
+    for what in (rf"(?<![\w-]){re.escape(f.name)}", rf"""["']{re.escape(f.stem)}["']"""):
         if found := next((n for n, text in scripts.items() if re.search(what, text)), None):
             return f"make/{found}"
     return None
@@ -396,34 +551,72 @@ def _made_by(asset: str, make: list[Path], library: Path) -> str | None:
 
 def _begin(s: Path, project: Path, icons: IconStyle) -> str:
     kept, _ = _kept(project / "edit")
-    links = [x.url for x in ask.links_of(project) if not any(x.url in o.note for o in kept)]  # an article that the owner kept is there already
+    # an article that the owner kept is there already
+    links = [x.url for x in ask.links_of(project) if not any(x.url in o.note for o in kept)]
     news = NEWS.format(links="\n".join(f"  {x}" for x in links), how=ask.NEWS) if links else ""
-    return BEGIN.format(at=s, desk=s.parent, run=s.name, making=web.MAKING, news=news, style=STYLE.format(icons=icons) if icons != "hand" else "")
+    return BEGIN.format(
+        at=s,
+        desk=s.parent,
+        run=s.name,
+        making=web.MAKING,
+        news=news,
+        style=STYLE.format(icons=icons) if icons != "hand" else "",
+    )
 
 
-def _unread(got: Proposal, tl) -> list[Refused]:
-    """The articles that nobody has the time to read, and what lies over one. (Of what the user kept, nothing is Claude's to mend.)"""
+def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
+    """The articles that nobody has the time to read, and what lies over one.
+
+    (Of what the user kept, nothing is Claude's to mend.)
+    """
     out, own = [], {id(e) for e in got.overlays}
     for e in got.overlays:
         if ask.is_article(e) and (on := span(tl, e)) and on[1] - on[0] < ask.READ_S - 0.05:
-            out.append(Refused(key=entry_key(e), name=e.asset, error=f"it shows for {on[1] - on[0]:.1f} s: an article needs {ask.READ_S:g} s at least"))
+            out.append(
+                Refused(
+                    key=entry_key(e),
+                    name=e.asset,
+                    error=(
+                        f"it shows for {on[1] - on[0]:.1f} s: an article needs {ask.READ_S:g} s "
+                        "at least"
+                    ),
+                )
+            )
     for o, page, why in ask.covered(tl, [*got.mine, *got.overlays]):
-        out.append(Refused(key=entry_key(o), name=name_of(o), error=why) if id(o) in own else
-                   Refused(key=entry_key(page), name=page.asset, error=f"{name_of(o)} lies over it, which the owner kept: give the article another moment"))
+        out.append(
+            Refused(key=entry_key(o), name=name_of(o), error=why)
+            if id(o) in own
+            else Refused(
+                key=entry_key(page),
+                name=page.asset,
+                error=(
+                    f"{name_of(o)} lies over it, which the owner kept: give the article another "
+                    "moment"
+                ),
+            )
+        )
     return out
 
 
 def run(project: Path, sounds: Path, icons: IconStyle = "hand") -> Report:
-    """The whole creative analysis of a project, into its edit and creative/report.json. icons: the style they are drawn in."""
+    """The whole creative analysis of a project, into its edit and creative/report.json.
+
+    icons: the style they are drawn in.
+    """
     if wrong := Project.load(project).problem():
         raise ValueError(wrong[1])
     (desk := desk_dir().resolve()).mkdir(parents=True, exist_ok=True)
-    with system.making(desk, "work-") as s:  # held for as long as this runs: by that, the server knows it from one that a run before has left
+    # held for as long as this runs: by that, the server knows it from one that a run before has
+    # left
+    with system.making(desk, "work-") as s:
         return _run(Path(s), project, sounds, icons)
 
 
 def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
-    began, edit, out, library = time.monotonic(), project / "edit", project / "creative", library_dir()
+    began = time.monotonic()
+    edit = project / "edit"
+    out = project / "creative"
+    library = library_dir()
     log.info("step brief 1/4")
     creative.brief(edit, out, library, sounds, project)
     _stage(s, edit, out, library, sounds)
@@ -438,36 +631,89 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
         for n in range(TRIES + 1):
             hand = _handed_in(s, n)
             if hand is None:
-                if before == [(s / f"output/edit/{f}").read_bytes() for f in ("overlays.json", "sfx.json")]:
-                    raise RuntimeError("Claude did not answer. Your edit is as it was. Open the editor from a conversation with Claude, and press the button again.")
-                trouble.append("Claude stopped before it was done: these are the ideas that it had by then.")
+                if before == [
+                    (s / f"output/edit/{f}").read_bytes() for f in ("overlays.json", "sfx.json")
+                ]:
+                    raise RuntimeError(
+                        "Claude did not answer. Your edit is as it was. Open the editor from a "
+                        "conversation with Claude, and press the button again."
+                    )
+                trouble.append(
+                    "Claude stopped before it was done: these are the ideas that it had by then."
+                )
             log.info("step check 3/4")
             (pictures := Path(d) / str(n)).mkdir()
             _only_plain(s)
             got = Proposal(s, edit, out)
             got.copy(pictures)
-            found, _ = creative.examine(edit, tl, cut, *got.both(), s / "library", project, pictures)  # with what it found on the web
-            again = [*got.reused(library), *_unread(got, tl), *(Refused(key=x.key, name=x.name, error=x.why) for x in found.left_out)]  # nobody would see those
-            got.refuse([*again, *(r for r in found.refused if r.key not in {x.key for x in again})])
+            # with what it found on the web
+            found, _ = creative.examine(
+                edit, tl, cut, *got.both(), s / "library", project, pictures
+            )
+            # nobody would see those
+            again = [
+                *got.reused(library),
+                *_unread(got, tl),
+                *(Refused(key=x.key, name=x.name, error=x.why) for x in found.left_out),
+            ]
+            got.refuse(
+                [*again, *(r for r in found.refused if r.key not in {x.key for x in again})]
+            )
             if not got.refused or n == TRIES or hand is None:
                 break
-            log.info("now Claude mends what the check refused: %s", ", ".join(r.name for r in got.refused))
-            _say(s, f"back-{n}.json", json.dumps({"text": BACK.format(refused="\n".join(f"- {r.name}: {r.error}" for r in got.refused))}))
+            log.info(
+                "now Claude mends what the check refused: %s",
+                ", ".join(r.name for r in got.refused),
+            )
+            _say(
+                s,
+                f"back-{n}.json",
+                json.dumps(
+                    {
+                        "text": BACK.format(
+                            refused="\n".join(f"- {r.name}: {r.error}" for r in got.refused)
+                        )
+                    }
+                ),
+            )
         got.drop_refused()
-        _say(s, f"back-{n}.json", json.dumps({"done": True, "text": OVER.format(what="All of it is in the reel now." if not got.refused else
-            f"It is in the reel now, but for what the check still refused: {', '.join(r.name for r in got.refused)}.")}))
+        _say(
+            s,
+            f"back-{n}.json",
+            json.dumps(
+                {
+                    "done": True,
+                    "text": OVER.format(
+                        what="All of it is in the reel now."
+                        if not got.refused
+                        else (
+                            "It is in the reel now, but for what the check still refused: "
+                            f"{', '.join(r.name for r in got.refused)}."
+                        )
+                    ),
+                }
+            ),
+        )
 
         log.info("step finish 4/4")
         warnings = [*trouble, *got.warnings]
         asks = _asks(s, warnings)
-        was = [*read(edit / "overlays.json", Overlays).overlays, *read(edit / "sfx.json", SoundEffects).effects]
+        was = [
+            *read(edit / "overlays.json", Overlays).overlays,
+            *read(edit / "sfx.json", SoundEffects).effects,
+        ]
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        history = next(h for n in count(1) if not (h := out / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists())
+        history = next(
+            h
+            for n in count(1)
+            if not (h := out / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
+        )
         history.mkdir(parents=True)
         for f in (edit / "overlays.json", edit / "sfx.json", out / "report.json"):
             if f.exists():
                 shutil.copy2(f, history)
-        for e in (*got.overlays, *got.sounds):  # the files first: the edit never names one that is not there
+        # the files first: the edit never names one that is not there
+        for e in (*got.overlays, *got.sounds):
             if not isinstance(e, Text):
                 _put(pictures / e.asset, edit / e.asset, history)
         for f in got.make:
@@ -475,17 +721,44 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
         ovl, sfx = got.both()
         save(edit / "overlays.json", ovl, exclude_none=True)
         save(edit / "sfx.json", sfx, exclude_none=True)
-        web.keep(s / "library", library, [e.asset for e in got.overlays if not isinstance(e, Text)])
-    (out / "asks.json").write_text(json.dumps([a.model_dump() for a in asks], ensure_ascii=False, indent=1))
+        web.keep(
+            s / "library", library, [e.asset for e in got.overlays if not isinstance(e, Text)]
+        )
+    (out / "asks.json").write_text(
+        json.dumps([a.model_dump() for a in asks], ensure_ascii=False, indent=1)
+    )
     report = Report(
-        made_at=now(), icons=icons, minutes=round((time.monotonic() - began) / 60, 1), summary=str((hand or {}).get("summary") or "")[:4000],
-        added=[Added(key=entry_key(e), kind=kind, name=name_of(e), note=e.note,
-                     made_by=None if isinstance(e, Text) else _made_by(e.asset, [out / "make" / f.name for f in got.make], library))
-               for kind, entries in (("overlay", got.overlays), ("sound", got.sounds)) for e in entries],
-        refused=got.refused, asks=asks, warnings=warnings, replaced=sum(e.by == "auto" for e in was),
-        kept=sum(e.by == "user" for e in was))
+        made_at=now(),
+        icons=icons,
+        minutes=round((time.monotonic() - began) / 60, 1),
+        summary=str((hand or {}).get("summary") or "")[:4000],
+        added=[
+            Added(
+                key=entry_key(e),
+                kind=kind,
+                name=name_of(e),
+                note=e.note,
+                made_by=None
+                if isinstance(e, Text)
+                else _made_by(e.asset, [out / "make" / f.name for f in got.make], library),
+            )
+            for kind, entries in (("overlay", got.overlays), ("sound", got.sounds))
+            for e in entries
+        ],
+        refused=got.refused,
+        asks=asks,
+        warnings=warnings,
+        replaced=sum(e.by == "auto" for e in was),
+        kept=sum(e.by == "user" for e in was),
+    )
     save(out / "report.json", report)
     creative.check(edit, out, library, project)
-    log.info("%d proposed, %d of the run before replaced, %d of yours kept, %d refused, in %s", len(report.added), report.replaced,
-             report.kept, len(report.refused), edit)
+    log.info(
+        "%d proposed, %d of the run before replaced, %d of yours kept, %d refused, in %s",
+        len(report.added),
+        report.replaced,
+        report.kept,
+        len(report.refused),
+        edit,
+    )
     return report

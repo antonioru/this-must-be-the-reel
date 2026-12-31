@@ -1,12 +1,11 @@
 """How each shot is framed: one static crop at one of the reference reels' framing levels.
 
-The references are cut from one static camera by digital crops (output/style-analysis report,
-Framing): the face is 29-35% of the frame width in a medium shot, 35-46% close (the most used
-level, 48-73% of the time), 46-55% tight and 55-68% in an ECU; the eye line sits at 43-45% of the
-height (ECU ~41%) with the presenter right of centre (eyes at 52-65% of the width), not re-centred
-from shot to shot. A crop never moves inside a shot, except in 0-3 digital zooms per reel, centred
-on the face and ending on a hard cut. About a third of the cuts punch in (face x1.15 or more), a
-third punch out and a third keep the framing.
+The references are cut from one static camera by digital crops: the face is 29-35% of the frame
+width in a medium shot, 35-46% close (the most used level, 48-73% of the time), 46-55% tight and
+55-68% in an ECU; the eye line sits at 43-45% of the height (ECU ~41%) with the presenter right of
+centre (eyes at 52-65% of the width), not re-centred from shot to shot. A crop never moves inside a
+shot, except in 0-3 digital zooms per reel, centred on the face and ending on a hard cut. About a
+third of the cuts punch in (face x1.15 or more), a third punch out and a third keep the framing.
 
 So here:
 - a shot gets one crop, from the median of its own face samples: the zoom that gives the face its
@@ -16,8 +15,9 @@ So here:
 - a scene opens medium and ends close (or on a beat), so a cut from one take to another changes the
   framing, which hides the jump in pose; in between, medium and close are chosen so that cut types
   come near thirds and close holds about CLOSE_SHARE of the time. A split (no time removed) always
-  changes the framing; a shortened pause may keep it. Where the splits leave no such choice (three
-  shots joined by splits must go medium, close, medium), the shortest pair of split shots is merged;
+  changes the framing; a shortened pause may keep it. Where the splits leave no such choice
+  (three shots joined by splits must go medium, close, medium), the shortest pair of split shots is
+  merged;
 - a framing is held: medium and close are also chosen so that neither stays for less than HOLD_S
   before the next change, where the cuts allow it. A shorter one reads as a zoom in and out at once
   (cuts.py holds a beat as long);
@@ -34,7 +34,6 @@ from __future__ import annotations
 import itertools
 
 import numpy as np
-
 from reel_ir import Crop, FaceSample, PlannedShot
 
 from .config import FramingSettings
@@ -70,8 +69,10 @@ class Faces:
 
 
 def levels(shots: list[Cut]) -> list[str] | None:
-    """Medium or close for each shot that is not a beat (beats are ecu or tight); None if the splits
-    leave no way to open medium and end close."""
+    """Medium or close for each shot that is not a beat (beats are ecu or tight).
+
+    None if the splits leave no way to open medium and end close.
+    """
     free = [i for i, c in enumerate(shots) if not c.beat]
     dur = np.array([c.end - c.start for c in shots])
     free_t = max(1e-6, float(dur[free].sum()))
@@ -87,9 +88,17 @@ def levels(shots: list[Cut]) -> list[str] | None:
             types.insert(0, -1)  # the cut into the scene, from the previous scene's close end
         close = float(dur[[i for i in free if lv[i] == "close"]].sum()) / free_t
         n = max(1, len(types))
-        held = [float(dur[list(g)].sum()) for _, g in itertools.groupby(range(len(lv)), key=lv.__getitem__)]
-        short = sum(t < HOLD_S for t in held) if len(held) > 1 else 0  # outweighs the rest: either keep a framing or don't cut to it
-        return 10 * short + abs(close - CLOSE_SHARE) + sum(abs(types.count(k) / n - 1 / 3) for k in (-1, 0, 1)) / 2
+        held = [
+            float(dur[list(g)].sum())
+            for _, g in itertools.groupby(range(len(lv)), key=lv.__getitem__)
+        ]
+        # outweighs the rest: either keep a framing or don't cut to it
+        short = sum(t < HOLD_S for t in held) if len(held) > 1 else 0
+        return (
+            10 * short
+            + abs(close - CLOSE_SHARE)
+            + sum(abs(types.count(k) / n - 1 / 3) for k in (-1, 0, 1)) / 2
+        )
 
     base = [c.beat for c in shots]
     if len(free) > MAX_FREE:  # ponytail: alternate; search in windows if takes ever get this long
@@ -104,23 +113,35 @@ def levels(shots: list[Cut]) -> list[str] | None:
         lv = list(base)
         for i, level in zip(free, combo):
             lv[i] = level
-        if ok(lv) and (best is None or (c := cost(lv)) < best[0]):
+        if ok(lv) and (best is None or cost(lv) < best[0]):
             best = (cost(lv), lv)
     return best[1] if best else None
 
 
-def _base(src_w: int, src_h: int) -> tuple[float, float]:
-    """Width and height, as fractions of the source, of the largest window of the output's aspect."""
+def base_window(src_w: int, src_h: int) -> tuple[float, float]:
+    """The largest window of the output's aspect: its width and height.
+
+    Both are fractions of the source.
+    """
     bw = min(1.0, src_h * OUTPUT[0] / OUTPUT[1] / src_w)
     return bw, bw * src_w / src_h * OUTPUT[1] / OUTPUT[0]
 
 
-def crop(face: np.ndarray, level: str, fs: FramingSettings, src_w: int, src_h: int,
-         eyes: tuple[float, float] | None = None, zoom: float | None = None) -> Crop:
-    """The crop that gives the face its level's width (or `zoom`) and puts the eyes on the target
-    (or at `eyes`, shares of the output), as near as the frame allows."""
+def crop(
+    face: np.ndarray,
+    level: str,
+    fs: FramingSettings,
+    src_w: int,
+    src_h: int,
+    eyes: tuple[float, float] | None = None,
+    zoom: float | None = None,
+) -> Crop:
+    """The crop that gives the face its level's width (or `zoom`), with the eyes on the target.
+
+    Or at `eyes`, shares of the output. As near as the frame allows.
+    """
     ex, ey, fw = face
-    bw, bh = _base(src_w, src_h)
+    bw, bh = base_window(src_w, src_h)
     z = float(np.clip(zoom or FACE[level] * bw / max(fw, 1e-3), 1.0, fs.max_zoom))
     tx, ty = eyes or (fs.eye_x, ECU_EYE_Y if level == "ecu" else fs.eye_y)
     cw, ch = bw / z, bh / z
@@ -131,22 +152,34 @@ def crop(face: np.ndarray, level: str, fs: FramingSettings, src_w: int, src_h: i
 def lands(face: np.ndarray, c: Crop, src_w: int, src_h: int) -> tuple[float, float, float]:
     """Where the eyes land under a crop (shares of the output) and the face's width on screen."""
     ex, ey, fw = face
-    bw, bh = _base(src_w, src_h)
+    bw, bh = base_window(src_w, src_h)
     cw, ch = bw / c.zoom, bh / c.zoom
     return (ex - c.x + cw / 2) / cw, (ey - c.y + ch / 2) / ch, fw / cw
 
 
-def frame(shots: list[Cut], faces: Faces, fs: FramingSettings, src_w: int, src_h: int, speed: float,
-          flags: list[str]) -> list[PlannedShot]:
+def frame(
+    shots: list[Cut],
+    faces: Faces,
+    fs: FramingSettings,
+    src_w: int,
+    src_h: int,
+    speed: float,
+    flags: list[str],
+) -> list[PlannedShot]:
+    """The framing of each shot of a take, at the speed that the take plays."""
     shots = list(shots)
     while (lv := levels(shots)) is None:
-        pairs = [i for i, c in enumerate(shots) if i and c.kind == "split" and not c.beat and not shots[i - 1].beat]
+        pairs = [
+            i
+            for i, c in enumerate(shots)
+            if i and c.kind == "split" and not c.beat and not shots[i - 1].beat
+        ]
         if not pairs:  # ponytail: never seen; open close rather than fail
             lv = ["close" if not c.beat else c.beat for c in shots]
             break
         i = min(pairs, key=lambda i: shots[i].end - shots[i - 1].start)
         a, b = shots[i - 1], shots[i]
-        shots[i - 1: i + 1] = [Cut(a.start, b.end, a.kind, a.beat, a.note)]
+        shots[i - 1 : i + 1] = [Cut(a.start, b.end, a.kind, a.beat, a.note)]
     whole = faces.at(shots[0].start, shots[-1].end)
     if whole is None:
         whole = np.array([0.5, 0.45, FACE["medium"]])
@@ -157,16 +190,24 @@ def frame(shots: list[Cut], faces: Faces, fs: FramingSettings, src_w: int, src_h
         f = faces.at(c.start, c.end)
         f = whole if f is None else f
         cr = crop(f, level, fs, src_w, src_h)
-        if i and level == lv[i - 1] and out[-1].crop_end is None:  # same level: keep the crop if it still fits
+        # same level: keep the crop if it still fits
+        if i and level == lv[i - 1] and out[-1].crop_end is None:
             x, y, w = lands(f, out[-1].crop, src_w, src_h)
             px, py, _ = lands(prev, out[-1].crop, src_w, src_h)
-            if abs(x - px) <= HOLD_X and abs(y - py) <= HOLD_Y and abs(w / FACE[level] - 1) <= HOLD_W:
+            if (
+                abs(x - px) <= HOLD_X
+                and abs(y - py) <= HOLD_Y
+                and abs(w / FACE[level] - 1) <= HOLD_W
+            ):
                 cr = out[-1].crop
-        out.append(PlannedShot(start=c.start, end=c.end, cut=c.kind, level=level, crop=cr, note=c.note))
+        out.append(
+            PlannedShot(start=c.start, end=c.end, cut=c.kind, level=level, crop=cr, note=c.note)
+        )
         prev = f
     last = out[-1]
     if len(out) > 1 and last.level == "close" and (last.end - last.start) / speed >= ZOOM_MIN_S:
-        x, y, _ = lands(prev, last.crop, src_w, src_h)  # the eyes stay put while the crop closes in
+        # the eyes stay put while the crop closes in
+        x, y, _ = lands(prev, last.crop, src_w, src_h)
         end = crop(prev, "tight", fs, src_w, src_h, eyes=(x, y), zoom=last.crop.zoom * ZOOM)
         if end.zoom > last.crop.zoom * 1.1:
             last.crop_end, last.zoom_from = end, round(last.end - ZOOM_S * speed, 3)

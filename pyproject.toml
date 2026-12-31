@@ -1,19 +1,18 @@
-# One environment for every app and package here, at the versions in uv.lock.
+# One environment for every package here. uv.lock has the exact versions.
 [project]
 name = "this-must-be-the-reel"
 version = "0"
 requires-python = "==3.13.*"
 dependencies = ["reel-ir", "reel-pipeline", "reel-ui"]
 
+# The tools of developers. start.sh and start.ps1 leave them out for users.
+[dependency-groups]
+dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17.8"]
+
 [tool.uv]
 package = false
-# the versions that the app was tested with, those of what the packages bring along too
-constraint-dependencies = [
-    "annotated-types==0.8.0", "click==8.5.1", "numpy==2.5.5", "opencv-python==5.1.0.95", "platformdirs==4.16.0", "pydantic==2.14.4", "pydantic-core==2.50.5",
-    "resvg-py==0.5.0", "scenedetect==0.7.4", "sherpa-onnx==2.0.4", "sherpa-onnx-core==2.0.4", "tqdm==4.70.2", "typing-extensions==4.16.0",
-    "typing-inspection==0.4.5",
-]
-# on a system that these have no ready-made files for, the set-up says so at once: to build them takes a compiler
+# On a system that these have no ready-made files for, the set-up says so at once: to build them takes a compiler.
+# start.sh and start.ps1 have the same list.
 no-build-package = ["numpy", "opencv-python", "pydantic-core", "resvg-py", "sherpa-onnx"]
 
 [tool.uv.workspace]
@@ -23,3 +22,52 @@ members = ["packages/ir", "apps/pipeline", "apps/ui"]
 reel-ir = { workspace = true }
 reel-pipeline = { workspace = true }
 reel-ui = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages/ir/tests", "apps/pipeline/tests", "apps/ui/tests"]
+
+[tool.ruff]
+line-length = 99
+extend-exclude = ["*.md"] # the code in documents is laid out by hand
+
+[tool.ruff.lint]
+select = [
+    "E", "W", # pycodestyle: the layout of PEP 8
+    "F", # Pyflakes: names that do not exist, imports that nothing uses
+    "I", # isort: the order of the imports
+    "N", # pep8-naming: the names of PEP 8
+    "UP", # pyupgrade: the forms of this version of Python
+    "B", # bugbear: likely errors
+    "SIM", # simplify
+    "D", # pydocstyle: docstrings
+    "ANN", # type hints
+    "RUF100", # a noqa that hides nothing
+]
+ignore = [
+    "B905", # zip() without strict=
+    "D107", # the docstring of the class speaks for its __init__
+    "D401", # a docstring may describe the result ("The crop of a shot")
+    "SIM905", # "a b c".split() is a short way to write a list of words
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/__init__.py" = ["F401"] # its imports are the names of the package
+"**/tests/*" = ["ANN", "B023", "D", "E731"]
+"apps/pipeline/reel_pipeline/align.py" = ["N806"] # the matrices, by their usual names
+
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true # **how: Any, for options that go on to another function
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+files = ["packages/ir/reel_ir", "apps/pipeline/reel_pipeline", "apps/ui/reel_ui"]
+# the same result on every computer: what only Windows has (`if WINDOWS:`) is not looked at
+platform = "linux"
+always_false = ["WINDOWS"]
+
+[[tool.mypy.overrides]]
+module = "sherpa_onnx.*" # it comes without type hints
+ignore_missing_imports = true

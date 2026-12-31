@@ -7,11 +7,11 @@ name = "reel-pipeline"
 version = "0.1.0"
 description = "Analyses a multi-take talking-head recording: takes, scenes, eye-centred framing and speeds"
 requires-python = ">=3.12"
-# Also needs reel-ir (packages/ir), which is not on PyPI: the root pyproject.toml installs it beside this one.
 dependencies = [
     "numpy>=2.5",
     "opencv-python>=5.1",
     "pydantic>=2.14,<3",
+    "reel-ir",
     "resvg-py>=0.5,<0.6",
     "scenedetect>=0.7.4,<0.8",
     "sherpa-onnx>=2.0.4",

@@ -1,13 +1,21 @@
 """The script made from the recording, when none was given: what was said, each passage once.
 
-A presenter says a passage until one attempt is right, so the transcript holds it several times, with remarks in between.
-1. pieces    the words cut at the recogniser's sentence ends and at pauses of gap_s; a sentence of one to three words
-             right after another stays with it
-2. lines     pieces that say the same, near each other: one line of the script, however often it was said
-3. attempts  pieces in a row, up to a pause of gap_s or a line that this attempt has already said
-4. passages  the lines in the order they were first said, each taken from the last attempt that says it in full, with as many
-             of the lines after it as that attempt has
-What reads as a remark is left out, and listed at the end of the script with its time: nothing is dropped silently.
+A presenter says a passage until one attempt is right, so the transcript holds it several times,
+with remarks in between.
+
+1. pieces
+    The words cut at the recogniser's sentence ends and at pauses of gap_s; a sentence of one to
+    three words right after another stays with it.
+2. lines
+    Pieces that say the same, near each other: one line of the script, however often it was said.
+3. attempts
+    Pieces in a row, up to a pause of gap_s or a line that this attempt has already said.
+4. passages
+    The lines in the order they were first said, each taken from the last attempt that says it in
+    full, with as many of the lines after it as that attempt has.
+
+What reads as a remark is left out, and listed at the end of the script with its time: nothing is
+dropped silently.
 """
 
 from __future__ import annotations
@@ -19,19 +27,26 @@ from reel_ir import Word
 
 from . import language
 from .align import similarity
-from .script import _ends_sentence, normalize
+from .script import ends_sentence, normalize
 
 HEAD = "<!-- Generated from the recording by reel analyze: names and punctuation are as heard. -->"
-NO_SPEECH = "No sentence was said clearly enough to make a script from. Give a script, and run it again."
+NO_SPEECH = (
+    "No sentence was said clearly enough to make a script from. Give a script, and run it again."
+)
 
 # ponytail: fixed numbers, tuned on two recordings of one presenter (README.md, Accuracy)
-SAME, SAME_MIN = 0.7, 3  # two pieces say the same: this share of the shorter one's words, and at least this many
-NEAR = 15  # utterances back that a line is looked for: said again minutes later, it is said again on purpose
+# two pieces say the same: this share of the shorter one's words, and at least this many
+SAME, SAME_MIN = 0.7, 3
+# utterances back that a line is looked for: said again minutes later, it is said again on purpose
+NEAR = 15
 FULL = 0.85  # an attempt says a line in full from this share of its length
-SLIP = 1.5  # an attempt up to this many times longer than two others has a slip in it; beyond, those two are not whole
+# an attempt up to this many times longer than two others has a slip in it; beyond, those two are
+# not whole
+SLIP = 1.5
 SHORT = 3  # words: a piece this short says nothing by itself
 BREATH_S = 0.5  # a pause from which words stand apart, as in takes.py
-REMARK = 15  # words: the longest remark. The others say as much in fewer words, most of them having no articles
+# words: the longest remark. The others say as much in fewer words, most of them having no articles
+REMARK = 15
 AFTER_S = 1.0  # a sentence this soon after the last attempt at what comes before it belongs to it
 SCRIPT_MIN = 5  # words: less is no script
 
@@ -41,7 +56,8 @@ class _Piece:
     a: int  # its first and last word
     b: int
     tokens: list[str]
-    utterance: int  # its number: a new one at a pause of gap_s, or of BREATH_S after a sentence end
+    # its number: a new one at a pause of gap_s, or of BREATH_S after a sentence end
+    utterance: int
     line: int = -1
 
 
@@ -69,19 +85,27 @@ def _same(a: list[str], b: list[str]) -> bool:
 
 
 def _pieces(words: list[Word], gap_s: float) -> list[_Piece]:
-    seen: dict[str, str] = {}  # a word heard a little differently ("wedding", "weddings") counts as the first one like it
+    # a word heard a little differently ("wedding", "weddings") counts as the first one like it
+    seen: dict[str, str] = {}
 
     def like(t: str) -> str:
         if t not in seen:
             seen[t] = next((s for s in seen.values() if similarity(s, t) >= 0.8), t)
         return seen[t]
+
     out: list[_Piece] = []
     a = utterance = 0
     for i, w in enumerate(words):
-        end, pause = _ends_sentence(w.text), words[i + 1].start - w.end if i + 1 < len(words) else gap_s
+        end = ends_sentence(w.text)
+        pause = words[i + 1].start - w.end if i + 1 < len(words) else gap_s
         if not end and pause < gap_s:
             continue
-        p = _Piece(a, i, [like(t) for t in normalize(" ".join(x.text for x in words[a: i + 1]))], utterance)
+        p = _Piece(
+            a,
+            i,
+            [like(t) for t in normalize(" ".join(x.text for x in words[a : i + 1]))],
+            utterance,
+        )
         if out and i - a < SHORT and words[a].start - words[a - 1].end < BREATH_S:
             out[-1].b, out[-1].tokens = i, out[-1].tokens + p.tokens
         else:
@@ -92,14 +116,21 @@ def _pieces(words: list[Word], gap_s: float) -> list[_Piece]:
 
 
 def _find_lines(pieces: list[_Piece]) -> None:
-    """Numbers the pieces' lines. A piece may say what two others say, so whatever matches is joined. Two sentences in one
-    breath are no retake, however alike ("Nobody owns the plan. Nobody reads the plan.")."""
+    """Numbers the pieces' lines.
+
+    A piece may say what two others say, so whatever matches is joined. Two sentences in one breath
+    are no retake, however alike ("Nobody owns the plan. Nobody reads the plan.").
+    """
     line = list(range(len(pieces)))
     for i, p in enumerate(pieces):
         for j in range(i - 1, -1, -1):
             if p.utterance - pieces[j].utterance > NEAR:
                 break
-            if line[i] != line[j] and p.utterance != pieces[j].utterance and _same(pieces[j].tokens, p.tokens):
+            if (
+                line[i] != line[j]
+                and p.utterance != pieces[j].utterance
+                and _same(pieces[j].tokens, p.tokens)
+            ):
                 line = [line[j] if x == line[i] else x for x in line]
     for p, x in zip(pieces, line):
         p.line = x
@@ -108,8 +139,14 @@ def _find_lines(pieces: list[_Piece]) -> None:
 def _find_attempts(pieces: list[_Piece], words: list[Word], gap_s: float) -> list[_Attempt]:
     out: list[_Attempt] = []
     for p in pieces:
-        if (not out or words[p.a].start - words[p.a - 1].end >= gap_s
-                or any(q.line == p.line and q.utterance != p.utterance and _same(q.tokens, p.tokens) for q in out[-1].pieces)):
+        if (
+            not out
+            or words[p.a].start - words[p.a - 1].end >= gap_s
+            or any(
+                q.line == p.line and q.utterance != p.utterance and _same(q.tokens, p.tokens)
+                for q in out[-1].pieces
+            )
+        ):
             out.append(_Attempt())
         out[-1].pieces.append(p)
     return out
@@ -124,47 +161,75 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
     longest = {x: max(len(p.tokens) for p in ps) for x, ps in members.items()}
     said_with = {x: set().union(*(a.lines for a in attempts if x in a.lines)) for x in members}
     out: set[int] = set()
-    # A remark can be made again and again ("This one was pretty good."). It comes back after other lines were said
-    # over and over, which the presenter never says together with it; a line of the script is done before the next one.
+    # A remark can be made again and again ("This one was pretty good."). It comes back after other
+    # lines were said over and over, which the presenter never says together with it; a line of the
+    # script is done before the next one.
     for x, ps in sorted(members.items(), key=lambda m: -longest[m[0]]):
-        if len(ps) > 1 and longest[x] <= most and any(
-                q.line not in out and len(members[q.line]) > 1 and longest[q.line] > longest[x] and q.line not in said_with[x]
-                for q in pieces[pieces.index(ps[0]): pieces.index(ps[-1])]):
+        if (
+            len(ps) > 1
+            and longest[x] <= most
+            and any(
+                q.line not in out
+                and len(members[q.line]) > 1
+                and longest[q.line] > longest[x]
+                and q.line not in said_with[x]
+                for q in pieces[pieces.index(ps[0]) : pieces.index(ps[-1])]
+            )
+        ):
             out.add(x)
     again = {x for x, ps in members.items() if len(ps) > 1} - out  # said again: the script's
-    mostly = 2 * sum(len(p.tokens) for p in pieces if p.line in again) >= sum(len(p.tokens) for p in pieces)
+    mostly = 2 * sum(len(p.tokens) for p in pieces if p.line in again) >= sum(
+        len(p.tokens) for p in pieces
+    )
     for i, a in enumerate(attempts):
         if not a.lines & again:  # by itself between two pauses
             if a.size <= SHORT or mostly and a.size <= most:
                 out |= a.lines
             continue
-        for k, p in enumerate(a.pieces):  # beside a line that at least two other attempts say without it
+        # beside a line that at least two other attempts say without it
+        for k, p in enumerate(a.pieces):
             if p.line in again or len(p.tokens) > most:
                 continue
             after = next((q for q in a.pieces[k:] if q.line in again), None)
             before = next((q for q in a.pieces[k::-1] if q.line in again), None)
-            if after and sum(b is not a and after.line in b.lines for b in attempts) >= 2:
-                out.add(p.line)
-            elif before and sum(b is not a and before.line in b.lines for b in attempts) >= 2 and (
-                    any(before.line in b.lines for b in attempts[i + 1:])  # it was tried again: "Let's do it again."
-                    or words[p.a].start - words[p.a - 1].end >= AFTER_S):
+            leads = after and sum(b is not a and after.line in b.lines for b in attempts) >= 2
+            follows = (
+                before
+                and sum(b is not a and before.line in b.lines for b in attempts) >= 2
+                and (
+                    # it was tried again: "Let's do it again."
+                    any(before.line in b.lines for b in attempts[i + 1 :])
+                    or words[p.a].start - words[p.a - 1].end >= AFTER_S
+                )
+            )
+            if leads or follows:
                 out.add(p.line)
     return out
 
 
 def _in_full(line: int, attempts: list[_Attempt]) -> list[_Attempt]:
-    """The attempts that say all of a line, and not much more. The longest one sets its length, unless two others agree on
-    a little less: then the rest of that one is a slip ("The whole team just pull The whole team just bought…")."""
+    """The attempts that say all of a line, and not much more.
+
+    The longest one sets its length, unless two others agree on a little less: then the rest of
+    that one is a slip ("The whole team just pull The whole team just bought…").
+    """
+
     def near(n: int, m: int) -> bool:
         return min(n, m) >= min(FULL * max(n, m), max(n, m) - 1)
+
     sizes = sorted((n for a in attempts if (n := a.said(line))), reverse=True)
-    length = next((n for n in sizes if n * SLIP >= sizes[0] and sum(near(n, m) for m in sizes) > 1), sizes[0])
+    length = next(
+        (n for n in sizes if n * SLIP >= sizes[0] and sum(near(n, m) for m in sizes) > 1), sizes[0]
+    )
     return [a for a in attempts if line in a.lines and near(a.said(line), length)]
 
 
 def make(words: list[Word], gap_s: float) -> str:
-    """The script, as Markdown: a passage a paragraph. gap_s: the pause that separates attempts (take_gap_fallback_s).
-    ValueError when there is nothing to make one of."""
+    """The script, as Markdown: a passage a paragraph.
+
+    gap_s: the pause that separates attempts (take_gap_fallback_s). ValueError when there is
+    nothing to make one of.
+    """
     pieces = _pieces(words, gap_s)
     _find_lines(pieces)
     attempts = _find_attempts(pieces, words, gap_s)
@@ -175,11 +240,11 @@ def make(words: list[Word], gap_s: float) -> str:
     for p in pieces:
         if p.line in done:
             continue
-
-        def new(a: _Attempt) -> list[_Piece]:  # what it says in full that no passage has yet
-            return [q for q in a.pieces if q.line not in done and a in in_full[q.line]]
-
-        found = [new(a) for a in in_full[p.line]]
+        # of each attempt with this line: what it says in full that no passage has yet
+        found = [
+            [q for q in a.pieces if q.line not in done and a in in_full[q.line]]
+            for a in in_full[p.line]
+        ]
         sizes = [sum(len(q.tokens) for q in f) for f in found]
         passages.append([f for f, n in zip(found, sizes) if n >= FULL * max(sizes)][-1])
         done |= {q.line for q in passages[-1]}
@@ -187,6 +252,20 @@ def make(words: list[Word], gap_s: float) -> str:
         raise ValueError(NO_SPEECH)
 
     def text(p: _Piece) -> str:
-        return " ".join(w.text for w in words[p.a: p.b + 1])
-    left_out = [f'<!-- Left out: {words[p.a].start:.1f} s "{text(p)}" -->' for p in pieces if p.line in remarks]
-    return "\n\n".join([HEAD, *(" ".join(map(text, f)) for f in passages), *(["\n".join(left_out)] if left_out else [])]) + "\n"
+        return " ".join(w.text for w in words[p.a : p.b + 1])
+
+    left_out = [
+        f'<!-- Left out: {words[p.a].start:.1f} s "{text(p)}" -->'
+        for p in pieces
+        if p.line in remarks
+    ]
+    return (
+        "\n\n".join(
+            [
+                HEAD,
+                *(" ".join(map(text, f)) for f in passages),
+                *(["\n".join(left_out)] if left_out else []),
+            ]
+        )
+        + "\n"
+    )

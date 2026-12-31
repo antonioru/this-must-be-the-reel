@@ -75,6 +75,7 @@ $env:UV_SYSTEM_CERTS = '1' # as curl does: many a company's network has a certif
 # a uv.toml of the user's could send uv elsewhere. This leaves out the settings of our pyproject.toml too, so that the list is here once more
 $env:UV_NO_CONFIG = '1'
 $env:UV_NO_BUILD_PACKAGE = 'numpy opencv-python pydantic-core resvg-py sherpa-onnx'
+$env:UV_NO_DEV = '1' # the tools of developers (pytest, ruff, mypy) are not for users
 # this file is there while uv installs, with the process number of its launcher: start.sh says why. If it has our own already, a start in this
 # same window was stopped. Only a PowerShell counts: Windows soon gives the number of an ended program to another one
 $env:UV_PYTHON_DOWNLOADS = 'never'

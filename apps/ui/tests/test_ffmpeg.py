@@ -1,8 +1,7 @@
-"""Checks of the fetch of ffmpeg and ffprobe: the ones on PATH are used when they can do what the app asks, a good archive is unpacked and tried,
-and of a bad one, a cut one or one that was stopped nothing stays (stand-in programs, from a small server on this computer: nothing comes from
-the internet).
-
-Run: .venv/bin/python apps/ui/tests/test_ffmpeg.py
+"""Checks of the fetch of ffmpeg and ffprobe: the ones on PATH are used when they can do what the
+app asks, a good archive is unpacked and tried, and of a bad one, a cut one or one that was stopped
+nothing stays (stand-in programs, from a small server on this computer: nothing comes from the
+internet).
 """
 
 import hashlib
@@ -22,12 +21,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
 from reel_ir import system
 from reel_ui import ffmpeg
 
 HERE = sys.platform, platform.machine().lower()
 FILES: dict[str, bytes] = {}  # what the server gives
-FIT = "echo ' V....D hevc                 HEVC (High Efficiency Video Coding)'; exit 0"  # a stand-in that can do all that the app asks
+# a stand-in that can do all that the app asks
+FIT = "echo ' V....D hevc                 HEVC (High Efficiency Video Coding)'; exit 0"
 
 
 class Site(BaseHTTPRequestHandler):
@@ -39,7 +40,9 @@ class Site(BaseHTTPRequestHandler):
         self.send_response(200 if body else 404)
         self.send_header("Content-Length", str(len(body or b"")))
         self.end_headers()
-        self.wfile.write((body or b"")[: 1000 if "cut" in self.path or "slow" in self.path else None])
+        self.wfile.write(
+            (body or b"")[: 1000 if "cut" in self.path or "slow" in self.path else None]
+        )
         if "slow" in self.path:
             self.wfile.flush()
             time.sleep(20)
@@ -71,12 +74,19 @@ def refused(data: Path, *words: str) -> None:
     assert not data.exists() or not list(data.iterdir()), f"it left {list(data.iterdir())}"
 
 
-def test_fetch() -> None:
+@pytest.mark.skipif(system.WINDOWS, reason="its stand-ins are for macOS and Linux")
+def test_fetch(monkeypatch) -> None:
     site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
     site.daemon_threads = True
     threading.Thread(target=site.serve_forever, daemon=True).start()
+    # what this test and ready() make of it is put back afterwards
+    monkeypatch.setenv("PATH", os.environ["PATH"])
+    monkeypatch.setattr(ffmpeg, "BUILDS", dict(ffmpeg.BUILDS))
     assert "=https" in ffmpeg.CURL
-    ffmpeg.CURL, ffmpeg.FROM = [{"=https": "=http", "3": "0"}.get(a, a) for a in ffmpeg.CURL], f"http://127.0.0.1:{site.server_port}/"
+    monkeypatch.setattr(
+        ffmpeg, "CURL", [{"=https": "=http", "3": "0"}.get(a, a) for a in ffmpeg.CURL]
+    )
+    monkeypatch.setattr(ffmpeg, "FROM", f"http://127.0.0.1:{site.server_port}/")
     both = "ffmpeg", "ffprobe"
     with tempfile.TemporaryDirectory() as d:
         d = Path(d).resolve()
@@ -90,11 +100,18 @@ def test_fetch() -> None:
             (system_path / tool).symlink_to(shutil.which(tool))
         os.environ["PATH"] = f"{had}:{system_path}"
         ffmpeg.ready(data)
-        assert not data.exists() and os.environ["PATH"].startswith(f"{had}:"), "both are there: used as they are"
-        lacks = (f"case $* in *{what}*) exit 8 ;; esac; {FIT}" for what in ("libx264", "aac", "latency=1", "framelog=quiet"))
-        for says in ("exit 134", "exit 0", *lacks):  # it is broken, without HEVC, or without one of these
+        assert not data.exists() and os.environ["PATH"].startswith(f"{had}:"), (
+            "both are there: used as they are"
+        )
+        lacks = (
+            f"case $* in *{what}*) exit 8 ;; esac; {FIT}"
+            for what in ("libx264", "aac", "latency=1", "framelog=quiet")
+        )
+        # it is broken, without HEVC, or without one of these
+        for says in ("exit 134", "exit 0", *lacks):
             (had / "ffmpeg").write_text(f"#!/bin/sh\n{says}\n")
-            for body in (archive(*both), b""):  # ours is fetched, and the next time it is used without the network
+            # ours is fetched, and the next time it is used without the network
+            for body in (archive(*both), b""):
                 offer("ours.tar.xz", body)
                 os.environ["PATH"] = f"{had}:{system_path}"
                 ffmpeg.ready(data)
@@ -122,54 +139,90 @@ def test_fetch() -> None:
         refused(data, "too little room", "1 GB")
         shutil.disk_usage = usage
 
-        offer("slow.tar.xz", archive(*both))  # nothing comes any more, and the connection stays: it gives up (here soon, and not after a minute)
-        patient, ffmpeg.CURL = ffmpeg.CURL, [*("1" if a == "60" else a for a in ffmpeg.CURL), "--speed-limit", "999999"]
+        # nothing comes any more, and the connection stays: it gives up (here soon, and not after a
+        # minute)
+        offer("slow.tar.xz", archive(*both))
+        patient = ffmpeg.CURL
+        ffmpeg.CURL = [*("1" if a == "60" else a for a in ffmpeg.CURL), "--speed-limit", "999999"]
         began = time.monotonic()
         refused(data, "could not be fetched")
         assert time.monotonic() - began < 20, "it waited until the server ended it"
         ffmpeg.CURL = patient
-        # a stop halfway, as Claude ends a background command: of the editor itself, which has to hear it before its page is open. A second one,
-        # which comes while it cleans up, does not cut that short
-        code = ("import os, shutil, signal, sys; from reel_ui import __main__, ffmpeg; clean = shutil.rmtree; "
-                "shutil.rmtree = lambda *a, **how: (os.kill(os.getpid(), signal.SIGTERM), clean(*a, **how)); "
-                f"ffmpeg.CURL, ffmpeg.FROM, ffmpeg.BUILDS[{HERE!r}] = {ffmpeg.CURL!r}, {ffmpeg.FROM!r}, {ffmpeg.BUILDS[HERE]!r}; "
-                "sys.exit(__main__.main(['--port', '0', '--no-browser']))")
+        # a stop halfway, as Claude ends a background command: of the editor itself, which has to
+        # hear it before its page is open. A second one, which comes while it cleans up, does not
+        # cut that short
+        code = (
+            "import os, shutil, signal, sys; from reel_ui import __main__, ffmpeg; clean = "
+            "shutil.rmtree; shutil.rmtree = lambda *a, **how: (os.kill(os.getpid(), "
+            "signal.SIGTERM), clean(*a, **how)); "
+            f"ffmpeg.CURL, ffmpeg.FROM, ffmpeg.BUILDS[{HERE!r}] = {ffmpeg.CURL!r}, "
+            f"{ffmpeg.FROM!r}, {ffmpeg.BUILDS[HERE]!r}; "
+            "sys.exit(__main__.main(['--port', '0', '--no-browser']))"
+        )
         env = os.environ | {"REEL_DATA": str(data), "REEL_HOME": str(d / "home")}
         p = subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.DEVNULL)
         until = time.monotonic() + 20
-        while not (parts := list(data.glob(".making-*/slow*")) if data.exists() else []) and time.monotonic() < until:
+        while (
+            not (parts := list(data.glob(".making-*/slow*")) if data.exists() else [])
+            and time.monotonic() < until
+        ):
             time.sleep(0.05)
         p.terminate()
         assert parts, "it never began"
         assert p.wait(20) == 143 and not list(data.iterdir()), (p.returncode, list(data.iterdir()))
 
         # a second start of the editor, at the same time, was quicker: what it put there stays
-        other = "; ".join(f"cp \"$0\" '{data}/ffmpeg/{name}'" for name in both)  # one text for both, which differ in the archive
+        # one text for both, which differ in the archive
+        other = "; ".join(f"cp \"$0\" '{data}/ffmpeg/{name}'" for name in both)
         offer("late.tar.xz", archive(*both, says=f"mkdir -p '{data}/ffmpeg'; {other}; {FIT}"))
         ffmpeg.ready(data)
-        assert sorted(f.name for f in data.rglob("*")) == ["ffmpeg", *both] and len({(data / "ffmpeg" / tool).read_text() for tool in both}) == 1
+        assert (
+            sorted(f.name for f in data.rglob("*")) == ["ffmpeg", *both]
+            and len({(data / "ffmpeg" / tool).read_text() for tool in both}) == 1
+        )
         shutil.rmtree(data / "ffmpeg")
         os.environ["PATH"] = f"{had}:{system_path}"
 
         offer("good.tar.xz", archive(*both))
         ffmpeg.ready(data)
-        assert sorted(f.name for f in (data / "ffmpeg").iterdir()) == [*both] and [f.name for f in data.iterdir()] == ["ffmpeg"], "those two only"
-        assert os.environ["PATH"].startswith(f"{data / 'ffmpeg'}{os.pathsep}") and subprocess.run(["ffprobe"], capture_output=True).returncode == 0
-        for spoil in (Path.unlink, lambda f: f.write_text("")):  # a virus scanner took it, or a loss of power left it empty. The folder is there
+        assert sorted(f.name for f in (data / "ffmpeg").iterdir()) == [*both] and [
+            f.name for f in data.iterdir()
+        ] == ["ffmpeg"], "those two only"
+        assert (
+            os.environ["PATH"].startswith(f"{data / 'ffmpeg'}{os.pathsep}")
+            and subprocess.run(["ffprobe"], capture_output=True).returncode == 0
+        )
+        # a virus scanner took it, or a loss of power left it empty. The folder is there
+        for spoil in (Path.unlink, lambda f: f.write_text("")):
             spoil(data / "ffmpeg/ffprobe")
             ffmpeg.ready(data)
-            assert all((data / "ffmpeg" / tool).stat().st_size for tool in both) and [f.name for f in data.iterdir()] == ["ffmpeg"], "both again"
+            assert all((data / "ffmpeg" / tool).stat().st_size for tool in both) and [
+                f.name for f in data.iterdir()
+            ] == ["ffmpeg"], "both again"
         os.environ["PATH"], FILES["good.tar.xz"] = str(system_path), b""
         ffmpeg.ready(data)
         assert subprocess.run(["ffmpeg"], capture_output=True).returncode == 0, "fetched once"
 
 
 def test_edition_n() -> None:
-    """Windows without the media parts: the user reads how to add them, and nothing is fetched. With them it goes on, also when the PATH lacks their
-    folder."""
-    with (tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, SYSTEMROOT=d), mock.patch.object(system, "WINDOWS", True),
-          mock.patch.object(ffmpeg, "_fit", lambda *_: True)):
-        refused(Path(d) / "data", 'edition "N"', '"Optional features"', '"View features"', '"Media Feature Pack"', "Restart")
+    """Windows without the media parts: the user reads how to add them, and nothing is fetched.
+
+    With them it goes on, also when the PATH lacks their folder.
+    """
+    with (
+        tempfile.TemporaryDirectory() as d,
+        mock.patch.dict(os.environ, SYSTEMROOT=d),
+        mock.patch.object(system, "WINDOWS", True),
+        mock.patch.object(ffmpeg, "_fit", lambda *_: True),
+    ):
+        refused(
+            Path(d) / "data",
+            'edition "N"',
+            '"Optional features"',
+            '"View features"',
+            '"Media Feature Pack"',
+            "Restart",
+        )
         (Path(d) / "System32").mkdir()
         (Path(d) / "System32/mfplat.dll").touch()
         ffmpeg.ready(Path(d) / "data")
@@ -184,14 +237,7 @@ def test_zip() -> None:
                 z.writestr(name, name)
         (d / "to").mkdir()
         ffmpeg._unpack(d / "a.zip", d / "to")
-        assert {f.name: f.read_text() for f in (d / "to").iterdir()} == {"ffmpeg.exe": "ffmpeg.exe", "ffprobe.exe": "some-folder/ffprobe.exe"}
-
-
-if __name__ == "__main__":
-    test_zip()
-    test_edition_n()
-    if system.WINDOWS:
-        print("its stand-ins are for macOS and Linux")
-    else:
-        test_fetch()
-    print("ok")
+        assert {f.name: f.read_text() for f in (d / "to").iterdir()} == {
+            "ffmpeg.exe": "ffmpeg.exe",
+            "ffprobe.exe": "some-folder/ffprobe.exe",
+        }

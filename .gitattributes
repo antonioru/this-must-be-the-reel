@@ -6,7 +6,7 @@
 .github export-ignore
 .gitignore export-ignore
 .claude/launch.json export-ignore
-DEVELOPING.md export-ignore
+AGENTS.md export-ignore
 apps/pipeline/tests export-ignore
 apps/pipeline/validation export-ignore
 apps/ui/README.md export-ignore
@@ -15,4 +15,3 @@ apps/ui/web export-ignore
 docs export-ignore
 packages/ir/README.md export-ignore
 packages/ir/tests export-ignore
-roadmap export-ignore

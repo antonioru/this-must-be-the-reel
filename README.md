@@ -314,5 +314,5 @@ fetched stay too, about 2 GB, in a folder that your computer hides. To delete th
   <img src="docs/readme/nerd.svg" width="130" alt=""><br>
   <b>You talk. The nerd does the rest.</b><br>
   <sub>Free to use, change and share, under the <a href="LICENSE">MIT licence</a>. <a href="NOTICE.md">NOTICE.md</a> lists the parts that other people made.<br>
-  Do you write code? <a href="DEVELOPING.md">This is how it is made</a>.</sub>
+  Do you write code? <a href="AGENTS.md">This is how to work on it</a>.</sub>
 </p>

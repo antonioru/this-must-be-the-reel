@@ -14,13 +14,24 @@ proposes the voice's EQ, gate and compression, takes the overlays and sounds tha
 Python. Command: `reel` (or `python -m reel_pipeline`). The formats of the files it writes are
 defined in [`packages/ir`](../../packages/ir/README.md).
 
+**Contents**
+- Use it: [Setup](#setup), [Run](#run), [Projects](#projects), [Languages](#languages), [Outputs](#outputs), [Configuration](#configuration)
+- Claude's part: [The creative analysis](#the-creative-analysis), [Logos and memes from the web](#logos-and-memes-from-the-web),
+  [The news](#the-news), [Asking for a change](#asking-for-a-change)
+- The edit: [The script](#the-script), [Scenes](#scenes-takes-cuts-framing-and-speed), [Your own cuts](#your-own-cuts),
+  [Your own shots](#your-own-shots)
+- The picture and the sound: [Render](#render), [Colour correction](#colour-correction), [Sound](#sound), [Overlays](#overlays),
+  [Sound effects](#sound-effects), [Captions](#captions), [Cover](#cover)
+- How well it works: [How detection works](#how-detection-works), [Accuracy](#accuracy), [Limitations](#limitations)
+- The code: [Layout](#layout)
+
 ## Setup
 
-`./start.sh` in the repository root sets it up ([how](../../DEVELOPING.md#setup)). In the plugin the commands below go through it too: after
-`start.sh --data DIR`, in place of `.venv/bin/reel`, write `reel`. The page fetches the models before the first analysis. By hand:
+[AGENTS.md](../../AGENTS.md#set-up) says how to set it up. In the plugin the commands below go through `start.sh`: write
+`start.sh --data DIR reel` in place of `uv run reel`. The page fetches the models before the first analysis. By hand:
 
 ```bash
-.venv/bin/reel download-models
+uv run reel download-models
 ```
 
 They go into `apps/pipeline/models/`, or into the plugin's data folder. Set `REEL_MODELS_DIR` to keep them elsewhere or share them
@@ -41,37 +52,25 @@ FFmpeg and ffprobe must be on your `PATH`; `start.sh` puts the ones that the edi
 From the repository root:
 
 ```bash
-.venv/bin/reel new --video REC.mov --script SCRIPT.md   # a reel with a folder of its own (see Projects)
-.venv/bin/reel analyze                       # input/ must hold one video and one .md script
-.venv/bin/reel analyze --video REC.mov --script SCRIPT.md   # or name them
-.venv/bin/reel analyze --script SCRIPT.srt   # also .txt, .srt and .vtt (see The script)
-.venv/bin/reel analyze --no-script           # no script: made from the recording (see The script)
-.venv/bin/reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect report
-.venv/bin/reel analyze --force asr,visual    # recompute cached stages
-.venv/bin/reel analyze --config my.toml      # override settings (see Configuration)
-.venv/bin/reel analyze --analysis A --edit E # write somewhere other than output/analysis and output/edit
-.venv/bin/reel evaluate --truth TRUTH.json                      # see Accuracy
-.venv/bin/reel sfx                           # propose sound effects for the edit, from library/sfx/ (see Sound effects)
-.venv/bin/reel render                        # the edit in output/edit/ -> output/reel.mp4
-.venv/bin/reel render --edit E --out my.mp4  # another edit, another video
-.venv/bin/reel render --4k                   # the same at 2160x3840 -> output/reel-4k.mp4, to post
-.venv/bin/reel render --1080                 # the same at 1080x1920 -> output/reel-1080.mp4
-.venv/bin/reel analyze --project rec         # analyze, sfx, render and evaluate, for a project (see Projects)
-.venv/bin/reel ask --project rec             # what Claude asks for, from the conversation (see Asking for a change)
-.venv/bin/python apps/pipeline/validation/check_render.py   # measure the reel against the references
-.venv/bin/python apps/pipeline/tests/test_takes.py   # synthetic end-to-end check, no media needed
-.venv/bin/python apps/pipeline/tests/test_captions.py   # the captions: words, pages, placing, drawing, check
-.venv/bin/python apps/pipeline/tests/test_cover.py      # the cover: the face's place, the headline, the cut-out, the command
-.venv/bin/python apps/pipeline/tests/test_overlays.py   # the overlays: format, times, places, entrances, pictures, memes
-.venv/bin/python apps/pipeline/tests/test_sfx.py   # the sound effects: format, times, volume, the mix, the proposals
-.venv/bin/python apps/pipeline/tests/test_creative.py   # the creative analysis: the brief, the check, the run (a stand-in for Claude)
-.venv/bin/python apps/pipeline/tests/test_web.py   # the logos and memes that Claude finds on the web (a stand-in for curl)
-.venv/bin/python apps/pipeline/tests/test_article.py   # the articles: their page, their words, their picture
-.venv/bin/python apps/pipeline/tests/test_ask.py   # Claude's requests: what they show, what can be done, and what is refused
-.venv/bin/python apps/pipeline/tests/test_project.py   # projects: making one, keeping them apart, stopping a render
-.venv/bin/python apps/pipeline/tests/test_script.py   # the script: its formats, and making one from the recording
-.venv/bin/python apps/pipeline/tests/test_ordinary.py   # the ordinary copy of a phone's recording
-.venv/bin/python apps/pipeline/tests/test_drawing.py   # what Claude draws and sounds by requests
+uv run reel new --video REC.mov --script SCRIPT.md   # a reel with a folder of its own (see Projects)
+uv run reel analyze                       # input/ must hold one video and one .md script
+uv run reel analyze --video REC.mov --script SCRIPT.md   # or name them
+uv run reel analyze --script SCRIPT.srt   # also .txt, .srt and .vtt (see The script)
+uv run reel analyze --no-script           # no script: made from the recording (see The script)
+uv run reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect report
+uv run reel analyze --force asr,visual    # recompute cached stages
+uv run reel analyze --config my.toml      # override settings (see Configuration)
+uv run reel analyze --analysis A --edit E # write somewhere other than output/analysis and output/edit
+uv run reel evaluate --truth TRUTH.json                      # see Accuracy
+uv run reel sfx                           # propose sound effects for the edit, from library/sfx/ (see Sound effects)
+uv run reel render                        # the edit in output/edit/ -> output/reel.mp4
+uv run reel render --edit E --out my.mp4  # another edit, another video
+uv run reel render --4k                   # the same at 2160x3840 -> output/reel-4k.mp4, to post
+uv run reel render --1080                 # the same at 1080x1920 -> output/reel-1080.mp4
+uv run reel analyze --project rec         # analyze, sfx, render and evaluate, for a project (see Projects)
+uv run reel ask --project rec             # what Claude asks for, from the conversation (see Asking for a change)
+uv run python apps/pipeline/validation/check_render.py   # measure the reel against the references
+uv run pytest apps/pipeline                  # the tests: no media needed, and no Claude
 ```
 
 A run writes into `output/analysis/`: one folder for one recording at a time, so each run replaces
@@ -90,10 +89,10 @@ the previous run's files. It starts the edit in `output/edit/` and keeps what yo
 A project is one reel with a folder of its own, so that several can go on side by side:
 
 ```bash
-.venv/bin/reel new --video ~/Movies/REC.mov --script SCRIPT.md --name "First bread"   # makes projects/rec/
-.venv/bin/reel analyze --project rec     # rec, or the folder's path
-.venv/bin/reel sfx --project rec
-.venv/bin/reel render --project rec      # also with --4k or --1080
+uv run reel new --video ~/Movies/REC.mov --script SCRIPT.md --name "First bread"   # makes projects/rec/
+uv run reel analyze --project rec     # rec, or the folder's path
+uv run reel sfx --project rec
+uv run reel render --project rec      # also with --4k or --1080
 ```
 
 - `reel new` prints one line of JSON: the project's `slug`, from the recording's file name, and its `folder`; or
@@ -121,9 +120,9 @@ Claude proposes the icons, texts, scenes, memes and sounds of a project whose sc
 sign-in.
 
 ```bash
-.venv/bin/reel creative run --project rec      # what "Analyze" in the page starts; --icons 8-bit
-.venv/bin/reel creative brief --project rec    # what Claude starts from; or --edit output/edit, which is the default
-.venv/bin/reel creative check --project rec    # what the render would say of its proposals, or of yours
+uv run reel creative run --project rec      # what "Analyze" in the page starts; --icons 8-bit
+uv run reel creative brief --project rec    # what Claude starts from; or --edit output/edit, which is the default
+uv run reel creative check --project rec    # what the render would say of its proposals, or of yours
 ```
 
 - `run` makes the brief, lays out a work folder, and **waits**: the server asks the conversation to have a helper do the work
@@ -199,7 +198,7 @@ a place, on a split screen for at least 3 s, or says why it has none, which is w
 What Claude asks for when the user writes a wish into the conversation (`tell wish`): JSON on stdin, a request or a list, and the answers on stdout.
 
 ```bash
-echo '[{"do": "change", "step": "scenes", "changes": [{"do": "trim", "scene": "G04", "end": 44.1}]}]' | .venv/bin/reel ask --project rec
+echo '[{"do": "change", "step": "scenes", "changes": [{"do": "trim", "scene": "G04", "end": 44.1}]}]' | uv run reel ask --project rec
 ```
 
 - The requests are `look`, `change`, `find`, `take`, `article` and `cover`. Each answer has a `text`, which Claude reads, and what the page or the server is
@@ -215,7 +214,7 @@ echo '[{"do": "change", "step": "scenes", "changes": [{"do": "trim", "scene": "G
 - **creative**: `change`, `remove`, `keep` or bring `back` what is on the reel, `add` something (an emoji, a picture of the library, a
   drawing of its own, a sound, a meme or a logo that it [finds on the web](#logos-and-memes-from-the-web), [an article](#the-news)), ask the user for a
   `picture` that only they have or that it did not find, `undo`. An icon that it adds comes in with a
-  sound, as the owner of these reels asked: one made for this video before one of the library. Claude names it in the `add` (`"sound"`),
+  sound: one made for this video before one of the library. Claude names it in the `add` (`"sound"`),
   and the answer has it as an `add` of its own, right after the icon's and on the icon as it is named in the end; with a `picture`, it
   stays in that change until the page has the file.
 - An entry of the creative part must pass the render's own check. For a drawing Claude lists shapes and no more: the pen of the reel's style draws
@@ -376,8 +375,8 @@ against them.
   near. It is an extreme close-up up to 1.6 s and a tight close-up beyond. Where no break is that
   near, a word in capitals is held for 1 s alone and a word after "..." gets no punch-in. Nor does a
   word that would leave under a second of the take before or after it. Beats are at least 4 s apart.
-  The references cut 1 to 5 ECU beats of 0.28-0.64 s per reel: the owner of these reels saw those
-  as "a zoom in and out at once", so here a framing is kept for a second or not cut to (`HOLD_S`).
+  The references cut 1 to 5 ECU beats of 0.28-0.64 s per reel. A close-up that short looks like a
+  flash, so here a framing is kept for a second or not cut to (`HOLD_S`).
 - **Splits.** A stretch longer than 5.5 s is cut into even pieces, at the word boundary nearest to
   each even point, preferring script breaks and pauses. A take that would otherwise be one shot is
   split in two, so it can open wide and end close.
@@ -434,7 +433,7 @@ a new analysis and another take never change it.
 ```json
 {
  "cuts": [
-  {"start": 198.23, "end": 200.28, "note": "'a dungeon game from the 80s...'"}
+  {"start": 198.23, "end": 200.28, "note": "the aside about the weather"}
  ]
 }
 ```
@@ -471,7 +470,7 @@ in the same file. This one holds a close-up for 1.2 s of the recording, where th
    "cut": "beat",
    "level": "ecu",
    "crop": {"zoom": 2.1498, "x": 0.4265, "y": 0.5028},
-   "note": "the close-up on 'not' held until 'another ChatGPT'"
+   "note": "the close-up on 'not' held until the end of the sentence"
   }
  ]
 }
@@ -573,10 +572,10 @@ filter. In Chromium the filter came within 2 levels of 255 of them (mean 0.3) on
 
 #### The house look
 
-The house look, set in the take picker on 21 December 2026: contrast +0.05, shadows -0.16,
+The house look was chosen on our first test recording: contrast +0.05, shadows -0.16,
 temperature -0.10, tint -0.35 and saturation 1.10, with exposure and highlights at 0. Against the
 recording it is a little cooler and less magenta, slightly more saturated, with deeper shadows.
-The same day it got a skin smoothing of 0.1, a tenth of the full strength.
+It also has a skin smoothing of 0.1, a tenth of the full strength.
 It is kept in `packages/defaults/color.json`, so:
 - every new edit starts with it: `reel analyze` copies it into `output/edit/color.json` when there
   is none;
@@ -626,7 +625,7 @@ frame, before the colour correction:
 The renderer applies these tables with OpenCV, about 14 ms a frame on an M2. The page previews
 the same tables in its SVG filter (see [its preview](../ui/README.md#the-preview)).
 
-The thresholds were measured on 40 blurred frames of `input/recording.mov`: inside the face, 99% is
+The thresholds were measured on 40 blurred frames of our first test recording: inside the face, 99% is
 redder than 0.05; elsewhere, 90% is under -0.007. On the frames checked, the mask covers the face,
 ears, neck and hands, and the cap, which is pale pink in this light. The hair, the sweater, the chair
 and the wall stay out, but for a faint patch of the dark shadow beside the head. A textbook skin
@@ -673,7 +672,7 @@ the loudness and `alimiter`. The defaults change nothing but the level.
 Both are measured on speech only (frames within 20 dB of the loudest), mixed as the render mixes, so
 a threshold in dBFS means the same in the fit as in the render.
 
-For `input/recording.mov` it proposes a high-pass at 91 Hz, a low shelf of +2.8 dB at 204 Hz,
+For our first test recording it proposes a high-pass at 91 Hz, a low shelf of +2.8 dB at 204 Hz,
 -6.2 dB at 3.73 kHz (Q 2.5), a high shelf of +5.8 dB from 5.05 kHz, a gate at -72.5 dBFS and a
 1.25:1 compressor over -48.5 dBFS. Measured on `output/reel.mp4` before there was a gate; the gate
 changes none of these figures but the true peak, to -1.5 dBTP:
@@ -708,7 +707,7 @@ the proposal is back once the file is deleted and the analysis has run again. An
 The gate (ffmpeg's `agate`) turns down what is quieter than `gate_threshold`, by up to `gate_range`:
 the room and the small noises between words. It sits after the EQ, so it hears what the reel will
 play, and before the compressor, which would narrow the gap between the words and the noise. Its
-slope and timing are the same for every recording (`reel_ir.GATE`):
+slope and timing are the same for every recording (`reel_ir.sound.GATE`):
 - it opens within a fraction of a millisecond, so no word's first consonant is softened;
 - it closes about 0.1 s after a word: inside the pauses the edit leaves (0.14 to 0.35 s), yet after
   the word's tail has died away. With ffmpeg's default release (250 ms) it never closed in them;
@@ -716,7 +715,7 @@ slope and timing are the same for every recording (`reel_ir.GATE`):
   4 dB more for every dB lower, down to the range.
 
 The proposal puts the threshold 33 dB under the median speech level after the EQ (`GATE_UNDER` in
-`sound.py`), with a range of -18 dB. For `input/recording.mov` that is -72.5 dBFS. Measured on the
+`sound.py`), with a range of -18 dB. For our first test recording that is -72.5 dBFS. Measured on the
 same edit rendered without and with it (`output/edit/`, 58.4 s):
 
 | | without the gate | with it |
@@ -863,7 +862,7 @@ with the script's word, so that it is captioned as the transcription heard it. G
 ### Cover
 
 The still that stands for the reel on a profile and in a feed, 1080×1920, as `cover/cover.json` beside the edit has it (`Cover` in
-[packages/ir](../../packages/ir/reel_ir/__init__.py)). The page's Export stage makes and changes it; `reel cover` draws it to
+[packages/ir](../../packages/ir/reel_ir/cover.py)). The page's Export stage makes and changes it; `reel cover` draws it to
 `cover/cover.jpg`, and `reel render --4k` or `--1080` beside the video, under the video's name, unless `with_video` is false.
 
 - The photo is a real frame of the recording (`at`, in its seconds), with the reel's colour and skin smoothing, laid so that the face has the
@@ -1026,8 +1025,8 @@ The frames confirm the detected cut is real: the recording was paused between tw
 To measure it on a recording of yours, write its takes down first (`evaluate.py` says how):
 
 ```bash
-.venv/bin/reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit --until detect
-.venv/bin/reel evaluate --truth TRUTH.json --analysis output/heldout
+uv run reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit --until detect
+uv run reel evaluate --truth TRUTH.json --analysis output/heldout
 ```
 
 It gets its own folder, so checking it doesn't replace your run.
@@ -1091,9 +1090,9 @@ these notes had been).
 - A word cut in two by a pause can stay as a passage's stray opening ("budget. No surprise.").
 
 ```bash
-.venv/bin/reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit --until detect
-.venv/bin/reel evaluate --truth TRUTH.json --analysis output/heldout-none
-.venv/bin/reel evaluate --truth output/heldout/analysis.json --analysis output/heldout-none   # one run against another
+uv run reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit --until detect
+uv run reel evaluate --truth TRUTH.json --analysis output/heldout-none
+uv run reel evaluate --truth output/heldout/analysis.json --analysis output/heldout-none   # one run against another
 ```
 
 The scripts' other formats change nothing: the same script as `.txt`, `.srt` and `.vtt` gave the same `scenes.json` and
@@ -1197,7 +1196,9 @@ reel_pipeline/
   media.py      ffprobe / ffmpeg: probe, audio extraction, frame reading
   ordinary.py   an ordinary copy of a recording that is on its side, in HDR, in HEVC or of an uneven frame rate
   audio.py      envelope, levels, silences, edge refinement
-  asr.py        model download, chunking, Parakeet transcription
+  models.py     the models that the analysis and the cover need: whether they are here and whole, and fetching them
+  progress.py   how far a long piece of work is, as lines of the log, which the page shows
+  asr.py        chunking, Parakeet transcription
   language.py   what depends on the language spoken: how words are compared, fillers, pace, and the doubt that it is the one chosen
   visual.py     shot cuts, faces and eyes, motion, brightness
   script.py     the script, from Markdown, text or subtitles → paragraphs, sentences, normalised tokens
@@ -1223,19 +1224,7 @@ reel_pipeline/
   assets/       the captions' font (Geist ExtraBold) and its licence (OFL)
   report.py     CSV / Markdown / contact sheets / review.html
   evaluate.py   comparison with a ground truth, or with another analysis
-tests/test_takes.py   synthetic end-to-end check (detection, cuts, framing, scene files, colour, skin smoothing, sound)
-tests/test_captions.py   the captions: words, pages, placing, drawing, the check
-tests/test_cover.py      the cover: the face's place, the headline, the cut-out, the command
-tests/test_overlays.py   the overlays: the format, times, places, entrances, pictures, confetti and memes
-tests/test_sfx.py     the sound effects: the format, times, volume, the mix over the voice, the proposals, the library
-tests/test_creative.py   the creative analysis: the brief, the check, and the run with a stand-in for Claude
-tests/test_web.py     the logos and memes from the web: what is found, taken and refused, with a stand-in for `curl`
-tests/test_article.py    the articles: their page, their words, their picture
-tests/test_ask.py     Claude's requests, for a change or a cover: what it is shown, what can be done
-tests/test_project.py   projects: making one, keeping them apart, a moved recording, stopping a render, the model download
-tests/test_script.py  the script: its formats, making one from the recording, and another recording in the same folder
-tests/test_ordinary.py   the ordinary copy: when it is made, its pictures, its colours, and that it is no other recording
-tests/test_drawing.py    icons, scenes and sounds from lists, and that they are the pens' own
+tests/                a file for each part. test_takes.py makes a recording and goes the whole way with it: takes, cuts, framing, colour, sound
 OVERLAYS.md           how to write an overlay, how they are drawn, and what the reference reels do
 SFX.md                how to propose and write sound effects, how they are mixed, and the library's sounds and licences
 validation/check_render.py   measures a render against the reference reels

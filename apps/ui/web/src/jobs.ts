@@ -52,7 +52,7 @@ export function failure(job: Job, titled = false): string {
 export const found = (scenes: number, takes: number): [string, string] =>
   [scenes === 1 ? "One scene" : `${scenes} scenes`, takes === 1 ? "from one take" : `from ${takes} takes`];
 
-/** The analysis ends with this where a tool for listening or seeing is missing (reel_pipeline/asr.py). */
+/** The analysis ends with this where a tool for listening or seeing is missing (reel_pipeline/models.py). */
 export const NO_MODELS = "The speech and face models are not on this computer yet.";
 /** And with this where it seems to be another language than the one that was chosen: then the user is asked, once (reel_pipeline/language.py). */
 export const OTHER_LANGUAGE = "This seems to be another language than the one that was chosen.";

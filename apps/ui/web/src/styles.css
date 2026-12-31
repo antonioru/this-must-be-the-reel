@@ -1,6 +1,6 @@
 /* The look: daylight through glass. White, translucent sheets lie on a pale sky with soft waves, the ink is a deep navy, and the strong
    colours of a sunset (crimson, coral, amber) are only on what matters: the next step, where you are, what is chosen, how far a job is.
-   Around the video itself there is only a neutral dark edge, so that its colours can be judged. roadmap/design.md says why and where the
+   Around the video itself there is only a neutral dark edge, so that its colours can be judged. docs/design.md says why and where the
    values come from; src/look.test.ts checks that what is written here can be read.
 
    Written for a phone first. What stands outside a width rule is the page in one hand: one column, the video held at the top while the
