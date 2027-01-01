@@ -1,6 +1,7 @@
 # ui: the page
 
-The page of the editor, in React, built with Vite. It has no other library. The [server](../server/README.md) serves it. Its README says what you can do
+The page of the editor, in React, built with Vite. Its components are [Mantine](https://mantine.dev)'s and its icons [Tabler](https://tabler.io/icons)'s: look
+there before you make one. It has no other library. The [server](../server/README.md) serves it. Its README says what you can do
 in the page, how the page saves, and how it speaks with Claude. [ux.md](../docs/ux.md) says what is on it and why, [design.md](../docs/design.md) how it looks.
 
 ## Run
@@ -14,8 +15,8 @@ REEL_UI_PORT=8766 pnpm dev      # the page at http://127.0.0.1:5173/, redrawn as
 pnpm mock                       # the page without a server, on the example answers of tests/server/fixtures/api/ (no video or sound);
                                 # /?job=running, failed or done, with &kind=analyze, creative…, sets how its last job stands
 pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent, the example answers against types.ts,
-                                # and of styles.css (look.test.ts) that its colours can be read on all they stand on, that it is
-                                # written for a phone first, and that a finger can press what it draws
+                                # and of theme.ts and styles.css (look.test.ts) that the colours can be read on all they stand on, that
+                                # the page is written for a phone first, and that a finger can press what it draws
 ```
 
 The page is written for a phone first ([design.md](../docs/design.md), "In one hand"); narrow the window to see how it is laid out on one.
@@ -78,8 +79,9 @@ ui/
     claude.ts      what Claude has the page do: say what is open, make changes, open a step
     steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its changes and
                    their saving are in the .ts files, without React
-    components/    what they share: the wizard's frame, the player (Viewer), dialogs, keys, what to write to Claude
+    components/    what they share: the frame of a step (Wizard), the player (Viewer), a choice of cards, a fold, keys, what to write to Claude
     preview/       what has to match the render or run on time, without React: captions, zooms, overlays, gate, compressor, colour, the players
-    styles.css     the look, all of it
-    art/           the page's icons and its sky, written by hand; the wand in each style a reel's icons can have, and draw.py, which draws those
+    theme.ts       the look: colours, type, corners, and what each component of the library does unless it is told otherwise
+    styles.css     what stands where, the preview, and the sizes for a finger
+    art/           the app's sign, written by hand; the wand in each style a reel's icons can have, and draw.py, which draws those
 ```

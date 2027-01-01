@@ -64,7 +64,7 @@ Git ignores the folders of the user: `input/`, `library/`, `projects/` and `outp
 
 | Part | Technology | Command | More information |
 |---|---|---|---|
-| `ui/` | React, TypeScript, Vite | `pnpm build` | [README](../ui/README.md) |
+| `ui/` | React, Mantine, TypeScript, Vite | `pnpm build` | [README](../ui/README.md) |
 | `server/` | Python, standard library and Pydantic | `reel-ui` | [README](../server/README.md) |
 | `engine/` | Python, OpenCV, FFmpeg | `reel` | [README](../engine/README.md) |
 | `shared/` | Python, Pydantic | none | [README](../shared/README.md) |

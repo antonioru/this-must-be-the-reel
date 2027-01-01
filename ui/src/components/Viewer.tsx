@@ -1,3 +1,4 @@
+import { IconPlayerPlayFilled } from "@tabler/icons-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, at } from "../api";
 import { isArticle } from "../steps/creative/doc";
@@ -10,7 +11,6 @@ import { useReel } from "../reel";
 import { Grade } from "../steps/scenes/Grade";
 import type { Color, Scenes, Sound } from "../types";
 import { minutes } from "./format";
-import { Icon } from "./Icon";
 
 /** What lies on the picture: its picture's address, too. */
 export type Laid = Shown & { src: string };
@@ -157,7 +157,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
           {laid.some(s => s.entry.type === "icon" && s.entry.confetti) && <canvas ref={canvas} width={W} height={H} />}
           <div ref={layer} className="laid">{laid.map(s => <img key={s.at.key} src={s.src} alt="" />)}</div>
           <svg className="caption" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><g ref={lift}><text ref={caption} x={W / 2} y={CAPTION.baseline * H} /></g></svg>
-          <button type="button" className="tap" aria-label={now?.playing ? "Pause" : "Play"} onClick={toggle}>{!now?.playing && <span><Icon name="play" /></span>}</button>
+          <button type="button" className="tap" aria-label={now?.playing ? "Pause" : "Play"} onClick={toggle}>{!now?.playing && <span><IconPlayerPlayFilled /></span>}</button>
           <div className="bars">
             <div aria-hidden="true" />
             <input ref={seek} type="range" min="0" step="0.05" defaultValue="0" aria-label="Where in the video"

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Accordion, Button, Group, Stack, Text, Title, UnstyledButton } from "@mantine/core";
+import { IconArrowBackUp, IconArrowRight, IconCheck, IconPalette, IconPlayerPlayFilled, IconWaveSine } from "@tabler/icons-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, ApiError, at } from "../../api";
-import palette from "../../art/palette.svg";
-import steady from "../../art/steady.svg";
 import { useHands } from "../../claude";
 import { Queue } from "../creative/doc";
 import { length, reelAt } from "../../preview/player";
@@ -15,10 +15,9 @@ import { noFrame, plain, respelled } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
 import { minutes } from "../../components/format";
-import { Icon } from "../../components/Icon";
 import { useKeys } from "../../components/keys";
 import { Viewer, type Handle, type Now } from "../../components/Viewer";
-import { Notice, Wizard } from "../../components/Wizard";
+import { Notice, Opening, Wizard } from "../../components/Wizard";
 
 /** Step 2: which take of each scene plays, where it is cut, the colour and the smoothness. */
 export function Scenes() {
@@ -27,8 +26,8 @@ export function Scenes() {
   useEffect(open, [open]);
   if (film) return <Editor first={film} />;
   return (
-    <Wizard stage="scenes" detail={detail} notice={error && <Notice text={error}><button type="button" className="small" onClick={open}>Try again</button></Notice>}>
-      {!error && <p className="loading"><span className="spin" />Opening your scenes…</p>}
+    <Wizard stage="scenes" detail={detail} notice={error && <Notice text={error}><Button variant="default" size="xs" onClick={open}>Try again</Button></Notice>}>
+      {!error && <Opening what="Opening your scenes…" />}
     </Wizard>
   );
 }
@@ -177,75 +176,72 @@ function Editor({ first }: { first: Film }) {
     about: () => { const w = viewer.current.now(); return { ...(w && { at: w.source }), ...(open && { scene: open }) }; } });
 
   return (
-    <Wizard stage="scenes" detail={detail} status={again ? `Correcting the captions…${job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : ""}` : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
+    <Wizard stage="scenes" detail={detail} busy={again} title={<>Your scenes <small>{minutes(length(list))}</small></>}
+      about="Watch the video, and open a scene to use another take, to start or end it elsewhere, or to leave it out."
+      status={again ? `Correcting the captions…${job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : ""}` : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
       notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
-      back={<button type="button" className="pill" aria-label="Undo" disabled={!steps} onClick={undo}><Icon name="undo" /><span>Undo</span></button>}
-      next={<button type="button" className="big" disabled={again} onClick={next}>Next: {detail.single ? "export" : "creative"}<Icon name="next" /></button>}>
-      <div className="work" inert={again}>
-        <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} graded={graded} onNow={setNow} onFail={setError}>
-          <button type="button" className="tool" onClick={() => setDialog("color")}><img src={palette} alt="" />Color</button>
-          <button type="button" className="tool" onClick={() => setDialog("smooth")}><img src={steady} alt="" />Smoothness</button>
-        </Viewer>
-
-        <section className="board" aria-label="Scenes">
-          <h1>Your scenes <small>{minutes(length(list))}</small></h1>
-          {!detail.single && <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />}
-          <ol>
-            {all.map(({ scene, from, to }, i) => <li key={scene.id} id={scene.id}>
-              {from > 0 && to > from && <button type="button" className="splice" onClick={() => watch(from - 1.8, from + 1.8)}><span><Icon name="play" />Watch this cut</span></button>}
-              <SceneCard slug={slug} n={i + 1} scene={scene} edit={edit} open={open === scene.id} here={now?.scene === scene.id} seconds={to - from}
-                onOpen={() => { setOpen(open === scene.id ? null : scene.id); if (open !== scene.id && to > from) viewer.current.show(from); }}
-                onStep={(side, by) => step(scene, side, by)} onChange={c => makeAndSee([c])}
-                onTake={t => viewer.current.take(clipsOf(scene, t, speedOf(scene, edit, t)))} />
-            </li>)}
-          </ol>
-        </section>
-      </div>
-      {dialog === "color" && <ColorDialog {...play} value={edit.color} still={still} graded={graded} onGraded={setGraded}
-        onChange={(values, step) => { setGraded(true); change([{ do: "color", values: values as Record<string, number> }], step); }} onClose={() => { setDialog(null); setGraded(true); }} />}
-      {dialog === "smooth" && <SmoothDialog {...play} value={edit.shots.smoothness} onChange={(values, step) => change([{ do: "smoothness", values: values as Record<string, number> }], step)} onClose={() => setDialog(null)} />}
+      back={<Button variant="default" disabled={!steps} onClick={undo} leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
+      next={<Button size="md" disabled={again} onClick={next} rightSection={<IconArrowRight size={18} />}>Next: {detail.single ? "export" : "creative"}</Button>}
+      preview={<Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} graded={graded} onNow={setNow} onFail={setError}>
+        <Button variant="light" onClick={() => setDialog("color")} leftSection={<IconPalette size={18} />}>Color</Button>
+        <Button variant="light" onClick={() => setDialog("smooth")} leftSection={<IconWaveSine size={18} />}>Smoothness</Button>
+      </Viewer>}>
+      {!detail.single && <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />}
+      <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
+        {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>
+          {from > 0 && to > from && <Button className="cut" variant="subtle" color="gray" size="compact-sm" onClick={() => watch(from - 1.8, from + 1.8)} leftSection={<IconPlayerPlayFilled size={12} />}>Watch this cut</Button>}
+          <SceneCard slug={slug} n={i + 1} scene={scene} edit={edit} here={now?.scene === scene.id} seconds={to - from}
+            onStep={(side, by) => step(scene, side, by)} onChange={c => makeAndSee([c])}
+            onTake={t => viewer.current.take(clipsOf(scene, t, speedOf(scene, edit, t)))} />
+        </Fragment>)}
+      </Accordion>
+      <ColorDialog opened={dialog === "color"} {...play} value={edit.color} still={still} graded={graded} onGraded={setGraded}
+        onChange={(values, step) => { setGraded(true); change([{ do: "color", values: values as Record<string, number> }], step); }} onClose={() => { setDialog(null); setGraded(true); }} />
+      <SmoothDialog opened={dialog === "smooth"} {...play} value={edit.shots.smoothness} onChange={(values, step) => change([{ do: "smoothness", values: values as Record<string, number> }], step)} onClose={() => setDialog(null)} />
     </Wizard>
   );
 }
 
 const why = (t: SceneTake) => (!t.reason ? null : t.reason.startsWith("incomplete") ? "Not complete" : t.reason[0].toUpperCase() + t.reason.slice(1));
 
-function SceneCard({ slug, n, scene, edit, open, here, seconds, onOpen, onStep, onChange, onTake }: {
-  slug: string; n: number; scene: Scene; edit: Edit; open: boolean; here: boolean; seconds: number;
-  onOpen: () => void; onStep: (side: "start" | "end", by: number) => void; onChange: (c: SceneChange) => void; onTake: (t: SceneTake) => void;
+function SceneCard({ slug, n, scene, edit, here, seconds, onStep, onChange, onTake }: {
+  slug: string; n: number; scene: Scene; edit: Edit; here: boolean; seconds: number;
+  onStep: (side: "start" | "end", by: number) => void; onChange: (c: SceneChange) => void; onTake: (t: SceneTake) => void;
 }) {
   const t = chosen(scene, edit), out = !t.clips.length, takes = [...takesOf(scene)].sort((a, b) => a.start - b.start);
   const first = t.shots[0]?.start ?? t.start, last = t.shots.at(-1)?.end ?? t.end;
   const frame = (at_: number) => <img src={at(slug, `frame?at=${at_.toFixed(1)}`)} alt="" loading="lazy" onError={noFrame} />;
   return (
-    <article className={`scene${open ? " open" : ""}${here ? " here" : ""}${out ? " out" : ""}`}>
-      <button type="button" className="face" aria-expanded={open} onClick={onOpen}>
-        {frame(first + 0.3)}<b>{n}</b>
+    <Accordion.Item value={scene.id} id={scene.id} className={`${here ? "here " : ""}${out ? "out" : ""}`}>
+      <Accordion.Control icon={<span className="still">{frame(first + 0.3)}<b>{n}</b></span>}>
         <span className="said">{out ? scene.script_text : t.words.map(w => w.text).join(" ")}</span>
-        <span className="soft">{out ? "Left out" : minutes(seconds)}</span>
-      </button>
-      {open && <div className="inside">
-        {!out && <div className="ends">
-          {([["start", "Starts", first + 0.1], ["end", "Ends", last - 0.1]] as const).map(([side, name, when]) => (
-            <div key={side}>{frame(when)}<b>{name}</b>
-              <button type="button" className="small" onClick={() => onStep(side, -0.25)}>Earlier</button><button type="button" className="small" onClick={() => onStep(side, 0.25)}>Later</button></div>
-          ))}
-        </div>}
-        {takes.length > 1 && <>
-          <h3>{takes.length} takes of this scene</h3>
-          <ul className="takes">{takes.map((x, i) => {
-            const mine = !out && x.take === t.take, long = length(clipsOf(scene, x, speedOf(scene, edit, x)));
-            return (
-              <li key={x.take} className={mine ? "mine" : ""}>
-                <button type="button" className="see" aria-label={`Watch take ${i + 1}`} onClick={() => onTake(x)}>{frame(x.start + 0.6)}<Icon name="play" /></button>
-                {mine ? <span className="good"><Icon name="tick" />In use</span> : <button type="button" className="small" aria-label={`Use this, take ${i + 1}`} onClick={() => onChange(x.take === t.take ? leave(scene, edit) : { do: "take", scene: scene.id, take: x.take })}>Use this</button>}
-                <span className="soft">{why(x) ?? (long > 0 && minutes(long))}</span>
-              </li>
-            );
-          })}</ul>
-        </>}
-        <button type="button" className="quiet" onClick={() => onChange(leave(scene, edit))}>{out ? "Put this scene back" : "Leave this scene out"}</button>
-      </div>}
-    </article>
+        <Text span size="sm" c="dimmed">{out ? "Left out" : minutes(seconds)}</Text>
+      </Accordion.Control>
+      <Accordion.Panel keepMounted={false}>
+        <Stack gap="md" align="start">
+          {!out && <div className="ends">
+            {([["start", "Starts", first + 0.1], ["end", "Ends", last - 0.1]] as const).map(([side, name, when]) => (
+              <Group key={side} gap="sm" wrap="nowrap">{frame(when)}
+                <Stack gap={6}><b>{name}</b>
+                  <Button variant="light" color="gray" size="xs" onClick={() => onStep(side, -0.25)}>Earlier</Button><Button variant="light" color="gray" size="xs" onClick={() => onStep(side, 0.25)}>Later</Button></Stack></Group>
+            ))}
+          </div>}
+          {takes.length > 1 && <>
+            <Title order={3}>{takes.length} takes of this scene</Title>
+            <ul className="takes">{takes.map((x, i) => {
+              const mine = !out && x.take === t.take, long = length(clipsOf(scene, x, speedOf(scene, edit, x)));
+              return (
+                <li key={x.take} className={mine ? "mine" : ""}>
+                  <UnstyledButton className="see" aria-label={`Watch take ${i + 1}`} onClick={() => onTake(x)}>{frame(x.start + 0.6)}<IconPlayerPlayFilled size={14} /></UnstyledButton>
+                  {mine ? <span className="good"><IconCheck size={16} />In use</span> : <Button variant="light" size="xs" aria-label={`Use this, take ${i + 1}`} onClick={() => onChange(x.take === t.take ? leave(scene, edit) : { do: "take", scene: scene.id, take: x.take })}>Use this</Button>}
+                  <Text span size="sm" c="dimmed">{why(x) ?? (long > 0 && minutes(long))}</Text>
+                </li>
+              );
+            })}</ul>
+          </>}
+          <Button variant="light" color="gray" size="xs" onClick={() => onChange(leave(scene, edit))}>{out ? "Put this scene back" : "Leave this scene out"}</Button>
+        </Stack>
+      </Accordion.Panel>
+    </Accordion.Item>
   );
 }

@@ -246,7 +246,7 @@ You changed your mind? **Undo** takes it back. All of it runs on your own Claude
   pay for each use; the editor then opens in your browser.
 - **A video of you, talking to the camera.** In English, or in one of 24 other languages, which are a beta for now: Bulgarian, Croatian, Czech, Danish,
   Dutch, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak,
-  Slovenian, Spanish, Swedish and Ukrainian. You choose yours under the video. If you forget, it notices, and asks.
+  Slovenian, Spanish, Swedish and Ukrainian. You choose yours in the first step. If you forget, it notices, and asks.
 
 **How long it takes**
 

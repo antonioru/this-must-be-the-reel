@@ -1,11 +1,11 @@
+import { Badge, Button, Card, Group, Modal, Stack, Text, Title, UnstyledButton } from "@mantine/core";
+import { IconArrowBackUp, IconArrowLeft, IconArrowRight, IconBulb, IconCheck, IconMusic, IconPlus } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, at } from "../../api";
-import idea from "../../art/idea.svg";
-import notes from "../../art/notes.svg";
 import wand8bit from "../../art/wand-8-bit.png";
 import wand from "../../art/wand.svg";
 import { useHands } from "../../claude";
-import { assetOf, blamed, body, cards, fresh, homeOf, isArticle, keep, kindOf, made, open, putBack, Queue, rekeyed, remove, same, say, takeBack, title, undone, wantedOf, type Card, type Doc } from "./doc";
+import { assetOf, blamed, body, cards, fresh, homeOf, isArticle, keep, kindOf, made, open, putBack, Queue, rekeyed, remove, same, say, takeBack, title, undone, wantedOf, type Card as Idea, type Doc } from "./doc";
 import { heardIn, laidOut } from "./laid";
 import { News, useNews } from "./News";
 import { busy, failure, useJobsNow } from "../../jobs";
@@ -15,23 +15,20 @@ import { editList, load, type Film } from "../scenes/edit";
 import { noFrame } from "../upload/start";
 import type { Creative as Answer, CreativeChange, IconStyle, Job, SoundEffect, Wanted } from "../../types";
 import { Hint, Write } from "../../components/Claude";
-import { Dialog } from "../../components/Dialog";
+import { Fold } from "../../components/Fold";
 import { minutes } from "../../components/format";
-import { Icon } from "../../components/Icon";
+import { Thumb } from "../../components/Frame";
 import { useKeys } from "../../components/keys";
+import { OneOf } from "../../components/OneOf";
 import { Picture } from "../../components/Picture";
 import { Viewer, type Handle } from "../../components/Viewer";
-import { Notice, Title, Wizard } from "../../components/Wizard";
+import { Notice, Opening, Wizard } from "../../components/Wizard";
 import { Working } from "../upload/Upload";
 
 /** The styles that icons can have: what each is called, and this step's wand drawn in it. */
 const STYLES: Record<IconStyle, [name: string, art: string]> = { hand: ["Hand-drawn", wand], "8-bit": ["8-bit", wand8bit] };
 const Style = ({ value, onChange }: { value: IconStyle; onChange: (style: IconStyle) => void }) => (
-  <label className="style">Icon style
-    <select value={value} onChange={e => onChange(e.target.value as IconStyle)}>
-      {Object.entries(STYLES).map(([id, [name, art]]) => <option key={id} value={id}><img src={art} alt="" />{name}</option>)}
-    </select>
-  </label>
+  <OneOf label="Icon style" cols={2} value={value} onChange={onChange} of={(Object.keys(STYLES) as IconStyle[]).map(id => ({ id, name: STYLES[id][0], picture: <img src={STYLES[id][1]} alt="" /> }))} />
 );
 
 /** What Claude is at while it makes the ideas, as its requests say it. Until it has begun: how the user calls it, when nobody hears the page. */
@@ -39,7 +36,7 @@ function At({ job, heard }: { job: Job; heard: boolean }) {
   const now = job.detail;
   if (now === "waiting for Claude" && !heard) return <Write why="Claude is not at work on this yet." say="Make the ideas for my video" />;
   if (now === "quiet") return <Write why="Claude has been quiet for a while. It may still be thinking." say="How far are the ideas for my video?" />;
-  return now && <p className="soft" aria-live="polite">{now === "waiting for Claude" ? "Asking Claude in the chat…" : /^Claude/.test(now) ? now : `Claude is ${now}`}</p>;
+  return now && <Text c="dimmed" aria-live="polite">{now === "waiting for Claude" ? "Asking Claude in the chat…" : /^Claude/.test(now) ? now : `Claude is ${now}`}</Text>;
 }
 
 /** Step 3: what goes on top. Claude proposes it, the user looks through it and says what to change. */
@@ -48,7 +45,7 @@ export function Creative() {
   const [data, setData] = useState<{ film: Film; c: Answer; n: number; why?: string } | null>(null), [error, setError] = useState<string | null>(null), [asked, setAsked] = useState<string | null>(null);
   const job = jobs?.creative, on = job?.state === "running", n = useRef(0);
   const pending = !on && !!asked && Date.parse(asked) > Date.parse(job?.started ?? "1970"); // started, not seen at work yet
-  const [picked, setPicked] = useState<IconStyle | null>(null), style = [picked, job?.options.icons, data?.c.report?.icons].find((s): s is IconStyle => !!s && s in STYLES) ?? "hand", art = STYLES[style][1];
+  const [picked, setPicked] = useState<IconStyle | null>(null), style = [picked, job?.options.icons, data?.c.report?.icons].find((s): s is IconStyle => !!s && s in STYLES) ?? "hand";
   const news = useNews(slug);
   const read = useCallback(async (why?: string) => { // why: what the new review says first
     try {
@@ -65,40 +62,42 @@ export function Creative() {
     try { setAsked((await api.start(slug, "creative", { icons: style })).started); refresh(); } catch (e) { setError((e as ApiError).message); }
   };
   const stop = async () => { try { await api.stop(slug, "creative"); } catch (e) { setError((e as ApiError).message); } refresh(); };
-  const notice = error && <Notice text={error} onClose={() => setError(null)} />, back = <a className="pill" href={stagePath(slug, "scenes")} onClick={follow}><Icon name="back" />Scenes</a>;
+  const notice = error && <Notice text={error} onClose={() => setError(null)} />, back = <Button component="a" variant="default" href={stagePath(slug, "scenes")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>Scenes</Button>;
 
   if (on || pending) return (
-    <Wizard stage="creative" detail={detail} notice={notice} back={back}>
-      <Working kind="creative" job={on ? job : null} title="Coming up with" last="the fun part" art={art} usually="Usually 10 to 15 minutes" now={on && <At job={job} heard={heard} />} onStop={stop} />
+    <Wizard stage="creative" detail={detail} notice={notice} back={back} title="Coming up with the fun part" preview={<Thumb slug={slug} />}
+      about="Claude works on it beside your chat. You can do something else meanwhile: it goes on by itself, and then you look through the ideas.">
+      <Working kind="creative" job={on ? job : null} label="Coming up with the fun part" usually="Usually 10 to 15 minutes" now={on && <At job={job} heard={heard} />} onStop={stop} />
     </Wizard>
   );
-  if (!data || !job) return <Wizard stage="creative" detail={detail} notice={notice} back={back}>{!error && <p className="loading"><span className="spin" />Opening…</p>}</Wizard>;
+  if (!data || !job) return <Wizard stage="creative" detail={detail} notice={notice} back={back}>{!error && <Opening />}</Wizard>;
   const { film, c } = data, waits = busy(running?.kind === "check" ? null : running);
   // "Claude stopped": of a version that started a Claude of its own, on an account that need not be the user's
   const wrong = ["failed", "interrupted"].includes(job.state) && !job.error?.startsWith("Claude stopped:") ? failure(job) : null;
   if (!opened && !c.report && !c.overlays.length && !c.effects.length) return (
-    <Wizard stage="creative" detail={detail} notice={notice} back={back} next={<a className="pill" href={stagePath(slug, "export")} onClick={follow}>Skip this step<Icon name="next" /></a>}>
-      <div className="working">
-        <img src={art} alt="" />
-        <Title last="the fun part">Now comes</Title>
-        <p className="lead">Claude watches your video and finds the moments for memes, emojis, icons, animations and sounds. You see every idea before it goes in.</p>
-        {wrong && <p className="notice">{wrong}</p>}
-        <Lend open={() => setOpened(true)} reload={news.read} />
-        <section className="sheet">
-          <h2>Do you talk about the news? <small>optional</small></h2>
-          <p className="soft">Paste the links to the articles. Each one shows on a split screen while you speak about it, with the words that matter marked.</p>
-          <News news={news} heard={heard} />
-        </section>
-        <Style value={style} onChange={setPicked} />
-        <button type="button" className="big huge" disabled={!!waits} onClick={start}>Analyze</button>
-        <p className="lead">{waits ?? "It takes 10 to 15 minutes. Claude works on it beside your chat, and you can do something else meanwhile."}</p>
-      </div>
+    <Wizard stage="creative" detail={detail} notice={notice || (wrong && <Notice text={wrong} />)} back={back} title="Now comes the fun part" preview={<Plain film={film} onFail={setError} />}
+      about="Claude watches your video and finds the moments for memes, emojis, icons, animations and sounds. You see every idea before it goes in."
+      next={<Group gap="xs" justify="flex-end"><Button component="a" variant="default" href={stagePath(slug, "export")} onClick={follow}>Skip this step</Button><Button size="md" disabled={!!waits} onClick={start}>Analyze</Button></Group>}>
+      <Lend open={() => setOpened(true)} reload={news.read} />
+      <Card><Style value={style} onChange={setPicked} /></Card>
+      <Card>
+        <Title order={2}>Do you talk about the news? <small>optional</small></Title>
+        <Text c="dimmed" mb="sm">Paste the links to the articles. Each one shows on a split screen while you speak about it, with the words that matter marked.</Text>
+        <News news={news} heard={heard} />
+      </Card>
+      <Text c="dimmed">{waits ?? "It takes 10 to 15 minutes. Claude works on it beside your chat, and you can do something else meanwhile."}</Text>
     </Wizard>
   );
   return <Review key={data.n} film={film} first={c} waits={waits} wrong={data.why ?? wrong ?? error} style={style} news={news} onStyle={setPicked} onAgain={start} onReload={read} />;
 }
 /** Before there are any ideas, Claude can add the first ones all the same: that opens the list. */
 const Lend = ({ open, reload }: { open: () => void; reload: () => unknown }) => { useHands({ stage: "creative", open, reload }); return null; };
+/** The video as it is before any idea is in it. */
+function Plain({ film: { S, edit }, onFail }: { film: Film; onFail: (text: string) => void }) {
+  const viewer = useRef<Handle>(null), list = useMemo(() => editList(S.scenes, edit), [S, edit]);
+  useKeys({ " ": () => viewer.current?.toggle() });
+  return <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} onFail={onFail} />;
+}
 
 const both = (d: Doc) => [...d.overlays, ...d.effects];
 /** A list that stays in this browser. */
@@ -216,14 +215,14 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const laid = useMemo(() => laidOut(slug, doc.overlays, check, pictures.current), [slug, doc, check]), heard = useMemo(() => heardIn(slug, doc.effects, check), [slug, doc, check]);
   const deck = useMemo(() => cards(doc, check), [doc, check]), here = deck.filter(x => x.state !== "removed"), gone = deck.filter(x => x.state === "removed"), todo = here.filter(x => x.state === "todo");
   const drawn = useMemo(() => new Set((report?.added ?? []).filter(a => a.made_by).map(a => a.name)), [report]), card = here.find(x => x.id === current) ?? null;
-  const frame = (x: Card): string | null => {
+  const frame = (x: Idea): string | null => {
     const key = x.overlay?.key, shown = check?.overlays.find(o => o.key === key);
     const f = x.overlay && isArticle(x.overlay.entry) ? shown?.frame_end ?? shown?.frame : shown?.frame; // once it is marked
     if (f) frames.current.set(x.id, at(slug, `media/${f}?made=${encodeURIComponent(check!.made_at)}`));
     else if (key && x.state === "removed" && !frames.current.has(x.id)) frames.current.set(x.id, at(slug, `media/check/${key}.jpg`));
     return frames.current.get(x.id) ?? null;
   };
-  const watch = (x: Card) => { due.current = null; setCurrent(x.id); if (x.start !== null) viewer.current.play(Math.max(0, x.start - 0.8), x.end! + 0.6); };
+  const watch = (x: Idea) => { due.current = null; setCurrent(x.id); if (x.start !== null) viewer.current.play(Math.max(0, x.start - 0.8), x.end! + 0.6); };
   const keepAll = () => decide(todo.reduce((d, x) => keep(d, x), latest.current.doc));
   const next = async () => { if (todo.length) keepAll(); if (await queue.current.flush()) { setGuard(null); go(stagePath(slug, "export")); } };
   // files that only the user has: what Claude asks for now, and what its last run did
@@ -249,60 +248,54 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
 
   return (
     <Wizard stage="creative" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
+      title={here.length === 1 ? "One idea" : here.length ? `${here.length} ideas` : "No ideas yet"}
+      about={here.length ? "Tap an idea to see its moment in the video. Keep what you like, and remove the rest." : "Have Claude look for some, or say in the chat what you want to see."}
       status={drawing ? "Updating the preview…" : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
-      back={<button type="button" className="pill" aria-label="Undo" disabled={!steps} onClick={undo}><Icon name="undo" /><span>Undo</span></button>}
-      next={<button type="button" className="big" onClick={next}>Next: export<Icon name="next" /></button>}>
-      <div className="work">
-        <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} laid={laid} heard={heard} onFail={setError} />
-        <section className="board" aria-label="Ideas">
-          <div className="head">
-            <h1>{here.length === 1 ? "One idea" : here.length ? `${here.length} ideas` : "No ideas yet"}</h1>
-            <div className="row">
-              {todo.length > 0 && <button type="button" className="small" onClick={keepAll}><Icon name="tick" />Keep all</button>}
-              <button type="button" className="small" disabled={!!waits} title={waits ?? undefined} onClick={() => setAgain(true)}><Icon name="plus" />More ideas</button>
-            </div>
-          </div>
-          <Hint like={card ? ["make it bigger", "add a subtle sound to it"] : ["add a funny emoji here", "fewer pictures, please"]} />
-          {asks.length > 0 && <details className="scene asks" open={wants.length > 0}><summary>Claude asks you for {asks.length === 1 ? "one file" : `${asks.length} files`}<span className="soft">Logos and memes that it could not find by itself</span></summary>
-            <ul>{asks.map(a => <li key={a.name}><p><b>{a.name}</b><span className="soft">{a.entry.words ? `For when you say “${a.entry.words === a.entry.words.toUpperCase() ? a.entry.words.toLowerCase() : a.entry.words}”` : "To use where it fits"}</span></p>
-              <Picture search={a.search} sound={!("type" in a.entry)} onFile={f => give(a, f)} onSkip={() => settle(a)} /></li>)}</ul></details>}
-          <details className="scene asks" open={news.links.length > 0}><summary>News articles<span className="soft">Paste a link, and it shows on a split screen while you speak about it</span></summary>
-            <News news={news} heard={hears} find={shows} onWatch={watch} /></details>
-          <ul className="moments">{here.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={x.id === current} onOpen={() => watch(x)}
-            onKeep={() => decide(keep(latest.current.doc, x))} onRemove={() => { if (x.id === current) setCurrent(null); decide(remove(latest.current.doc, x)); }} />)}</ul>
-          {gone.length > 0 && <details className="gone"><summary>Removed ({gone.length})</summary>
-            <ul className="moments">{gone.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={false} onBack={() => decide(putBack(latest.current.doc, x, deck))} />)}</ul></details>}
-        </section>
-      </div>
-      {again && <Dialog title="More ideas?" picture={STYLES[style][1]} onClose={() => setAgain(false)}>
-        <p>What you kept stays. The ideas you did not decide on make room for new ones. It takes 10 to 15 minutes, and Claude works on it beside your chat.</p>
-        <Style value={style} onChange={onStyle} />
-        <div className="row spread"><button type="button" className="pill" data-first onClick={() => setAgain(false)}>Not now</button>
-          <button type="button" className="pill dark" onClick={async () => { setAgain(false); if (await queue.current.flush()) onAgain(); }}>Analyze again</button></div>
-      </Dialog>}
+      back={<Button variant="default" disabled={!steps} onClick={undo} leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
+      next={<Button size="md" onClick={next} rightSection={<IconArrowRight size={18} />}>Next: export</Button>}
+      preview={<Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} laid={laid} heard={heard} onFail={setError} />}>
+      <Group gap="xs">
+        {todo.length > 0 && <Button variant="light" onClick={keepAll} leftSection={<IconCheck size={18} />}>Keep all</Button>}
+        <Button variant="light" disabled={!!waits} title={waits ?? undefined} onClick={() => setAgain(true)} leftSection={<IconPlus size={18} />}>More ideas</Button>
+      </Group>
+      <Hint like={card ? ["make it bigger", "add a subtle sound to it"] : ["add a funny emoji here", "fewer pictures, please"]} />
+      {asks.length > 0 && <Fold title={`Claude asks you for ${asks.length === 1 ? "one file" : `${asks.length} files`}`} note="Logos and memes that it could not find by itself" open={wants.length > 0}>
+        <ul className="asks">{asks.map(a => <li key={a.name}><div><b>{a.name}</b><Text size="sm" c="dimmed">{a.entry.words ? `For when you say “${a.entry.words === a.entry.words.toUpperCase() ? a.entry.words.toLowerCase() : a.entry.words}”` : "To use where it fits"}</Text></div>
+          <Picture search={a.search} sound={!("type" in a.entry)} onFile={f => give(a, f)} onSkip={() => settle(a)} /></li>)}</ul></Fold>}
+      <Fold title="News articles" note="Paste a link, and it shows on a split screen while you speak about it" open={news.links.length > 0}>
+        <News news={news} heard={hears} find={shows} onWatch={watch} /></Fold>
+      <ul className="ideas">{here.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={x.id === current} onOpen={() => watch(x)}
+        onKeep={() => decide(keep(latest.current.doc, x))} onRemove={() => { if (x.id === current) setCurrent(null); decide(remove(latest.current.doc, x)); }} />)}</ul>
+      {gone.length > 0 && <Fold title={`Removed (${gone.length})`}>
+        <ul className="ideas">{gone.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={false} onBack={() => decide(putBack(latest.current.doc, x, deck))} />)}</ul></Fold>}
+      <Modal title="More ideas?" opened={again} onClose={() => setAgain(false)}>
+        <Stack>
+          <Text>What you kept stays. The ideas you did not decide on make room for new ones. It takes 10 to 15 minutes, and Claude works on it beside your chat.</Text>
+          <Style value={style} onChange={onStyle} />
+          <Group justify="space-between"><Button variant="default" data-autofocus onClick={() => setAgain(false)}>Not now</Button>
+            <Button onClick={async () => { setAgain(false); if (await queue.current.flush()) onAgain(); }}>Analyze again</Button></Group>
+        </Stack>
+      </Modal>
     </Wizard>
   );
 }
 
 function Moment({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
-  x: Card; kind: string; src: string | null; open: boolean; onOpen?: () => void; onKeep?: () => void; onRemove?: () => void; onBack?: () => void;
+  x: Idea; kind: string; src: string | null; open: boolean; onOpen?: () => void; onKeep?: () => void; onRemove?: () => void; onBack?: () => void;
 }) {
   const e = (x.overlay ?? x.sounds[0]).entry, name = title(e), wrong = x.refused ?? x.leftOut;
   return (
-    <li id={`idea-${x.id}`} className={`scene moment${open ? " open" : ""}${onBack ? " out" : ""}`}>
-      <button type="button" className="face" disabled={!onOpen} aria-pressed={open} onClick={onOpen}>
-        {src ? <img src={src} alt="" loading="lazy" onError={noFrame} /> : <img className="drawn" src={x.overlay ? idea : notes} alt="" />}
-        <i>{kind}</i>
-        <b>{name}</b>
-        <span className="soft">{x.start !== null ? minutes(x.start) : ""}{x.overlay && x.sounds.length > 0 ? " · with sound" : ""}</span>
-      </button>
-      {wrong && <p className="wrong">{x.refused ? "This one does not work any more." : "Its moment is not in the video any more."}</p>}
-      {open && say(x.note) && <p className="soft">{say(x.note)}</p>}
-      <div className="row">
-        {onBack ? <button type="button" className="small" onClick={onBack}>Put back</button> : <>
-          {x.state === "kept" ? <span className="good"><Icon name="tick" />Kept</span> : <button type="button" className="small" aria-label={`Keep ${name}`} onClick={onKeep}><Icon name="tick" />Keep</button>}
-          <button type="button" className="small" aria-label={`Remove ${name}`} onClick={onRemove}><Icon name="close" />Remove</button></>}
-      </div>
-    </li>
+    <Card component="li" id={`idea-${x.id}`} className={`idea${open ? " open" : ""}${onBack ? " out" : ""}`} padding="xs">
+      <span className="shot">{src ? <img src={src} alt="" loading="lazy" onError={noFrame} /> : x.overlay ? <IconBulb size={28} /> : <IconMusic size={28} />}<Badge variant="white" c="dimmed" fz={12} fw={600} tt="none">{kind}</Badge></span>
+      <UnstyledButton className="name" disabled={!onOpen} aria-pressed={open} onClick={onOpen}>{name}</UnstyledButton>
+      <Text size="sm" c="dimmed">{[x.start !== null && minutes(x.start), x.overlay && x.sounds.length > 0 && "with sound"].filter(Boolean).join(" · ")}</Text>
+      {wrong && <Text size="sm" c="red.9">{x.refused ? "This one does not work any more." : "Its moment is not in the video any more."}</Text>}
+      {open && say(x.note) && <Text size="sm">{say(x.note)}</Text>}
+      <Group gap={6} grow className="does">
+        {onBack ? <Button variant="light" size="xs" onClick={onBack}>Put back</Button> : <>
+          {x.state === "kept" ? <span className="good"><IconCheck size={16} />Kept</span> : <Button variant="light" size="xs" aria-label={`Keep ${name}`} onClick={onKeep}>Keep</Button>}
+          <Button variant="light" color="gray" size="xs" aria-label={`Remove ${name}`} onClick={onRemove}>Remove</Button></>}
+      </Group>
+    </Card>
   );
 }
