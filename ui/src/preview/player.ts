@@ -113,8 +113,8 @@ export class Player {
     const v = this.vids[this.front];
     await seekTo(v, list[i].start + offset);
     if (g !== this.gen) return; // another click took over
-    v.playbackRate = list[i].speed;
-    this.frameVideo(v, list[i]);
+    v.playbackRate = this.queue[i].speed; // not list's: another speed or framing may have come meanwhile
+    this.frameVideo(v, this.queue[i]);
     this.cueNext();
     try { await v.play(); } catch (e) { if (g === this.gen) this.stuck(e); return; }
     if (g !== this.gen) return;

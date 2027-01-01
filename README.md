@@ -201,7 +201,7 @@ to the next. A normal 1080p recording comes out in 4K, with captions and drawing
 </td>
 <td width="50%" valign="top">
 <img src="docs/readme/scenes.webp" width="100%" alt="The second step: the reel on the left, and on the right a scene with all its takes to choose from.">
-<b>Scenes.</b> Your reel is already cut. Take another try, move a start or an end. Too long? Leave a scene out.
+<b>Scenes.</b> Your reel is already cut. Take another try, move a start or an end, make a scene a little faster. Too long? Leave a scene out.
 </td>
 </tr>
 <tr>

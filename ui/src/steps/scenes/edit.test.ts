@@ -56,8 +56,9 @@ test("a caption word: the script's is none of the edit, one that was only heard 
   expect(apply({ ...edit(), shots: old as Shots }, S, { do: "word", wrong: "a", right: "b", own: true }).shots.spelled).toEqual([{ wrong: "a", right: "b" }]);
 });
 
-test("another take has its own speed; one step sooner or later stays within reach", () => {
-  const e = { ...edit(), speeds: { [one.id]: 1.1 } };
+test("a speed is the chosen take's, and another take has its own; one step sooner or later stays within reach", () => {
+  const e = apply(edit(), S, { do: "speed", scene: one.id, speed: 1.1 });
+  expect(speedOf(one, e)).toBe(1.1);
   expect(apply(e, S, { do: "take", scene: one.id, take: other.take })).toMatchObject({ picks: { [one.id]: other.take }, speeds: {} });
   const last = plays.shots.at(-1)!.end;
   expect(nudge(one, e, "end", 0.25, 1e4)).toEqual({ do: "trim", scene: one.id, end: Math.round((last + 0.25) * 100) / 100 });

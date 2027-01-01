@@ -16,10 +16,11 @@ import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types
 import { Hint } from "../../components/Claude";
 import { minutes } from "../../components/format";
 import { useKeys } from "../../components/keys";
+import { Slider } from "../../components/Slider";
 import { Viewer, type Handle, type Now } from "../../components/Viewer";
 import { Notice, Opening, Wizard } from "../../components/Wizard";
 
-/** Step 2: which take of each scene plays, where it is cut, the colour and the smoothness. */
+/** Step 2: which take of each scene plays, where it is cut, how fast it is, the colour and the smoothness. */
 export function Scenes() {
   const { slug, detail } = useReel(), [film, setFilm] = useState<Film | null>(null), [error, setError] = useState<string | null>(null);
   const open = useCallback(() => { setError(null); load(slug).then(setFilm, e => setError(e.message)); }, [slug]);
@@ -151,13 +152,14 @@ function Editor({ first }: { first: Film }) {
 
   const list = useMemo(() => editList(S.scenes, { picks: edit.picks, speeds: edit.speeds }), [S, edit.picks, edit.speeds]), all = spans(S, edit);
   const watch = (from: number, to: number) => viewer.current.play(Math.max(0, from), to);
+  const hear = (id: string) => { const s = spans(latest.current.S, latest.current.edit).find(x => x.scene.id === id); if (s) watch(s.from, s.to - 0.05); }; // one scene, and not into the next
   /** Makes the changes, and plays the spot of the first as it is now. */
   const makeAndSee = async (list: SceneChange[]): Promise<string | null> => {
     const wrong = await make(list), c = list.find(c => "scene" in c || "start" in c), { S, edit } = latest.current;
     if (wrong || !c) return wrong;
     if ("scene" in c) {
       const s = spans(S, edit).find(x => x.scene.id === c.scene);
-      if (s) c.do === "trim" && c.end != null ? watch(s.to - 2, s.to + 0.8) : watch(s.from - 0.8, s.from + 2);
+      if (s) c.do === "speed" ? hear(c.scene) : c.do === "trim" && c.end != null ? watch(s.to - 2, s.to + 0.8) : watch(s.from - 0.8, s.from + 2);
     } else if ("start" in c) {
       const t = reelAt(editList(S.scenes, edit), c.start);
       watch(t - 1.5, t + 2.5);
@@ -177,7 +179,7 @@ function Editor({ first }: { first: Film }) {
 
   return (
     <Wizard stage="scenes" detail={detail} busy={again} title={<>Your scenes <small>{minutes(length(list))}</small></>}
-      about="Watch the video, and open a scene to use another take, to start or end it elsewhere, or to leave it out."
+      about="Watch the video, and open a scene to use another take, to start or end it elsewhere, to change its speed, or to leave it out."
       status={again ? `Correcting the captions…${job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : ""}` : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
       notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
       back={<Button variant="default" disabled={!steps} onClick={undo} leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
@@ -190,8 +192,9 @@ function Editor({ first }: { first: Film }) {
       <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
         {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>
           {from > 0 && to > from && <Button className="cut" variant="subtle" color="gray" size="compact-sm" onClick={() => watch(from - 1.8, from + 1.8)} leftSection={<IconPlayerPlayFilled size={12} />}>Watch this cut</Button>}
-          <SceneCard slug={slug} n={i + 1} scene={scene} edit={edit} here={now?.scene === scene.id} seconds={to - from}
+          <SceneCard slug={slug} n={i + 1} scene={scene} edit={edit} here={now?.scene === scene.id} seconds={to - from} fastest={S.max_speed}
             onStep={(side, by) => step(scene, side, by)} onChange={c => makeAndSee([c])}
+            onSpeed={speed => change([{ do: "speed", scene: scene.id, speed }], `speed ${scene.id}`)} onHear={() => hear(scene.id)}
             onTake={t => viewer.current.take(clipsOf(scene, t, speedOf(scene, edit, t)))} />
         </Fragment>)}
       </Accordion>
@@ -204,11 +207,11 @@ function Editor({ first }: { first: Film }) {
 
 const why = (t: SceneTake) => (!t.reason ? null : t.reason.startsWith("incomplete") ? "Not complete" : t.reason[0].toUpperCase() + t.reason.slice(1));
 
-function SceneCard({ slug, n, scene, edit, here, seconds, onStep, onChange, onTake }: {
-  slug: string; n: number; scene: Scene; edit: Edit; here: boolean; seconds: number;
-  onStep: (side: "start" | "end", by: number) => void; onChange: (c: SceneChange) => void; onTake: (t: SceneTake) => void;
+function SceneCard({ slug, n, scene, edit, here, seconds, fastest, onStep, onChange, onSpeed, onHear, onTake }: {
+  slug: string; n: number; scene: Scene; edit: Edit; here: boolean; seconds: number; fastest: number;
+  onStep: (side: "start" | "end", by: number) => void; onChange: (c: SceneChange) => void; onSpeed: (speed: number) => void; onHear: () => void; onTake: (t: SceneTake) => void;
 }) {
-  const t = chosen(scene, edit), out = !t.clips.length, takes = [...takesOf(scene)].sort((a, b) => a.start - b.start);
+  const t = chosen(scene, edit), speed = speedOf(scene, edit), out = !t.clips.length, takes = [...takesOf(scene)].sort((a, b) => a.start - b.start);
   const first = t.shots[0]?.start ?? t.start, last = t.shots.at(-1)?.end ?? t.end;
   const frame = (at_: number) => <img src={at(slug, `frame?at=${at_.toFixed(1)}`)} alt="" loading="lazy" onError={noFrame} />;
   return (
@@ -239,7 +242,11 @@ function SceneCard({ slug, n, scene, edit, here, seconds, onStep, onChange, onTa
               );
             })}</ul>
           </>}
-          <Button variant="light" color="gray" size="xs" onClick={() => onChange(leave(scene, edit))}>{out ? "Put this scene back" : "Leave this scene out"}</Button>
+          {!out && <Slider name="Speed" says={`${speed}×${speed === t.speed ? " automatic" : ""}`} from="1×" to={`${fastest}×`} min={1} max={fastest} step={0.01} value={speed} onChange={onSpeed} onLetGo={onHear} />}
+          <Group gap="xs">
+            <Button variant="light" color="gray" size="xs" onClick={() => onChange(leave(scene, edit))}>{out ? "Put this scene back" : "Leave this scene out"}</Button>
+            {!out && speed !== t.speed && <Button variant="light" color="gray" size="xs" onClick={() => onChange({ do: "speed", scene: scene.id, speed: t.speed })}>Automatic speed</Button>}
+          </Group>
         </Stack>
       </Accordion.Panel>
     </Accordion.Item>

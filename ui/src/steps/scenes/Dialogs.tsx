@@ -7,15 +7,13 @@ import { setBlur, setGrade } from "../../preview/grade";
 import type { Color, Smoothness } from "../../types";
 import { Fold } from "../../components/Fold";
 import { OneOf } from "../../components/OneOf";
+import { Slider } from "../../components/Slider";
 import { Grade } from "./Grade";
 
 type Bar<K> = { key: K; name: string; from: string; to: string; min: number; max: number };
 function Sliders<K extends string>({ bars, value, onChange }: { bars: Bar<K>[]; value: Record<K, number>; onChange: (key: K, v: number) => void }) {
-  return <>{bars.map(({ key, name, from, to, min, max }) => (
-    <label className="slider" key={key}><b>{name}</b>
-      <input type="range" min={Math.min(min, value[key])} max={Math.max(max, value[key])} step={(max - min) / 100} value={value[key]} onChange={e => onChange(key, Math.round(Number(e.target.value) * 1000) / 1000)} />
-      <span aria-hidden="true">{from}</span><span aria-hidden="true">{to}</span>
-    </label>
+  return <>{bars.map(({ key, min, max, ...words }) => (
+    <Slider key={key} {...words} min={Math.min(min, value[key])} max={Math.max(max, value[key])} step={(max - min) / 100} value={value[key]} onChange={v => onChange(key, Math.round(v * 1000) / 1000)} />
   ))}</>;
 }
 
