@@ -5,7 +5,7 @@ import { Accordion, Alert, Card, createTheme, Drawer, Modal, rem, type CSSVariab
 // stands where, and the preview, are in styles.css.
 
 const overlay = { backgroundOpacity: 0.3, color: "#252a34" }, appears = { transition: "fade", duration: 100 } as const; // nothing slides or pops
-const title = { title: { fontSize: "var(--mantine-h2-font-size)", fontWeight: 700 } };
+const title = { title: { fontSize: "var(--mantine-h2-font-size)", fontWeight: 700 } }, cross = { "aria-label": "Close" }; // for a screen reader: the library gives it no name
 
 export const theme = createTheme({
   primaryColor: "blue",
@@ -24,8 +24,8 @@ export const theme = createTheme({
     Accordion: Accordion.extend({ defaultProps: { variant: "separated", radius: "lg", transitionDuration: 0 } }), // 0: what opens is measured at once, to bring it into view
     Alert: Alert.extend({ defaultProps: { radius: "lg" } }),
     Card: Card.extend({ defaultProps: { radius: "lg" } }),
-    Drawer: Drawer.extend({ defaultProps: { padding: "lg", overlayProps: overlay, transitionProps: appears }, styles: title }),
-    Modal: Modal.extend({ defaultProps: { padding: "lg", radius: "lg", centered: true, overlayProps: overlay, transitionProps: appears }, styles: title }),
+    Drawer: Drawer.extend({ defaultProps: { padding: "lg", overlayProps: overlay, transitionProps: appears, closeButtonProps: cross }, styles: title }),
+    Modal: Modal.extend({ defaultProps: { padding: "lg", radius: "lg", centered: true, overlayProps: overlay, transitionProps: appears, closeButtonProps: cross }, styles: title }),
   },
 });
 

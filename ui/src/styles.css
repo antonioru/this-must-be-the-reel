@@ -55,6 +55,8 @@ main { flex: 1; display: flex; flex-direction: column; gap: var(--gap); padding-
 .head { max-width: 68ch; display: grid; gap: 6px }
 .controls { min-width: 0; display: flex; flex-direction: column; gap: var(--gap) }
 .below { margin-top: 12px; display: grid; gap: 12px }
+/* what gets the focus, or is brought into view, stops just under the video above and clear of the bar below */
+:is(.controls, .below) * { scroll-margin: calc(var(--view) + 30px) 0 calc(84px + env(safe-area-inset-bottom, 0px)) }
 .opening { padding: 18vh 0; display: flex; align-items: center; justify-content: center; gap: 10px }
 
 /* The bottom bar: the way back, how the saving goes, and the way on. It is held in sight */
@@ -117,7 +119,6 @@ footer .mantine-Button-section { display: none }
 .reels b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mantine-color-text); font-weight: 600 }
 
 /* what folds open is a white card, with a blue edge while it is open, as all that is chosen has one */
-.mantine-Accordion-item { scroll-margin: calc(var(--view) + 30px) 0 84px } /* just under the video above, clear of the bar below */
 .controls .mantine-Accordion-item { background: #fff }
 .mantine-Accordion-control { border-radius: inherit }
 .scenes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px }
@@ -143,7 +144,7 @@ footer .mantine-Button-section { display: none }
 
 /* In one hand an idea is a row, its picture small: tapped, the video above shows it large. The whole card is the button that plays it */
 .ideas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start }
-.idea { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 2px 12px; border: 1px solid transparent; scroll-margin: calc(var(--view) + 30px) 0 84px }
+.idea { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 2px 12px; border: 1px solid transparent }
 .idea > * { grid-column: 2 }
 .idea.open { border-color: var(--mantine-color-blue-6) }
 .idea.out .shot { opacity: .6 }
@@ -180,7 +181,8 @@ footer .mantine-Button-section { display: none }
 
 /* ---------- Color and Smoothness: beside the video, which stays in sight over the veil and can be played ---------- */
 
-body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dialogs lie at 200 */
+body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dialogs lie at 200, and their veil too */
+.beside .mantine-Drawer-inner { z-index: 202 } /* the page can move under the sheet, and the video with it: its cross stays in sight */
 .beside .mantine-Drawer-content { display: flex; flex-direction: column; border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; overscroll-behavior: contain }
 .beside .mantine-Drawer-body { flex: 1; padding-bottom: 0; display: flex; flex-direction: column; gap: 16px }
 .beside .picks { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none } /* in one hand one row, pushed along */
@@ -214,7 +216,8 @@ body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dial
   /* as tall as the window lets it, and never so wide that what stands beside it has less room than it */
   .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(160px, min(100svh - 176px, 40vw * 16 / 9), 620px); aspect-ratio: 9 / 16 }
   .dropzone { position: absolute; inset: -4px; width: auto; height: auto } /* as wide as the video in the next step */
-  .mantine-Accordion-item, .idea { scroll-margin: calc(var(--top) + 12px) 0 84px }
+  main:has(.below) .viewer { position: static } /* held, it would lie over the list below */
+  :is(.controls, .below) * { scroll-margin-top: calc(var(--top) + 12px) }
   .opening { padding-right: 20% }
 
   /* ideas are cards, their pictures large */

@@ -36,6 +36,8 @@ test("rings and edges stand out by 3 to 1", () => {
   }
 });
 
+test.each(["Modal", "Drawer"])("the cross of a %s has a name for a screen reader", dialog => expect(all.components[dialog]!.defaultProps.closeButtonProps).toHaveProperty("aria-label"));
+
 // The page is a phone's first: what stands outside a width rule is the phone, and a wider window only adds to it.
 test("it is written for a phone first, a finger can press it, and typing does not zoom", () => {
   const finger = /@media \(pointer: coarse\) \{\n([^]*?)\n\}/.exec(css)![1];

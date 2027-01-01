@@ -95,6 +95,7 @@ Keys: Space plays and pauses, ⌘Z or Ctrl+Z undoes. Neither acts while typing, 
 
 Sizes: under 720 px of width the video is on top and the list under it. From 720 px the video stands on the left, beside the list: so it is in the pane
 beside a conversation in the Claude app, which is about 800 px wide. The page scrolls at every width, and the video and the bar at the bottom stay.
+Only the field for the video goes along where the list "Your videos" is under it.
 
 ## Errors
 

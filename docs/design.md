@@ -154,12 +154,13 @@ pressed. Nothing slides, grows, rocks or bounces. With "reduce motion" on, rings
   3.3 and 3.7, the one around what is chosen 4.3 and 4.9 (both need 3).
 - With a mouse, text is 15 px, never under 12, and what can be pressed is at least 24 px high, the buttons 30 or more. On a touch screen text is 16 px and
   what can be pressed answers over 44 px or more.
-- Everything works from the keyboard, with a 2 px blue outline on what has the focus, a white one on the video. State is never told by
-  colour alone.
+- Everything works from the keyboard, with a 2 px blue outline on what has the focus, a white one on the video. What has the focus never lies under
+  something that is held. A sign without words has a name for a screen reader. State is never told by colour alone.
 - With forced colours or "increase contrast" on, cards and buttons get a drawn edge. This is written, and was not seen with the setting on, which could not be
   switched on where the page was looked at.
-- The page scrolls, and the steps, the video and the bar at the bottom stay. Looked at with a mouse at 816 × 900, 1024 × 768, 1440 × 900, 768 × 1024 and
-  900 × 480: nothing reaches over the side, there or on a touch screen. Seen in Chromium only: Safari and Firefox were not looked at.
+- The page scrolls, and the steps, the video and the bar at the bottom stay. Only the field for the video goes along where "Your videos" are under it:
+  held, it would lie over them. Looked at with a mouse at 816 × 900, 1024 × 768, 1440 × 900, 768 × 1024 and 900 × 480: nothing reaches over the side,
+  there or on a touch screen. Seen in Chromium only: Safari and Firefox were not looked at.
 
 ## Do and don't
 
