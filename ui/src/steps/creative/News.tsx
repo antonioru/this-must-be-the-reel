@@ -1,10 +1,11 @@
+import { ActionIcon, Button, Group, Text, Textarea } from "@mantine/core";
+import { IconPlayerPlayFilled, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { api, type ApiError } from "../../api";
 import { useJobsNow } from "../../jobs";
 import type { Links } from "../../types";
 import { Write } from "../../components/Claude";
 import { minutes } from "../../components/format";
-import { Icon } from "../../components/Icon";
 import { linksIn, type Card } from "./doc";
 
 /** The links of a video, as the server has them, and what there is to say of the last change. */
@@ -38,19 +39,18 @@ export function News({ news: { links, asked, wrong, setWrong, save, show }, hear
         const card = find?.(url), [, host, path] = /^https?:\/\/(?:www\.)?([^/]*)(.*)$/i.exec(url)!;
         return (
           <li key={url}>
-            <p><a href={url} target="_blank" rel="noreferrer" title={url}><b>{host}</b><span className="soft">{path}</span></a>
-              {find && !card && <span className="soft">{why ?? (heard && asked.includes(url) ? "Claude is on it…" : "Not in your video yet")}</span>}</p>
-            {card && card.start !== null && <button type="button" className="small" onClick={() => onWatch!(card)}><Icon name="play" />At {minutes(card.start)}</button>}
-            <button type="button" className="round" aria-label={`Take out ${host}`} onClick={() => save(links.map(l => l.url).filter(u => u !== url))}><Icon name="close" /></button>
+            <div><a href={url} target="_blank" rel="noreferrer" title={url}><b>{host}</b><Text span size="sm" c="dimmed">{path}</Text></a>
+              {find && !card && <Text size="sm" c="dimmed">{why ?? (heard && asked.includes(url) ? "Claude is on it…" : "Not in your video yet")}</Text>}</div>
+            {card && card.start !== null && <Button variant="light" size="xs" onClick={() => onWatch!(card)} leftSection={<IconPlayerPlayFilled size={12} />}>At {minutes(card.start)}</Button>}
+            <ActionIcon variant="light" color="gray" size="lg" aria-label={`Take out ${host}`} onClick={() => save(links.map(l => l.url).filter(u => u !== url))}><IconX size={16} /></ActionIcon>
           </li>
         );
       })}</ul>}
-      <textarea rows={links.length ? 1 : 2} value={text} aria-label="Links to news articles" placeholder="Paste the links here, https://…" onChange={e => setText(e.target.value)} onBlur={() => add(text)}
+      <Textarea rows={links.length ? 1 : 2} value={text} aria-label="Links to news articles" placeholder="Paste the links here, https://…" error={wrong} onChange={e => setText(e.target.value)} onBlur={() => add(text)}
         onPaste={e => { const what = e.clipboardData.getData("text"); if (!text.trim() && linksIn(what).length) { e.preventDefault(); add(what); } }}
         onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(text); } }} />
-      {wrong && <p className="wrong" role="alert">{wrong}</p>}
       {left.length > 0 && (asked.length > 0 && !heard ? <Write why="Claude does not hear this page now." say="Show my news links in the video" />
-        : more.length > 0 && <button type="button" className="small dark" onClick={show}>{more.length === 1 ? "Show it in my video" : "Show them in my video"}</button>)}
+        : more.length > 0 && <Group><Button size="xs" onClick={show}>{more.length === 1 ? "Show it in my video" : "Show them in my video"}</Button></Group>)}
     </div>
   );
 }

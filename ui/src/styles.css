@@ -1,212 +1,84 @@
-/* The look: daylight through glass. White, translucent sheets lie on a pale sky with soft waves, the ink is a deep navy, and the strong
-   colours of a sunset (crimson, coral, amber) are only on what matters: the next step, where you are, what is chosen, how far a job is.
-   Around the video itself there is only a neutral dark edge, so that its colours can be judged. docs/design.md says why and where the
-   values come from; src/look.test.ts checks that what is written here can be read.
+/* What stands where, and the preview. The look itself (colours, type, corners) is in theme.ts, and the components are Mantine's: this file
+   has what they do not know. docs/design.md says why; look.test.ts checks some of it.
 
    Written for a phone first. What stands outside a width rule is the page in one hand: one column, the video held at the top while the
-   list moves under it, and the way back and on in a bar at the bottom, under the thumb. From 720 px the video stands beside the list, as
-   in the pane beside a conversation with Claude; from 1101 px it is the wide window, where the page stands still. Sizes are a finger's; a
-   mouse (pointer: fine) gets the compact ones. Hover is only for what can hover. */
+   list moves under it, and the way back and on in a bar at the bottom, under the thumb. From 720 px the video stands on the left, beside
+   what there is to do, as in the pane beside a conversation with Claude. Hover is only for what can hover. */
 @font-face { font-family: Geist; font-weight: 800; src: url(/api/caption-font) format("truetype") } /* the captions in the preview, nothing else */
 
 :root {
-  color-scheme: light;
-  --ground: #f3f7fb; --ink: #14273a; --soft: #485a6e; --sky: #e6f0fa;
-  --crimson: #b3243a; --coral: #d93a2b; --amber: #fea43e; --blue: #3a6a95; --sage: #2a6a55; --wrong: #a81f3a; --blush: #fdebea;
-  --line: rgb(26 58 96 / .13); --wash: rgb(26 58 96 / .06); --field: #7a8da3; /* the edge of a field to write in: 3 to 1 */
-  --hot: linear-gradient(100deg, var(--crimson), var(--coral));                 /* white words stand on it */
-  --sunset: linear-gradient(100deg, #c22d3a, #f0513c 55%, var(--amber));        /* nothing is written on it */
-  --glass: rgb(255 255 255 / .7); --solid: rgb(255 255 255 / .88); --frost: blur(16px) saturate(1.4);
-  --bar: rgb(255 255 255 / .84);                                                /* what a list moves under: less of it shines through */
-  --edge: 0 0 0 1px rgb(26 58 96 / .08);                                        /* the hairline around a sheet */
-  --rim: inset 0 1px 0 rgb(255 255 255 / .9);                                   /* the light on its upper edge */
-  --lift: var(--edge), 0 1px 2px rgb(26 58 96 / .04), 0 8px 16px -8px rgb(26 58 96 / .1), 0 24px 40px -24px rgb(26 58 96 / .16);
-  --float: var(--edge), 0 2px 6px rgb(20 39 58 / .06), 0 12px 28px -8px rgb(20 39 58 / .14), 0 32px 64px -16px rgb(20 39 58 / .22);
-  --ring: 0 0 0 2px var(--coral), 0 0 0 5px rgb(217 58 43 / .14);               /* what is chosen */
-  --text: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* For a finger. What is pressed reaches 44 px (--hit), also where it is drawn smaller; what is typed is 16 px, under which an iPhone
-     zooms in on the field. --view: how tall the video is while the list moves under it, of the screen with the browser's bars out */
-  --big: 48px; --pill: 44px; --small: 36px; --chip: 36px; --hit: 44px; --thumb: 28px; --tool: 92px; --body: 16px; --ctl: 15px; --note: 14px; --typed: 16px;
-  --view: clamp(200px, 40svh, 420px);
+  --gap: 12px;                         /* from the edge of the window, and between two cards */
+  --top: 0px;                          /* how much of the window the steps keep for themselves */
+  --view: clamp(200px, 40svh, 420px);  /* how tall the video is while the list moves under it, of the screen with the browser's bars out */
 }
-@media (pointer: fine) { :root { --big: 40px; --pill: 36px; --small: 30px; --chip: 28px; --hit: 0px; --thumb: 20px; --tool: 84px; --body: 15px; --ctl: 14px; --note: 13px; --typed: 14px } }
-/* the light of the day moves on with the steps: morning blue, noon, a blush, the evening's amber */
-[data-stage=analysis] { --glow: rgb(150 196 245 / .5) }
-[data-stage=scenes] { --glow: rgb(160 214 208 / .42) }
-[data-stage=creative] { --glow: rgb(250 190 176 / .5) }
-[data-stage=export] { --glow: rgb(254 205 140 / .5) }
 
-*, ::before, ::after { box-sizing: border-box }
-html:has(dialog[open]) { overflow: hidden } /* in one hand a dialog is a sheet over the page: the page under it does not move */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent } /* a double tap does not zoom, so a tap does not wait for one; two fingers still zoom */
-body { margin: 0; color: var(--ink); background: var(--ground); font: 400 var(--body)/1.5 var(--text); -webkit-font-smoothing: antialiased }
-h1, h2, h3, p, ul, ol { margin: 0; padding: 0 }
-h1, h2, h3 { font-weight: 600; letter-spacing: -.015em; line-height: 1.2 }
-ul, ol { list-style: none }
-a { color: inherit }
+body { background: var(--mantine-color-gray-1) }
+ul { margin: 0; padding: 0; list-style: none }
 img { display: block }
-button, input, textarea, select { font: inherit; color: inherit }
-button, .pill, .small, .big, select { cursor: pointer }
-button, summary, .pill, .small, .big { -webkit-user-select: none; user-select: none } /* a long press selects no words on them */
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
-[disabled] { cursor: not-allowed }
-::placeholder { color: var(--soft); opacity: 1 }
-label input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0 }
-label:has(input[type=file]:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px }
-.soft { color: var(--soft); font-size: var(--note) }
-.good { display: inline-flex; gap: 6px; align-items: center; color: var(--sage); font-weight: 600 }
-.wrong { color: var(--wrong); font-weight: 500 }
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
-.spread { justify-content: space-between }
+small { color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-sm); font-weight: 400 }
+button, a { -webkit-user-select: none; user-select: none } /* a long press selects no words on them */
+/* the edge of what is written in, and of a switch that is off, stands out by 3 to 1 */
+.mantine-Input-wrapper:not([data-error]) { --input-bd: var(--mantine-color-gray-6) }
+.mantine-Switch-input:not(:checked) + .mantine-Switch-track { --switch-bg: var(--mantine-color-gray-6) }
+.good { display: inline-flex; gap: 6px; align-items: center; color: var(--mantine-color-teal-9); font-weight: 600 }
 
-.icon { width: 1.2em; height: 1.2em; flex: none; fill: currentColor }
-.icon.line { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
-.spin { display: inline-block; width: 1em; height: 1em; border: .14em solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite }
-@keyframes spin { to { rotate: 1turn } }
+/* ---------- the frame of every step ---------- */
 
-/* a drawing of src/art, on a small white tile */
-.zone:not(.has) > img, .working > img, .finish > img:not(.made), .dialog-head img {
-  box-sizing: content-box; object-fit: contain; background: #fff; box-shadow: var(--edge), 0 1px 2px rgb(26 58 96 / .08);
-}
+.wizard { min-height: 100dvh; display: flex; flex-direction: column }
+/* one left and one right edge for the steps, the preview, the controls and the buttons */
+.wide { width: 100%; max-width: 1240px; margin: 0 auto; padding-inline: max(var(--gap), env(safe-area-inset-left, 0px)) max(var(--gap), env(safe-area-inset-right, 0px)) }
+.wizard > header { padding-block: var(--gap) }
+.bar { flex-direction: row; align-items: center; gap: 10px }
+.brand { display: none; min-width: 0 } /* the narrowest phones have room for the steps only */
+@media (min-width: 360px) { .brand { display: block } }
+.brand img { width: 61px; max-width: 100%; border: 1px solid rgb(0 0 0 / .5) } /* its upper half is white, as the bar is */
+.mine { display: none } /* in one hand the wordmark alone leads home, where the videos are */
+nav { flex: 1 0 auto }
 
-/* ---------- buttons ---------- */
+.steps { --stepper-icon-size: 32px; --stepper-outline-color: var(--mantine-color-blue-2); --stepper-color: var(--mantine-color-blue-2) }
+.steps .mantine-Stepper-step { align-items: center; border-radius: 99px }
+.steps .mantine-Stepper-stepIcon { border: 0; background: var(--mantine-color-blue-0); color: var(--mantine-color-gray-7) }
+.steps svg { width: 18px; height: 18px }
+.steps :is(.mantine-Stepper-stepIcon[data-completed], .done .mantine-Stepper-stepIcon) { background: var(--mantine-color-blue-1); color: var(--mantine-color-blue-7) }
+.steps .mantine-Stepper-stepIcon[data-progress] { background: var(--mantine-color-blue-6); color: #fff }
+.steps .mantine-Stepper-stepCompletedIcon { color: inherit }
+.steps .mantine-Stepper-stepLoader { --loader-color: currentColor }
+.steps .mantine-Stepper-stepBody { margin-inline-start: 8px }
+.steps .mantine-Stepper-stepLabel { color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-sm); font-weight: 500; line-height: 1.3; text-align: left }
+.steps [aria-current] .mantine-Stepper-stepLabel { color: var(--mantine-color-blue-7); font-weight: 700 }
+.steps small { display: block; color: inherit; font-size: 12px; font-weight: 500 }
+.steps .mantine-Stepper-separator { min-width: 6px; margin-inline: 4px }
+.steps .mantine-Stepper-step:not([aria-current]) .mantine-Stepper-stepBody { display: none } /* in one hand the other steps are their signs */
 
-.big, .pill, .small, .quiet, .round { border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-weight: 500; transition: background .15s, box-shadow .15s, filter .15s }
-.big { min-height: var(--big); padding: 0 20px; border-radius: 10px; background: var(--hot); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), 0 1px 2px rgb(120 20 34 / .3), 0 6px 14px -6px rgb(217 58 43 / .45) }
-.big.huge { min-height: calc(var(--big) + 8px); padding: 0 40px; border-radius: 12px; font-size: 16px }
-.pill { min-height: var(--pill); padding: 0 14px; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), 0 1px 2px rgb(26 58 96 / .08); font-size: var(--ctl) }
-.small { min-height: var(--small); padding: 0 11px; border-radius: 8px; background: var(--wash); font-size: var(--note); text-align: left }
-.dark { background: var(--ink); color: #fff; box-shadow: none }
-.round { width: var(--small); height: var(--small); border-radius: 8px; background: var(--wash) }
-.quiet { padding: 6px 8px; background: none; color: var(--soft); font-size: var(--note); text-decoration: underline; text-decoration-color: rgb(83 101 120 / .45); text-underline-offset: 3px }
-.big:not([disabled]):active { filter: brightness(.86) }
-@media (hover: hover) {
-  .big:not([disabled], :active):hover { filter: brightness(.93) } /* darker, never lighter: the white words keep their contrast */
-  .pill:not([disabled], .dark):hover { background: #fff; box-shadow: var(--edge), 0 3px 10px rgb(26 58 96 / .14) }
-  :is(.small, .round):not([disabled], .dark):hover { background: rgb(26 58 96 / .11) }
-  .dark:not([disabled]):hover { background: #21405f }
-  .quiet:hover { color: var(--ink) }
-}
-.big[disabled] { background: rgb(26 58 96 / .13); color: rgb(20 39 58 / .5); box-shadow: none }
-:is(.pill, .small)[disabled] { opacity: .5 }
+main { flex: 1; display: flex; flex-direction: column; gap: var(--gap); padding-block: 4px 24px }
+.head { max-width: 68ch; display: grid; gap: 6px }
+.controls { min-width: 0; display: flex; flex-direction: column; gap: var(--gap) }
+.below { margin-top: 12px; display: grid; gap: 12px }
+/* what gets the focus, or is brought into view, stops just under the video above and clear of the bar below */
+:is(.controls, .below) * { scroll-margin: calc(var(--view) + 30px) 0 calc(84px + env(safe-area-inset-bottom, 0px)) }
+.opening { padding: 18vh 0; display: flex; align-items: center; justify-content: center; gap: 10px }
 
-/* the style of the icons. Where the browser lets a page draw its list, each style shows its wand; elsewhere it is a plain list */
-.style { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: var(--ctl); font-weight: 500 }
-.style select { min-height: var(--pill); padding: 0 12px; border: 0; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), 0 1px 2px rgb(26 58 96 / .08); font-size: var(--typed) }
-dialog .style { justify-content: start }
-dialog .style select { background: var(--wash); box-shadow: none }
-@supports (appearance: base-select) {
-  .style select, .style ::picker(select) { appearance: base-select }
-  .style select { min-width: 180px; align-items: center }
-  .style select::picker-icon { color: var(--soft); font-size: 10px }
-  .style ::picker(select) { margin: 6px 0; padding: 6px; border: 0; border-radius: 12px; background: #fff; box-shadow: var(--float) }
-  .style option { min-height: 48px; padding: 3px 12px 3px 8px; gap: 12px; border-radius: 8px }
-  .style option img { width: 48px; height: 40px; object-fit: contain }
-  @media (hover: hover) { .style option:hover { background: var(--sky) } }
-  .style option:focus-visible { outline-offset: -2px }
-  .style option::checkmark { order: 1; margin-left: auto; color: var(--coral) }
-}
+/* The bottom bar: the way back, how the saving goes, and the way on. It is held in sight */
+footer { position: sticky; bottom: 0; z-index: 3; border-top: 1px solid var(--mantine-color-gray-3); background: var(--mantine-color-gray-1) }
+footer > div { min-height: 64px; padding-block: 10px max(10px, env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 10px }
+footer [role=status] { overflow: hidden; text-align: center }
+footer .mantine-Button-root { --button-padding-x-sm: 14px; --button-padding-x-md: 18px }
+footer .mantine-Button-section { display: none }
+@media (min-width: 375px) { footer .mantine-Button-section { display: flex } } /* a narrower phone needs the room for the words */
 
-/* ---------- the wizard ---------- */
-
-.wizard { position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px) }
-/* lvh: the sky is as tall as the screen without the browser's bars, so it does not jump when a phone folds them away */
-.wizard::before { content: ""; position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1; background: radial-gradient(62vw 64vh at 100% 0, var(--glow), transparent 72%), url(art/sky.svg) center bottom / cover no-repeat var(--ground) }
-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 12px }
-.brand { min-width: 44px; min-height: 44px; display: flex; align-items: center }
-.brand img { object-fit: contain; width: 120px; min-width: 0; border: 1px solid rgba(0, 0, 0, 0.5) } /* on a narrow phone it gives way to the steps. It makes the header 78 px high, 86 from 720 px on: the heights below that are taken from the screen's count on it */
-header .mine { display: none } /* in one hand the wordmark alone leads home, where the videos are */
-nav ol { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--glass); box-shadow: var(--edge), var(--rim); backdrop-filter: var(--frost) }
-nav li > * { display: flex; align-items: center; gap: 8px; min-height: max(32px, var(--small)); padding: 0 9px; border-radius: 99px; font-size: var(--ctl); font-weight: 500; text-decoration: none; color: var(--soft); transition: background .15s }
-nav li:not(.here) > * { gap: 0; font-size: 0 } /* the other steps are their numbers */
-nav li.here > * { padding: 0 14px 0 7px }
-nav b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--wash); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums }
-nav .open > * { color: var(--ink) }
-@media (hover: hover) { nav .open > *:hover { background: rgb(255 255 255 / .75) } }
-nav .open b:has(.icon) { background: rgb(42 106 85 / .14); color: var(--sage) }
-nav .here > * { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(26 58 96 / .1), 0 4px 12px -2px rgb(26 58 96 / .14) }
-nav .here b { background: var(--hot); color: #fff }
-header .mine { justify-self: end; padding: 4px 0; font-size: 14px; font-weight: 500; color: var(--soft) } /* header: a take in use is .mine too */
-@media (hover: hover) { header .mine:hover { color: var(--ink) } }
-main { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column }
-
-/* The bottom bar, where the thumb is: the way back, how the saving goes, and the way on */
-footer { position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bar); box-shadow: 0 -1px 0 var(--line), 0 -12px 24px -16px rgb(26 58 96 / .3); backdrop-filter: var(--frost) }
-footer > p[role=status] { text-align: center; color: var(--soft); font-size: 12px; line-height: 1.3 }
-footer:not(:has(> .big)) { position: static; background: none; box-shadow: none; backdrop-filter: none } /* only a way back: it need not follow */
-
-/* what went wrong stays in sight while the page moves */
-.notices { position: sticky; top: 8px; z-index: 4; padding: 0 12px 8px; pointer-events: none }
-.notice, .offline { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 760px; margin: 0 auto; padding: 8px 8px 8px 18px; border-radius: 10px; background: var(--solid); font-size: var(--ctl); font-weight: 500; box-shadow: var(--lift), inset 3px 0 0 var(--coral); backdrop-filter: var(--frost); pointer-events: auto }
-.notice:not(:has(button)) { padding-right: 18px }
-.notice, .working .sheet p { overflow-wrap: anywhere } /* a long path stays in a narrow window, and does not move the button out of it */
-.notice > button { flex: none }
-.offline { position: fixed; inset: auto 12px calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 5; padding: 12px 18px; background: var(--ink); color: #fff; box-shadow: var(--float); backdrop-filter: none } /* clear of the bar */
-.loading { display: flex; justify-content: center; gap: 10px; align-items: center; padding: 22vh 20px; color: var(--soft); font-size: 16px; font-weight: 500 }
-.sheet { background: var(--glass); border-radius: 20px; box-shadow: var(--lift), var(--rim); backdrop-filter: var(--frost) }
-.title { font-size: clamp(26px, 8vw, 30px); font-weight: 500; line-height: 1.12; letter-spacing: -.03em; text-align: center; text-wrap: balance }
-.title em { display: block; font-style: normal; color: var(--blue) }
-.lead { max-width: 56ch; text-align: center; text-wrap: balance; color: var(--soft); font-size: 16px }
-.progress { width: 100%; height: 6px; border-radius: 99px; background: var(--wash); overflow: hidden }
-.progress i { display: block; height: 100%; border-radius: 99px; background: var(--sunset); transition: width .8s }
-
-/* ---------- 1, upload ---------- */
-
-.speaks { display: grid; justify-items: center; gap: 8px; text-align: center }
-.speaks .progress { width: min(100%, 320px) }
-.speaks option { min-height: 36px } /* words only */
-.start { width: 100%; max-width: 960px; margin: 0 auto; padding: 8px 16px 32px; display: grid; justify-items: center; gap: 12px }
-.zones { width: 100%; margin: 8px 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
-.zones > .big { min-height: 52px; margin: 4px 0; border-radius: 12px; font-size: 16px }
-.zones > .big:not([disabled]) { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 2 } /* once there is a video, the way on stays under the thumb */
-.zone { position: relative; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; background: var(--glass); box-shadow: var(--lift), var(--rim); backdrop-filter: var(--frost); text-align: center }
-.zone.main { min-height: 190px }
-.zone.main:not(.has) { border: 1.5px dashed var(--field); box-shadow: none; transition: background .15s, border-color .15s }
-.zone.main.over { border-color: var(--coral); background: var(--blush) }
-.zone > img { display: none; width: 26px; height: 26px; padding: 9px; border-radius: 10px } /* the transcript's drawing waits for a wider page */
-.zone.main > img { display: block; width: 30px; height: 30px; padding: 11px; border-radius: 12px }
-.zone h2 { font-size: 16px }
-.zone.main h2 { font-size: 19px; overflow-wrap: anywhere }
-.zone small { margin-left: 4px; font: 400 13px/1 var(--text); letter-spacing: 0; color: var(--soft) }
-.zone textarea { width: 100% }
-.zone .row { justify-content: center }
-.zone .small { background: #fff; box-shadow: var(--edge) }
-@media (hover: hover) { .zone .small:hover { background: #fff; box-shadow: var(--edge), 0 2px 8px rgb(26 58 96 / .14) } }
-.zone.has { flex-direction: row; gap: 16px; text-align: left }
-.zone.has > div { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 10px }
-.zone.has > img, .still { height: 150px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: var(--wash) }
-.zone.has > img { object-fit: contain; padding: 30px 22px }
-textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--field); border-radius: 8px; background: rgb(255 255 255 / .9); resize: vertical }
-.reels { width: 100% }
-.reels h2 { margin-bottom: 12px; font-size: 16px }
-.reels ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px }
-.reels a { display: grid; gap: 1px; text-decoration: none; color: var(--soft); font-size: var(--note) }
-.reels img { width: 100%; aspect-ratio: 4 / 5; margin-bottom: 7px; object-fit: cover; object-position: top; border-radius: 10px; background: var(--wash); box-shadow: var(--lift); transition: box-shadow .2s }
-@media (hover: hover) { .reels a:hover img { box-shadow: var(--edge), 0 12px 28px -10px rgb(26 58 96 / .34) } }
-.reels b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: var(--ctl); font-weight: 500 }
-
-.working { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: 8px 16px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px }
-.working > img { width: 34px; height: 34px; padding: 11px; border-radius: 14px }
-.working:has(.style) > img { width: 72px; height: 72px; padding: 14px; border-radius: 20px } /* here it shows the style that is chosen, so it is large enough to judge */
-.working .sheet { width: min(480px, 100%); padding: 20px; display: grid; justify-items: center; gap: 12px }
-.working ol { width: 100%; margin-top: 4px; display: grid; gap: 8px }
-.working li { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: var(--ctl); font-weight: 500 }
-.working li > i { width: 8px; height: 8px; margin: 5px; border-radius: 50%; background: var(--line) }
-.working li.here { color: var(--ink) }
-.working li.here > i { background: var(--coral); box-shadow: 0 0 0 4px rgb(217 58 43 / .18) }
-.working li.done .icon { color: var(--sage) }
-.words { justify-items: start !important; text-align: left }
-summary { padding: max(2px, calc((var(--hit) - 1.5em) / 2)) 0; cursor: pointer; font-weight: 500 }
-.words[open] > :not(summary) { margin-top: 12px }
+.notices { position: sticky; top: calc(var(--top) + 8px); z-index: 4; margin-bottom: var(--gap) } /* what went wrong stays in sight while the page moves */
+.notices, .controls { overflow-wrap: anywhere } /* a long path or address stays in a narrow window */
+.offline { position: fixed; inset: auto var(--gap) calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 5; width: fit-content; margin: 0 auto } /* clear of the bar */
 
 /* ---------- the preview ---------- */
 
 /* In one hand it is a band across the screen, held at the top edge while the list moves under it: what is tapped below shows above.
    Its tools stand beside it */
-.viewer { position: sticky; top: 0; z-index: 2; margin: 0 -12px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 0 0 18px 18px; background: var(--bar); box-shadow: 0 1px 0 var(--line), 0 12px 24px -16px rgb(26 58 96 / .3); backdrop-filter: var(--frost) }
-.work.last > .viewer { position: static } /* the last step has no list to move under it */
+.viewer { order: -1; position: sticky; top: 0; z-index: 2; margin-inline: calc(var(--gap) * -1); padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 12px; border-bottom: 1px solid var(--mantine-color-gray-3); background: #fff }
+.viewer.still { order: 0; position: static; margin: 0; border: 0; border-radius: var(--mantine-radius-lg) } /* nothing plays in it */
 /* the dark edge is the video's own surround: neutral, so that colours can be judged. It lies outside the picture, which keeps its shape */
-.phone { box-sizing: content-box; position: relative; height: var(--view); overflow: hidden; isolation: isolate; border: 4px solid #0e1116; border-radius: 10px; background: #000 center / cover }
+.phone { box-sizing: content-box; position: relative; height: var(--view); aspect-ratio: 9 / 16; overflow: hidden; isolation: isolate; border: 4px solid #0e1116; border-radius: 10px; background: #000 center / cover }
 .footage, .laid, .phone canvas, .phone .caption, .tap { position: absolute; inset: 0; width: 100%; height: 100% }
 .footage video { position: absolute; top: 0; left: 0; max-width: none; object-fit: fill; transform-origin: 0 0 }
 .footage video.back { visibility: hidden }
@@ -215,295 +87,198 @@ summary { padding: max(2px, calc((var(--hit) - 1.5em) / 2)) 0; cursor: pointer; 
 .laid img { position: absolute; visibility: hidden; translate: -50% -50%; object-fit: cover }
 .phone .caption { pointer-events: none }
 .phone .caption text { font-family: Geist, "Arial Black", sans-serif; font-weight: 800; fill: #fff; stroke: #000; stroke-linejoin: round; paint-order: stroke; text-anchor: middle }
-.tap { display: grid; place-items: center; border: 0; background: none }
+.tap { display: grid; place-items: center; border: 0; background: none; cursor: pointer }
 .tap:focus-visible { outline: 3px solid #fff; outline-offset: -5px; border-radius: 8px }
-.tap span { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgb(255 255 255 / .5); border-radius: 50%; background: rgb(14 17 22 / .5); color: #fff; font-size: 20px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); transition: background .15s } /* a dark veil, no blur: nothing is worked out anew over a playing video */
-@media (hover: hover) { .tap:hover span { background: rgb(14 17 22 / .68) } }
-.bars { position: absolute; inset: 0 0 auto; height: 34px; padding: 10px 10px 0 }
-.bars::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .45), transparent); pointer-events: none }
+.tap span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgb(14 17 22 / .6); color: #fff }
+@media (hover: hover) { .tap:hover span { background: rgb(14 17 22 / .78) } }
+.bars { position: absolute; inset: 0 0 auto; height: 34px; padding: 10px 10px 0; background: linear-gradient(rgb(0 0 0 / .45), transparent) } /* so that they are seen on a white wall too */
 .bars > div { position: relative; display: flex; gap: 4px }
 .bars i { flex: 1 1 0; min-width: 3px; height: 4px; border-radius: 9px; background: linear-gradient(90deg, #fff calc(100% * var(--done, 0)), rgb(255 255 255 / .42) 0) }
-.bars input { position: absolute; inset: 0 10px auto; height: max(30px, var(--hit)); width: calc(100% - 20px); margin: 0; opacity: 0; cursor: pointer }
+.bars input { position: absolute; inset: 0 10px auto; height: 30px; width: calc(100% - 20px); margin: 0; opacity: 0; cursor: pointer }
 .bars:has(input:focus-visible) > div { outline: 3px solid #fff; outline-offset: 4px; border-radius: 6px }
-.time { position: absolute; right: 12px; bottom: 6px; color: var(--soft); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums }
+.time { position: absolute; right: 12px; bottom: 6px; margin: 0; color: var(--mantine-color-dimmed); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums }
 .rail { display: grid; gap: 8px }
-.tool { width: var(--tool); padding: 12px 4px 10px; display: grid; justify-items: center; gap: 6px; border: 0; border-radius: 10px; background: rgb(255 255 255 / .7); box-shadow: var(--edge); color: var(--ink); font-size: var(--note); font-weight: 500; transition: background .15s, box-shadow .15s }
-@media (hover: hover) { .tool:hover { background: #fff; box-shadow: var(--edge), 0 2px 8px rgb(26 58 96 / .12) } }
-.tool img { width: 26px; height: 26px }
+.rail .mantine-Button-root { --button-padding-x-sm: 10px }
 
-/* ---------- 2, scenes, and what 3 has in common with it ---------- */
+/* where nothing plays yet: a picture of the video, or the field to drop it on */
+.still .phone { height: min(var(--view), 260px); display: grid; place-items: center; border-color: var(--mantine-color-gray-2); background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-6) }
+.still .phone > :is(img, video) { width: 100%; height: 100%; object-fit: cover }
+.still .screen:has(.dropzone) { flex: 1 }
+.still .phone:has(.dropzone) { width: auto; height: auto; aspect-ratio: auto; overflow: visible; border-color: transparent; background: none }
+.dropzone { width: 100%; height: 100%; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1.5px dashed var(--mantine-color-gray-6); border-radius: 10px; background: var(--mantine-color-gray-0); color: var(--mantine-color-text); text-align: center; text-wrap: balance }
+.dropzone > b { font-size: var(--mantine-font-size-lg) }
+@media (hover: hover) { .dropzone:hover { border-color: var(--mantine-color-blue-6) } }
+.drop.over, [data-over] .dropzone { border-color: var(--mantine-color-blue-6); background: var(--mantine-color-blue-0) }
+[data-over] .still { outline: 2px solid var(--mantine-color-blue-6) } /* a file is held over the page: it goes here, in the place of another too */
+.file { flex: 1; min-width: 0; align-items: flex-start; overflow-wrap: anywhere }
 
-.work { flex: 1; padding: 0 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px }
-.board { min-width: 0 }
-.board > :is(h1, .head) { min-height: 40px; padding: 0 4px 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px }
-.board h1 { font-size: 18px }
-.board h1 small { font: 500 13px/1 var(--text); letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums }
-.board .head .small { background: var(--solid); box-shadow: var(--edge) }
-@media (hover: hover) { .board .head .small:not([disabled]):hover { background: #fff; box-shadow: var(--edge), 0 2px 8px rgb(26 58 96 / .14) } }
-.board li { scroll-margin: calc(var(--view) + 30px) 0 108px } /* just under the video above, clear of the bar below */
-.scene { position: relative; border-radius: 12px; background: rgb(255 255 255 / .8); box-shadow: var(--edge), 0 1px 2px rgb(26 58 96 / .05); transition: background .15s, box-shadow .15s }
-@media (hover: hover) { .scene:hover { background: rgb(255 255 255 / .95) } }
-.scene.open { background: #fff; box-shadow: var(--ring), 0 10px 22px -12px rgb(26 58 96 / .28) }
-.scene.out .face { opacity: .55 }
-.scene img { object-fit: cover; background: var(--wash) }
-.board .face { width: 100%; padding: 8px; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; border: 0; border-radius: inherit; background: none; text-align: left }
-.board .face img { width: 48px; height: 80px; border-radius: 6px }
-.board .face > b { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; box-shadow: 0 0 0 2px #fff }
-.scene.here .face > b { background: var(--hot) }
-.said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--ctl) }
-.scene.open .said { -webkit-line-clamp: 12 }
-.splice { width: 100%; min-height: var(--hit); padding: 4px 0; display: grid; place-items: center; border: 0; background: linear-gradient(var(--line) 0 0) center / 1px 100% no-repeat }
-.splice span { display: flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 99px; background: #fff; box-shadow: var(--edge); color: var(--soft); font-size: calc(var(--note) - 1px); font-weight: 500; transition: color .15s, box-shadow .15s }
-@media (hover: hover) { .splice:hover span { color: var(--coral); box-shadow: var(--edge), 0 2px 8px rgb(26 58 96 / .14) } }
-.inside { padding: 4px 12px 12px; display: grid; gap: 12px; justify-items: start }
-.inside h3 { font-size: var(--ctl) }
-.ends { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px }
-.ends > div { padding: 10px; display: grid; grid-template-columns: 48px 1fr; gap: max(6px, calc(var(--hit) - var(--small))) 12px; align-items: center; border-radius: 8px; background: var(--wash); font-size: var(--ctl) }
-.ends img { grid-row: 1 / 4; width: 48px; height: 86px; border-radius: 6px }
-.ends .small { background: #fff; justify-content: center; box-shadow: var(--edge) }
-.takes { width: 100%; padding: 4px; display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain }
-.takes li { flex: none; width: max(88px, 27%); display: grid; justify-items: center; gap: 6px; text-align: center }
-.takes .small { padding: 0 12px }
-.takes .good { font-size: var(--note) }
-.see { position: relative; padding: 0; border: 0; border-radius: 8px; background: none }
-.see img { width: 80px; height: 112px; border-radius: 8px }
-.see .icon { position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: rgb(14 17 22 / .6); fill: #fff }
-.takes .mine .see { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--coral) }
+/* ---------- lists of cards ---------- */
 
-/* ---------- Claude, who is in the conversation and not here ---------- */
+.reels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--gap) }
+.reels img { width: 100%; aspect-ratio: 4 / 5; margin-bottom: 8px; object-fit: cover; object-position: top; border-radius: 8px; background: var(--mantine-color-gray-1) }
+.reels b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mantine-color-text); font-weight: 600 }
 
-.hint { padding: 0 4px 12px; display: flex; align-items: start; gap: 8px; color: var(--soft); font-size: var(--note) }
-.hint img { flex: none; width: 18px; height: 18px }
-.write { width: 100%; padding: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-radius: 10px; background: var(--sky); font-size: var(--ctl); text-align: left }
-.write img { width: 22px; height: 22px }
-.write p { flex: 1 1 200px }
-.write b { display: block; font-weight: 600 }
-.write .small { background: #fff; box-shadow: var(--edge) }
-.drop { margin-top: 8px; padding: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1.5px dashed var(--field); border-radius: 8px }
-.drop.over { border-color: var(--coral); background: var(--blush) }
-.drop .small:not(.dark) { background: #fff; box-shadow: var(--edge) }
+/* what folds open is a white card, with a blue edge while it is open, as all that is chosen has one */
+.controls .mantine-Accordion-item { background: #fff }
+.mantine-Accordion-control { border-radius: inherit }
+.scenes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px }
+.scenes .mantine-Accordion-item { margin: 0 }
+.scenes .mantine-Accordion-item[data-active] { border-color: var(--mantine-color-blue-6) }
+.scenes .out .mantine-Accordion-control { opacity: .6 }
+.scenes .mantine-Accordion-control { padding-inline: 8px 12px }
+.scenes .still { position: relative }
+.scenes img { width: 48px; height: 80px; object-fit: cover; border-radius: 6px; background: var(--mantine-color-gray-1) }
+.scenes .still b { position: absolute; top: 4px; left: 4px; min-width: 20px; padding-inline: 5px; border-radius: 99px; background: var(--mantine-color-gray-9); color: #fff; font-size: 12px; line-height: 20px; text-align: center }
+.scenes .here .still b { background: var(--mantine-color-blue-6) }
+.said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.scenes [data-active] .said { -webkit-line-clamp: 12 }
+.cut { justify-self: center }
+.ends { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px }
+.ends img { height: 106px }
+.takes { width: 100%; padding: 3px; display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain }
+.takes li { flex: none; width: 100px; display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center }
+.see { position: relative; border-radius: 8px }
+.see img { width: 84px; height: 112px; border-radius: 8px }
+.see svg { position: absolute; inset: 0; margin: auto; box-sizing: content-box; padding: 9px; border-radius: 50%; background: rgb(14 17 22 / .6); color: #fff }
+.takes .mine .see { outline: 2px solid var(--mantine-color-blue-6); outline-offset: 1px }
 
-/* ---------- 3, creative ---------- */
+/* In one hand an idea is a row, its picture small: tapped, the video above shows it large. The whole card is the button that plays it */
+.ideas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start }
+.idea { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 2px 12px; border: 1px solid transparent }
+.idea > * { grid-column: 2 }
+.idea.open { border-color: var(--mantine-color-blue-6) }
+.idea.out .shot { opacity: .6 }
+.shot { grid-column: 1; grid-row: 1 / span 9; position: relative; height: 96px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--mantine-color-blue-0); color: var(--mantine-color-gray-7) }
+.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top }
+.shot .mantine-Badge-root { position: absolute; top: 4px; left: 4px }
+.idea .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.idea .name::after { content: ""; position: absolute; inset: 0; border-radius: var(--mantine-radius-lg) }
+.idea .name:disabled { cursor: default }
+.idea .name:focus-visible { outline: 0 }
+.idea .name:focus-visible::after { outline: 2px solid var(--mantine-color-blue-6); outline-offset: 2px }
+.idea .does { position: relative; margin-top: 6px } /* over the button that the card is */
 
-/* In one hand an idea is a row, its picture small: tapped, the video above shows it large. Its buttons lie in the row's lower right */
-.moments { display: grid; gap: 8px; align-items: start }
-.moment { padding: 8px }
-.board .moment .face { min-height: 96px; padding: 0 0 44px 84px; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; border-radius: 6px; cursor: pointer }
-.board .moment .face img { position: absolute; top: 8px; left: 8px; width: 72px; height: 96px; border-radius: 6px; object-position: top }
-.board .moment .face img.drawn { padding: 20px; object-fit: contain; background: var(--sky) }
-.board .moment .face > b { position: static; display: block; width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; color: inherit; font: 500 var(--ctl)/1.3 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.moment .face > i { position: absolute; top: 12px; left: 12px; padding: 1px 6px; border-radius: 6px; background: rgb(255 255 255 / .92); box-shadow: 0 1px 2px rgb(0 0 0 / .2); font: 500 12px/1.4 var(--text) }
-.moment .row { position: absolute; top: 60px; left: 92px; gap: 8px }
-.moment .small { min-height: var(--chip); padding: 0 10px; gap: 4px; font-size: calc(var(--note) - .5px) }
-.moment .good { padding: 0 4px; font-size: calc(var(--note) - .5px) }
-.moment > p { margin-top: 6px; font-size: var(--note) }
-.asks { margin-bottom: 12px }
-.asks summary { padding: 12px 14px; font-size: var(--ctl) }
-.asks summary .soft { display: block; font-weight: 400 }
-.asks li { margin: 0 14px; padding: 12px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); font-size: var(--ctl) }
-.asks p { flex: 1 1 200px; display: grid }
-.asks .drop { margin: 0 }
-/* the links of the news: a list, and a field for more */
-.news { width: 100%; display: grid; justify-items: start; gap: 10px; text-align: left }
-.asks > .news { padding: 0 14px 14px }
-.news ul { width: 100% }
-.news li { margin: 0; padding: 8px 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line); color: inherit; font-size: var(--ctl); font-weight: 400 }
-.news li p { flex: 1; min-width: 0; display: grid }
-.news li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none }
-.news li b { font-weight: 500 }
-@media (hover: hover) { .news li a:hover b { text-decoration: underline } }
-.news li button { flex: none }
-.news textarea { resize: none; font-size: var(--typed) }
-.sheet > h2 { font-size: 16px }
-.sheet > h2 small { margin-left: 4px; font: 400 13px/1 var(--text); letter-spacing: 0; color: var(--soft) }
-.gone { margin: 18px 0 }
-.gone summary { color: var(--soft); font-size: var(--ctl) }
-.gone .moments { margin-top: 12px }
+.asks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+.asks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
+.drop { padding: 6px; border: 1.5px dashed var(--mantine-color-gray-6); border-radius: 8px }
+.news { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
+.news li { padding-block: 8px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--mantine-color-gray-3) }
+.news li > div { flex: 1; min-width: 0 }
+.news a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none }
+@media (hover: hover) { .news a:hover b { text-decoration: underline } }
 
-/* ---------- 4, export ---------- */
+/* one of a few: the card with the blue edge */
+.picks button { height: 100%; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff; text-align: center }
+.picks button[data-checked] { border-color: var(--mantine-color-blue-6); outline: 1px solid var(--mantine-color-blue-6); outline-offset: -2px }
+@media (hover: hover) { .picks button:not([data-checked]):hover { border-color: var(--mantine-color-gray-6) } }
+.picks img { max-width: 100%; height: 72px; object-fit: contain }
+.picks span { color: var(--mantine-color-dimmed); font-size: var(--mantine-font-size-xs); line-height: 1.4 }
+.picks b { font-size: var(--mantine-font-size-sm) }
 
-.finish { padding: 24px 16px; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center }
-.finish > img { width: 34px; height: 34px; padding: 11px; border-radius: 14px }
-.finish > .big { min-height: max(44px, var(--big)); padding: 0 26px }
-.finish > img.made { width: auto; height: min(40vh, 400px); aspect-ratio: 9 / 16; padding: 0; border-radius: 10px; box-shadow: var(--lift); transition: opacity .2s }
-.finish > img.busy { opacity: .4 }
-.finish h1 { font-size: 20px }
-.finish > p:not([class]) { color: var(--soft); font-size: var(--ctl) }
-.finish details { width: 100%; text-align: left; font-size: var(--ctl) }
-.finish details ul { padding: 10px 0; display: grid; gap: 6px }
-.finish li { display: flex; align-items: center; gap: 8px }
-.headline { width: 100%; color: var(--soft); font-size: var(--note); font-weight: 500; text-align: left }
-.headline textarea { margin-top: 4px; color: var(--ink); font: 600 16px/1.25 var(--text); text-align: center; resize: none }
-.watch { display: block; max-width: 100%; max-height: 68svh; margin: 0 auto; border-radius: 10px; background: #000 }
+.cover { width: auto; max-width: 100%; height: min(40vh, 320px); border-radius: 8px }
+.cover.busy { opacity: .4 }
+.watch { display: block; max-width: 100%; max-height: 74svh; margin: 0 auto; border-radius: 8px; background: #000 }
 
-/* ---------- dialogs ---------- */
+/* ---------- Color and Smoothness: beside the video, which stays in sight over the veil and can be played ---------- */
 
-/* In one hand a dialog is a sheet that comes up from the bottom, where the thumb is. What is in it moves; its last row, the way out,
-   stays. `beside`: it ends under the video, which is what it changes */
-dialog { width: 100%; max-width: none; max-height: calc(100dvh - 56px); margin: auto 0 0; padding: 16px 16px 0; border: 0; border-radius: 20px 20px 0 0; color: inherit; background: rgb(255 255 255 / .96); box-shadow: var(--float), var(--rim); backdrop-filter: blur(24px) saturate(1.4); overscroll-behavior: contain }
-dialog::backdrop { background: rgb(20 39 58 / .28) }
-dialog.beside { max-height: calc(100svh - var(--view) - 40px) }
-.wizard:has(dialog.beside) { min-height: calc(100lvh + 90px) } /* a short page too can bring the video to the top, clear of the sheet */
-dialog.beside::backdrop { background: none }
-/* all but the video steps back. In the header its parts fade, not the header: a faded ancestor would take the blur from the steps */
-.wizard :is(.brand, nav ol, header .mine, footer > *, .board) { transition: opacity .2s }
-.wizard:has(dialog.beside) :is(.brand, nav ol, header .mine, footer > *, .board) { opacity: .4 }
-dialog .pill:not(.dark) { background: var(--wash); box-shadow: none }
-@media (hover: hover) { dialog .pill:not(.dark, [disabled]):hover { background: rgb(26 58 96 / .11); box-shadow: none } }
-dialog > * + * { margin-top: 16px }
-dialog > :last-child { margin-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) }
-dialog > .row:last-child { position: sticky; bottom: 0; margin: 4px -16px 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, #fff 12px) }
-dialog > p { font-size: var(--ctl) }
-.dialog-head { display: flex; align-items: center; gap: 12px }
-.dialog-head img { width: 20px; height: 20px; padding: 7px; border-radius: 10px }
-.dialog-head h2 { flex: 1; font-size: 17px }
-.slider { margin-top: 12px; display: grid; grid-template-columns: 96px 1fr 1fr; column-gap: 12px; align-items: center; font-size: var(--ctl) }
-.slider b { grid-row: 1 / 3; font-weight: 500 }
-.slider input { grid-column: 2 / 4; width: 100%; height: max(26px, var(--hit)); margin: 0; appearance: none; background: linear-gradient(rgb(26 58 96 / .2) 0 0) center / 100% 4px no-repeat; border-radius: 8px; cursor: pointer; touch-action: pan-y } /* pan-y: a finger moving down over it moves the sheet, not the slider */
-.slider input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); border: 6px solid #fff; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 1px rgb(26 58 96 / .12), 0 2px 6px rgb(20 39 58 / .28) }
-.slider input::-moz-range-thumb { width: calc(var(--thumb) - 12px); height: calc(var(--thumb) - 12px); border: 6px solid #fff; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 1px rgb(26 58 96 / .12), 0 2px 6px rgb(20 39 58 / .28) }
-.slider span { font-size: 12px; color: var(--soft) }
+body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dialogs lie at 200, and their veil too */
+.beside .mantine-Drawer-inner { z-index: 202 } /* the page can move under the sheet, and the video with it: its cross stays in sight */
+.beside .mantine-Drawer-content { display: flex; flex-direction: column; border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0; overscroll-behavior: contain }
+.beside .mantine-Drawer-body { flex: 1; padding-bottom: 0; display: flex; flex-direction: column; gap: 16px }
+.beside .picks { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none } /* in one hand one row, pushed along */
+.beside .picks button { flex: 0 0 112px; padding: 8px 6px }
+.beside .picks img { width: 100%; height: 84px; object-fit: cover; object-position: 50% 20%; border-radius: 6px; background: var(--mantine-color-gray-1) }
+.beside .foot { position: sticky; bottom: 0; margin-top: auto; margin-inline: calc(var(--mb-padding) * -1); padding: 12px var(--mb-padding) max(16px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--mantine-color-gray-3); background: #fff }
+/* the browser's own slider: a finger that moves down over it moves the sheet, where the library's would take it for a change */
+.slider { display: grid; grid-template-columns: 92px 1fr 1fr; align-items: center; column-gap: 12px }
+.slider b { grid-row: 1 / 3; font-size: var(--mantine-font-size-sm) }
+.slider input { grid-column: 2 / 4; width: 100%; height: 24px; margin: 0; accent-color: var(--mantine-color-blue-6); cursor: pointer }
+.slider span { color: var(--mantine-color-dimmed); font-size: 12px }
 .slider span:last-child { text-align: right }
-.looks { margin: 16px -16px 0; padding: 4px 16px; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none } /* one row, pushed along */
-.looks li { flex: 0 0 76px }
-.looks button { width: 100%; padding: 0; display: grid; gap: 5px; border: 0; border-radius: 8px; background: none; font-size: 12px; font-weight: 500; line-height: 1.15 }
-.looks img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: var(--wash) }
-.looks [aria-pressed=true] img { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--coral) }
-.feels { display: grid; gap: 8px }
-.feels button { width: 100%; height: 100%; padding: 12px; display: grid; align-content: start; gap: 4px; border: 0; border-radius: 10px; background: var(--wash); color: var(--soft); text-align: left; font-size: var(--note); transition: background .15s, box-shadow .15s }
-.feels b { color: var(--ink); font-size: var(--ctl); font-weight: 600 }
-.feels [aria-pressed=true] { background: #fff; box-shadow: var(--ring) }
-.switch { display: flex; align-items: center; gap: 10px; min-height: max(28px, var(--hit)); font-size: var(--ctl); font-weight: 500; cursor: pointer }
-.switch input { width: max(18px, calc(var(--hit) / 2)); height: max(18px, calc(var(--hit) / 2)); accent-color: var(--coral) }
 
-/* ---------- from 720 px: the video beside the list ---------- */
+/* ---------- from 720 px: the preview on the left, what there is to do beside it ---------- */
 
 @media (min-width: 720px) {
-  html:has(dialog[open]) { overflow: visible }
-  .wizard:has(dialog.beside) { min-height: 100dvh }
-  header { min-height: 56px; padding: 8px 20px; gap: 16px }
-  nav li:not(.here) > * { gap: 8px; font-size: var(--ctl) }
-  nav li > *, nav li.here > * { padding: 0 14px 0 5px }
-  footer { padding-inline: 20px }
-  footer > p[role=status] { font-size: 14px }
-  .notices { padding: 0 20px 10px }
-  .title { font-size: clamp(30px, 3.8vw, 44px) }
+  :root { --gap: 20px }
+  .bar { gap: 28px }
+  .brand img { width: auto; height: 44px }
+  .steps { --stepper-icon-size: 44px }
+  .steps svg { width: 20px; height: 20px }
+  .steps .mantine-Stepper-step:not([aria-current]) .mantine-Stepper-stepBody { display: flex }
+  .steps .mantine-Stepper-stepLabel { font-size: var(--mantine-font-size-md) }
+  .steps .mantine-Stepper-separator { margin-inline: 12px }
 
-  .start { padding: 22px 24px 48px; gap: 14px }
-  .zones { margin: 14px 0 22px; grid-template-columns: 1.7fr 1fr; gap: 14px }
-  .speaks { grid-column: 1 / -1 }
-  .zones > .big, .zones > .big:not([disabled]) { position: static; grid-column: 1 / -1; justify-self: center; min-height: max(44px, var(--big)); margin: 6px 0; padding: 0 32px }
-  .zone, .zone.main { min-height: 240px; padding: 20px; gap: 12px }
-  .zone > img { display: block }
-  .zone.has { gap: 22px }
-  .zone.has > img, .still { height: 198px }
-  .zone.has > img { padding: 40px 30px }
-  .reels ul { gap: 16px }
-  .working { padding: 0 24px 24px; gap: 16px }
+  main { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 16px 28px; align-items: start }
+  .head, .controls { grid-column: 2 }
+  .controls { gap: 12px }
+  .below { grid-column: 1 / -1 }
+  .viewer, .viewer.still { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: calc(var(--top) + 4px); margin: 0; padding: 12px; border: 0; border-radius: var(--mantine-radius-lg) }
+  /* as tall as the window lets it, and never so wide that what stands beside it has less room than it */
+  .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(160px, min(100svh - 176px, 40vw * 16 / 9), 620px); aspect-ratio: 9 / 16 }
+  .dropzone { position: absolute; inset: -4px; width: auto; height: auto } /* as wide as the video in the next step */
+  main:has(.below) .viewer { position: static } /* held, it would lie over the list below */
+  :is(.controls, .below) * { scroll-margin-top: calc(var(--top) + 4px) } /* in line with the card on the left */
+  .opening { padding-right: 20% }
 
-  .work { padding: 0 20px 20px; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px }
-  .work > .viewer, .work.last > .viewer { position: sticky; grid-row: 1 / span 2; top: 12px; margin: 0; padding: 10px; gap: 10px; border-radius: 20px; background: var(--glass); box-shadow: var(--lift), var(--rim) }
-  .phone { height: clamp(160px, calc(100svh - 176px), 620px) }
-  .tap span { width: 60px; height: 60px; font-size: 24px }
-  .bars { padding: 12px 12px 0 }
-  .bars input { inset: 0 12px auto; width: calc(100% - 24px) }
-  .board li { scroll-margin: 12px 0 108px }
+  /* ideas are cards, their pictures large */
+  .ideas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
+  .idea { height: 100%; display: flex; gap: 2px }
+  .shot { height: auto; aspect-ratio: 4 / 5; margin-bottom: 6px }
+  .shot .mantine-Badge-root { top: 6px; left: 6px }
+  .idea .does { margin-top: auto; padding-top: 8px }
 
-  /* ideas are cards again, their pictures large */
-  .moments { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px }
-  .moment { display: flex; flex-direction: column; gap: 6px }
-  .board .moment .face { min-height: 0; padding: 0; grid-template-columns: 1fr; align-content: normal; gap: 0 }
-  .board .moment .face img { position: static; width: 100%; height: auto; aspect-ratio: 4 / 5; margin-bottom: 8px }
-  .board .moment .face img.drawn { padding: 32% }
-  .moment .face > i { top: 14px; left: 14px; padding: 2px 7px }
-  .moment .row { position: static; margin-top: auto; justify-content: space-between; gap: 4px }
-  .moment .small { padding: 0 8px }
-  .moment > p { margin-top: 0 }
-  .asks summary .soft { display: inline; margin-left: 10px }
-  .watch { max-height: none; height: min(74vh, 900px) }
-
-  /* and a dialog stands in the middle, or beside the video */
-  dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px; border-radius: 20px; background: rgb(255 255 255 / .92); overscroll-behavior: auto }
-  dialog.beside { max-height: calc(100dvh - 32px); margin: auto 24px auto auto }
-  dialog > :last-child { margin-bottom: 0 }
-  dialog > .row:last-child { position: static; margin: 16px 0 0; padding: 0; background: none }
-  .looks { margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); overflow: visible }
-  .takes li { width: 100px }
-  .feels { grid-template-columns: repeat(3, 1fr); gap: 10px }
+  .beside .mantine-Drawer-inner { padding-inline: max(0px, (100% - 1240px) / 2) } /* its right edge is the page's */
+  .beside .mantine-Drawer-content { border-radius: var(--mantine-radius-lg) }
+  .beside .picks { display: grid; overflow: visible }
 }
-@media (min-width: 720px) and (min-height: 640px) { /* and tall enough: its tools go under it */
-  .viewer { flex-direction: column }
-  .phone { height: clamp(240px, calc(100svh - 296px), 620px) }
-  .time { position: static; padding-top: 6px; text-align: center; font-size: var(--note) }
-  .rail { grid-auto-flow: column; justify-content: center }
+@media (min-width: 720px) and (min-height: 600px) { /* and tall enough: the steps stay, and what belongs to the video goes under it */
+  :root { --top: calc(2 * var(--gap) + 72px) }
+  .wizard > header { position: sticky; top: -1px; margin-top: -1px; padding-top: calc(var(--gap) + 1px); z-index: 4; background: var(--mantine-color-gray-1) } /* 1 px over the edge: in a zoomed page a line of the cards under it showed there */
+  .notices { z-index: 3 }
+  .viewer, .viewer.still { flex-direction: column; align-items: stretch }
+  .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(240px, min(100svh - var(--top) - 190px, 40vw * 16 / 9), 620px) }
+  .time { position: static; padding-top: 8px; text-align: center }
+  .rail { container-type: inline-size; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr) } /* as wide as the video, so that the card is the same in every step */
+  @container (width < 232px) { .rail .mantine-Button-section { display: none } } /* in a low window the video is narrow, and only the words have room */
+  .file { width: 0; min-width: 100% } /* a long name does not make the card wider than the video */
 }
-
-/* ---------- from 1101 px: the wide window. The page stands still, and the lists in it move ---------- */
-
-@media (min-width: 1101px) {
-  .wizard { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto }
-  .wizard:has(> footer) { grid-template-rows: auto auto minmax(0, 1fr) 64px }
-  .wizard:has(.work) { height: 100dvh; overflow: hidden }
-  header { grid-row: 1; display: grid; grid-template-columns: 1fr auto 1fr }
-  .brand { justify-self: start; min-width: 0; min-height: 28px }
-  header .mine { display: inline }
-  .notices { grid-row: 2; position: static }
-  main { grid-row: 3; display: block }
-  .working { min-height: calc(100dvh - 164px) }
-  .offline { inset: auto 0 20px }
-
-  /* the bar is no bar here: what it holds lies along the bottom */
-  footer { grid-row: 4; position: static; background: none; box-shadow: none; backdrop-filter: none }
-
-  .work { height: 100%; padding: 0 20px; grid-template-columns: auto minmax(300px, 860px); justify-content: center; align-items: stretch; align-content: normal }
-  .work.last { grid-template-columns: auto; grid-auto-flow: column; grid-auto-columns: minmax(270px, 400px); justify-content: center; align-items: center }
-  .work > .viewer, .work.last > .viewer { position: relative; top: auto; z-index: auto; grid-row: auto; align-self: start; flex-direction: row; align-items: normal; justify-content: normal }
-  .phone { height: max(360px, calc(100dvh - 204px)); max-height: max(320px, calc((100vw - 478px) * 16 / 9)) } /* high, narrow window: the list keeps its 300 px */
-  .wizard:has(.notices) .phone { height: max(320px, calc(100dvh - 260px)) }
-  .wizard:has(.notices) .working { min-height: calc(100dvh - 220px) }
-  .time { position: static; padding-top: 6px; text-align: center; font-size: var(--note) }
-  .rail { align-self: center; grid-auto-flow: row; justify-content: normal }
-  .board { min-height: 0; padding: 4px 8px 28px; margin: -4px -8px 0; overflow-y: auto; mask-image: linear-gradient(#000 calc(100% - 28px), transparent) }
-  .board li { scroll-margin: 12px 0 34px } /* clear of where the list fades out */
-  .ends { grid-template-columns: 1fr 1fr }
-  .finish { min-height: min(420px, 100%); max-height: 100%; padding: 28px 24px; overflow-y: auto }
+@media (min-width: 1100px) {
+  :root { --gap: 28px }
+  .mine { display: inline }
 }
 
 /* ---------- for a finger ---------- */
 
-@media (hover: none) { /* nothing hovers under a finger: what it presses answers while it is down */
-  :is(.pill, .small, .round):not([disabled], .dark):active, .tool:active { background: rgb(26 58 96 / .14) }
-  .dark:not([disabled]):active { background: #21405f }
-  .scene:has(> .face:active) { background: #fff }
-}
 @media (pointer: coarse) {
-  input, textarea, select { font-size: max(16px, 1em) } /* wherever it stands: an iPhone zooms in on a field with smaller letters */
-  /* drawn small, pressed large: a finger's reach around what is smaller than one */
-  :is(.small, .round, .quiet, nav li > *, footer > .pill, footer > .big) { position: relative }
-  :is(.small, .quiet)::after { content: ""; position: absolute; inset: 50% 0 auto; height: var(--hit); translate: 0 -50% }
-  nav ol { gap: 4px }
-  nav li > *::after { content: ""; position: absolute; inset: 50% -2px auto; height: var(--hit); translate: 0 -50% }
+  /* 44 px to press, and 16 px to read and to type in: an iPhone zooms in on a field with smaller letters */
+  body { --mantine-font-size-md: 16px }
+  .mantine-Button-root { --button-height-xs: 44px; --button-height-sm: 44px; --button-height-md: 48px; --button-height-compact-sm: 44px }
+  .mantine-ActionIcon-root { --ai-size-lg: 44px }
+  .mantine-CloseButton-root { min-width: 44px; min-height: 44px }
+  .mantine-Alert-closeButton { margin: -10px }
+  .mantine-Input-wrapper { --input-height-sm: 44px }
+  .mantine-Input-input { font-size: 16px }
+  :is(.brand, .steps .mantine-Stepper-step, .mantine-Switch-label) { position: relative }
+  :is(.brand, .steps .mantine-Stepper-step)::after { content: ""; position: absolute; inset: -6px }
+  .mantine-Switch-label::after { content: ""; position: absolute; inset: -12px 0 -12px -40px } /* its words and the switch beside them */
+  .news a { margin-block: -11px; padding-block: 11px }
   /* at the screen's edge a finger is least sure: what stands in the bottom bar is pressed all the way to the edges */
-  footer > :is(.pill, .big)::after { content: ""; position: absolute; inset: -8px -4px calc(-8px - env(safe-area-inset-bottom, 0px)) }
-  footer > :is(.pill, .big):first-child::after { left: -12px }
-  footer > :is(.pill, .big):last-child::after { right: -12px }
-  .round::after { content: ""; position: absolute; top: 50%; left: 50%; width: var(--hit); height: var(--hit); translate: -50% -50% }
+  footer .mantine-Button-root { overflow: visible }
+  footer .mantine-Button-root::after { content: ""; position: absolute; inset: -11px -5px calc(-13px - env(safe-area-inset-bottom, 0px)) }
+  footer > div > :first-child::after { left: calc(-1px - var(--gap)) }
+  footer :last-child::after { right: calc(-1px - var(--gap)) }
+  .bars input, .slider input { height: 44px }
   /* a finger covers what is under it: a slider's two ends are named above it */
   .slider input { grid-row: 2 }
   .slider span { grid-row: 1; align-self: end }
+  .dropzone > b { display: none } /* nothing is dropped with a finger: the field is the button that chooses */
   /* what is pushed along comes to rest on a whole one */
-  :is(.takes, .looks) { scroll-snap-type: x proximity; scroll-padding-inline: 16px }
-  :is(.takes, .looks) > * { scroll-snap-align: start }
-  /* nothing is dropped with a finger: the whole field is the button that chooses */
-  .zone.main:not(.has) h2 { display: none }
-  .zone.main:not(.has) .pill::before { content: ""; position: absolute; inset: 0 }
+  :is(.takes, .beside .picks) { scroll-snap-type: x proximity }
+  :is(.takes, .beside .picks) > * { scroll-snap-align: start }
 }
 
-/* ---------- for whoever asked for less ---------- */
+/* ---------- for whoever asked for less, or for more contrast ---------- */
 
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important } }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { /* nothing shines through: plain white sheets with a firmer edge */
-  :root { --glass: #fff; --solid: #fff; --bar: #fff; --frost: none; --line: rgb(26 58 96 / .32); --edge: 0 0 0 1px rgb(26 58 96 / .32) }
-  dialog { background: #fff; backdrop-filter: none }
-}
-@media (forced-colors: active) { :is(.sheet, .zone, .viewer, .scene, .notice, dialog, footer, nav ol, nav .here > *, .big, .pill, .small, .round, .tool, .feels button) { border: 1px solid CanvasText } } /* shadows are gone there, so the edges are drawn */
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important } }
+/* without the grounds, or where they are too faint, the edges are drawn */
+@media (forced-colors: active), (prefers-contrast: more) { :is(.bar, .viewer, .mantine-Card-root, .mantine-Accordion-item, .idea, .mantine-Modal-content, .mantine-Drawer-content, .mantine-Button-root) { border: 1px solid } }

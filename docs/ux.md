@@ -7,8 +7,9 @@ look, [contracts.md](contracts.md) the routes and the formats.
 ## The rules
 
 1. **One thing at a time.** Four steps: Upload, Scenes, Creative, Export. They stand at the top of every page, with where you are and what
-   is behind you. One big button leads on, at the bottom right, and says where to. Every step that was reached can be gone back to.
-   Most people will use it on their phone: every step is laid out for one hand first, and a wide window adds to that
+   is behind you. Every step is laid out the same: the preview on the left, and beside it what there is to do and the controls for it. One big
+   button leads on, at the bottom right, and says where to. Every step that was reached can be gone back to.
+   Most people will use it on their phone: every step is laid out for one hand first, with the preview on top, and a wide window adds to that
    ([design.md](design.md), "In one hand").
 2. **Show it.** The video as it will be is on every step after the first, and a change plays at its spot: the cut, the take, the idea.
    No tables, and no numbers but times.
@@ -26,11 +27,11 @@ look, [contracts.md](contracts.md) the routes and the formats.
 
 ### 1. Upload: `/`, then `/p/<reel>/analysis`
 
-- A place to drop the video, or to choose it, and one for the transcript, a file or pasted, marked optional. Both are copied into `input/`.
-  On a phone the whole field is the button that chooses.
+- In the place of the preview a field to drop the video on, all of which is the button that chooses one. Beside it the transcript, a file or pasted,
+  marked optional. Both are copied into `input/`.
 - The upload starts at once and is checked at its end (a picture, a sound, enough room). What is wrong is said there. While it runs it
   says how far it is, and to keep the page open.
-- **You speak**, under them: English, or what was chosen last, out of 25 languages. One whose tool is not on this computer yet says in a dialog
+- **You speak**, under the transcript: English, or what was chosen last, out of 25 languages. One whose tool is not on this computer yet says in a dialog
   that it needs a download, how big it is, and that it covers all the languages but English. Nothing is fetched before a yes, and Cancel
   leaves the choice as it was. A language that nobody has tried with a real video is marked (beta).
 - **If it was forgotten**: when the video does not sound like the language chosen, the analysis stops there, and the page asks which one it is.
@@ -43,27 +44,25 @@ look, [contracts.md](contracts.md) the routes and the formats.
 
 ### 2. Scenes: `/p/<reel>/scenes`
 
-Left the video, right the scenes in their order. In one hand: the video on top, where it stays while the scenes move under it, and at the
-bottom a bar with Undo and Next.
+The scenes in their order, beside the video, which stays while they move (in one hand: under it). At the bottom a bar with Undo and Next.
 
 - **Watch this cut**, between two scenes, plays the passage from one to the next.
 - **A scene** opens to its first and last picture, each with Earlier and Later (a quarter of a second); to its takes, each of which can be
   watched and used instead; and to leaving it out.
-- **Color** and **Smoothness**, on the video, open a dialog each, beside the video (in one hand: under it), which stays in sight. Color: six looks, five sliders,
-  the rest behind Fine-tune, and comparing with how it was filmed. Smoothness: Calm, Balanced or Lively, and three sliders (close-ups,
-  slow zooms, pauses).
+- **Color** and **Smoothness**, two buttons at the video, open a dialog each, beside the video (in one hand: under it), which stays in sight and can
+  be played. Color: six looks, five sliders, the rest behind Fine-tune, and comparing with how it was filmed. Smoothness: Calm, Balanced or Lively, and
+  three sliders (close-ups, slow zooms, pauses).
 - **Claude, in the conversation,** cuts, extends, takes out silences, changes takes, speed, framing, color, sound and smoothness, and corrects a
-  word in the captions. A line above the scenes says so, with two examples that fit what is open.
+  word in the captions. A note above the scenes says so, with two examples that fit what is open.
 
 ### 3. Creative: `/p/<reel>/creative`
 
 - **Analyze**: Claude looks for the moments for memes, emojis, icons, animations and sounds, as the reference reels have them. 10 to 15 minutes,
   beside the conversation, which goes on meanwhile. The page says what Claude is at. *Skip this step* goes on without.
-- **Do you talk about the news?**, above it and optional: the links to the articles, pasted one by one or all together, 12 at the most. Each shows on
+- **Icon style**: a card for each, with a wand drawn in it, Hand-drawn (unless the other is chosen) and 8-bit.
+- **Do you talk about the news?**, optional: the links to the articles, pasted one by one or all together, 12 at the most. Each shows on
   a split screen while the video speaks of it, with the words that matter marked. Later they are in the fold **News articles** above the ideas,
   each with when it shows, or in a sentence why it does not. A link that is added there comes in with *Show it in my video*, without a new Analyze.
-- **Icon style**, above the button: a list with a picture for each, Hand-drawn (unless the other is chosen) and 8-bit. The wand at the top of the page
-  takes the style that is chosen.
 - Then the ideas, each with its picture in place, what it is and when it comes (in one hand: a row each, with a small picture). Tapping one plays its moment and says why it is there.
   **Keep** and **Remove** on each, **Keep all** above; going on keeps what was not decided. Removed ones stay in a fold, with **Put back**.
 - **Claude finds logos and memes on the web** by itself, and **asks you for a file** only where it found none: where to look for it, and a place to
@@ -74,7 +73,7 @@ bottom a bar with Undo and Next.
 
 ### 4. Export: `/p/<reel>/export`
 
-- The whole video once more, and two cards.
+- The whole video once more, and beside it two cards: the video and its cover.
 - **Export video**: in 4K, with the time left. Then *Show in Finder* and *Watch it*, words in the captions that may be wrong, and the credit a
   sound asks for. After a later change it offers to export again.
 - **Generate cover**: a moment, a headline and a sticker, chosen by Claude. The words can be changed, or another one asked for. Where no
@@ -90,13 +89,13 @@ bottom a bar with Undo and Next.
 | the recording was moved | the steps stay open, with where it was |
 | one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |
 | no conversation hears the page | what needs Claude gives the sentence to write there, with Copy |
-| the app was closed | a bar at the bottom says so, and goes when it answers again |
+| the app was closed | a note over the bar at the bottom says so, and goes when it answers again |
 
 Keys: Space plays and pauses, ⌘Z or Ctrl+Z undoes. Neither acts while typing, and both have a button. Esc closes a dialog.
 
-Sizes: under 720 px of width the video is on top, the list under it and the bar at the bottom, and the page scrolls. From 720 px the video
-stands beside the list: so it is in the pane beside a conversation in the Claude app, which is about 800 px wide. From 1101 px the page fits the
-window, and its lists scroll.
+Sizes: under 720 px of width the video is on top and the list under it. From 720 px the video stands on the left, beside the list: so it is in the pane
+beside a conversation in the Claude app, which is about 800 px wide. The page scrolls at every width, and the video and the bar at the bottom stay.
+Only the field for the video goes along where the list "Your videos" is under it.
 
 ## Errors
 

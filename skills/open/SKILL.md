@@ -129,7 +129,7 @@ protection off is for them alone to decide: never do it for them, nor advise it.
 ## Good to know
 
 - The first Analyze scenes fetches the tools for listening and seeing, 0.7 GB, once.
-- It understands English, and 24 other languages of Europe as a beta. They choose theirs under the video, and the first time it needs one more
+- It understands English, and 24 other languages of Europe as a beta. They choose theirs in the step Upload, and the first time it needs one more
   download of 0.7 GB, which is for all 24. If they forgot, it asks. With their text added, the captions are much better in those: names, numbers and
   punctuation come from it.
 - A video from a phone is fine: it is prepared first, which takes longer.

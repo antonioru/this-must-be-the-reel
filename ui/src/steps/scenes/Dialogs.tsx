@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { Button, Drawer, Group, Switch } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import palette from "../../art/palette.svg";
-import steady from "../../art/steady.svg";
 import { setBlur, setGrade } from "../../preview/grade";
 import type { Color, Smoothness } from "../../types";
-import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
+import { Fold } from "../../components/Fold";
+import { OneOf } from "../../components/OneOf";
 import { Grade } from "./Grade";
 
 type Bar<K> = { key: K; name: string; from: string; to: string; min: number; max: number };
@@ -17,13 +18,22 @@ function Sliders<K extends string>({ bars, value, onChange }: { bars: Bar<K>[]; 
     </label>
   ))}</>;
 }
-type Common = { playing: boolean; onPlay: () => void; onClose: () => void };
-const Foot = ({ playing, onPlay, onClose }: Common) => (
-  <div className="row spread">
-    <button type="button" className="pill" onClick={onPlay}><Icon name={playing ? "pause" : "play"} />{playing ? "Pause" : "Play"}</button>
-    <button type="button" className="pill dark" data-first onClick={onClose}>Done</button>
-  </div>
-);
+
+type Common = { opened: boolean; playing: boolean; onPlay: () => void; onClose: () => void };
+/** A dialog beside the video, which stays in sight and can be played: what is set here shows there. In one hand it is a sheet under it. */
+function Beside({ title, opened, playing, onPlay, onClose, children }: Common & { title: string; children: ReactNode }) {
+  const wide = useMediaQuery("(min-width: 720px)", true, { getInitialValueInEffect: false });
+  useEffect(() => { if (opened && !wide) document.querySelector(".viewer")?.scrollIntoView({ block: "start" }); }, [opened, wide]); // the video goes to the top, the sheet lies under it
+  return (
+    <Drawer className="beside" title={title} opened={opened} onClose={onClose} lockScroll={false} {...(wide ? { position: "right", size: "calc(min(420px, 60vw - 100px))", offset: "var(--gap)", radius: "lg" } : { position: "bottom", size: "calc(100svh - var(--view) - 40px)" })}>
+      {children}
+      <Group justify="space-between" className="foot">
+        <Button variant="default" onClick={onPlay} leftSection={playing ? <IconPlayerPauseFilled size={16} /> : <IconPlayerPlayFilled size={16} />}>{playing ? "Pause" : "Play"}</Button>
+        <Button data-autofocus onClick={onClose}>Done</Button>
+      </Group>
+    </Drawer>
+  );
+}
 
 // ---------- colour ----------
 
@@ -49,19 +59,17 @@ const looks = (house: Color): [string, Color][] => [
 export function ColorDialog({ value, still, graded, onGraded, onChange, ...common }: Common & {
   value: Color; still: string; graded: boolean; onGraded: (on: boolean) => void; onChange: (values: Partial<Color>, step: string) => void;
 }) {
-  const [house, setHouse] = useState<Color | null>(null), same = (a: Color) => JSON.stringify(a) === JSON.stringify(value);
+  const [house, setHouse] = useState<Color | null>(null), same = (a: Color) => JSON.stringify(a) === JSON.stringify(value), all = house ? looks(house) : [];
   useEffect(() => { api.colorDefault().then(setHouse, () => {}); }, []);
   const set = (key: keyof Color, v: number) => onChange({ [key]: v }, `color ${key}`);
   return (
-    <Dialog title="Color" picture={palette} beside onClose={common.onClose}>
-      <ul className="looks">{house && looks(house).map(([name, look], i) => (
-        <li key={name}><button type="button" aria-pressed={same({ ...value, ...look })} onClick={() => onChange(look, "look")}><Look id={`look-${i}`} look={look} still={still} />{name}</button></li>
-      ))}</ul>
+    <Beside title="Color" {...common}>
+      <OneOf label="Look" cols={3} value={all.find(([, look]) => same({ ...value, ...look }))?.[0] ?? null} onChange={name => onChange(all.find(([n]) => n === name)![1], "look")}
+        of={all.map(([name, look], i) => ({ id: name, name, picture: <Look id={`look-${i}`} look={look} still={still} /> }))} />
       <Sliders bars={COLOR} value={value} onChange={set} />
-      <details><summary>Fine-tune</summary><Sliders bars={FINE} value={value} onChange={set} /></details>
-      <label className="switch"><input type="checkbox" checked={!graded} onChange={e => onGraded(!e.target.checked)} />Compare with how it was filmed</label>
-      <Foot {...common} />
-    </Dialog>
+      <Fold title="Fine-tune"><Sliders bars={FINE} value={value} onChange={set} /></Fold>
+      <Switch label="Compare with how it was filmed" checked={!graded} onChange={e => onGraded(!e.target.checked)} />
+    </Beside>
   );
 }
 function Look({ id, look, still }: { id: string; look: Color; still: string }) {
@@ -84,12 +92,10 @@ const FEELS: [string, string, Smoothness][] = [
 ];
 export function SmoothDialog({ value, onChange, ...common }: Common & { value: Smoothness; onChange: (values: Partial<Smoothness>, step: string) => void }) {
   return (
-    <Dialog title="Smoothness" picture={steady} beside onClose={common.onClose}>
-      <ul className="feels">{FEELS.map(([name, text, feel]) => (
-        <li key={name}><button type="button" aria-pressed={SMOOTH.every(({ key }) => feel[key] === value[key])} onClick={() => onChange(feel, "feel")}><b>{name}</b><span>{text}</span></button></li>
-      ))}</ul>
+    <Beside title="Smoothness" {...common}>
+      <OneOf label="Feel" cols={3} value={FEELS.find(([, , feel]) => SMOOTH.every(({ key }) => feel[key] === value[key]))?.[0] ?? null} onChange={name => onChange(FEELS.find(([n]) => n === name)![2], "feel")}
+        of={FEELS.map(([name, text]) => ({ id: name, name, text }))} />
       <Sliders bars={SMOOTH} value={value} onChange={(key, v) => onChange({ [key]: v }, `smooth ${key}`)} />
-      <Foot {...common} />
-    </Dialog>
+    </Beside>
   );
 }

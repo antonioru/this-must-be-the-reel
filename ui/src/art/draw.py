@@ -3,8 +3,8 @@
 It is drawn by the pens that draw those icons (styles.py of the creative-analysis skill): wand.svg
 is the hand-drawn one, wand-<style>.png the others. They are the samples beside "Icon style".
 
-The page's own icons (logo.svg, upload.svg, sky.svg and the rest) are not drawn here: they are
-written by hand, see docs/design.md.
+The app's own sign (logo.svg, favicon.svg) is not drawn here: it is written by hand. The icons of
+the page are Tabler's, see docs/design.md.
 
 Run: uv run python ui/src/art/draw.py
 """

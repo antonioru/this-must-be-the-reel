@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Anchor, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, ThemeIcon, Title } from "@mantine/core";
+import { IconArrowLeft, IconCheck, IconDownload, IconFolderOpen, IconMovie, IconPhoto, IconPlayerPlayFilled, type Icon } from "@tabler/icons-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, at } from "../../api";
-import coverArt from "../../art/cover.svg";
-import ready from "../../art/done.svg";
-import out from "../../art/export.svg";
 import { useHands } from "../../claude";
 import { heardIn, laidOut } from "../creative/laid";
 import { doubts, toPaste, unknown } from "./finished";
@@ -13,11 +12,10 @@ import { editList, load, type Film } from "../scenes/edit";
 import { left } from "../upload/start";
 import type { CoverState, Creative, Exports } from "../../types";
 import { Copy, Write } from "../../components/Claude";
-import { Dialog } from "../../components/Dialog";
-import { Icon } from "../../components/Icon";
+import { Fold } from "../../components/Fold";
 import { useKeys } from "../../components/keys";
 import { Viewer, type Handle } from "../../components/Viewer";
-import { Notice, Progress, Wizard } from "../../components/Wizard";
+import { HowFar, Notice, Opening, Wizard } from "../../components/Wizard";
 
 const MAC = navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints; // only a Mac has a Finder; an iPad calls itself one, and has fingers
 
@@ -35,15 +33,25 @@ export function Export() {
   const back = detail.single ? "scenes" : "creative";
   return (
     <Wizard stage="export" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
-      back={<a className="pill" href={stagePath(slug, back)} onClick={follow}><Icon name="back" />{detail.single ? "Scenes" : "Creative"}</a>}>
-      {film && jobs ? <div className="work last">
-        <Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />
+      title="Your finished video"
+      about={detail.single ? "Watch it once more. Then make the finished video in 4K." : "Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."}
+      back={<Button component="a" variant="default" href={stagePath(slug, back)} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>}
+      preview={film && <Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />}>
+      {film && jobs ? <>
         <Finished onFail={setError} onPlay={t => viewer.current?.play(Math.max(0, t - 0.7), t + 2)} />
         {!detail.single && <Cover onFail={setError} />}
-      </div> : !error && <p className="loading"><span className="spin" />Opening…</p>}
+      </> : !error && <Opening />}
     </Wizard>
   );
 }
+
+/** One of the two things to make here. */
+const Make = ({ sign: Sign, title, children }: { sign: Icon; title: string; children: ReactNode }) => (
+  <Card component="section"><Group wrap="nowrap" align="start">
+    <ThemeIcon variant="light" size={40} radius="xl"><Sign size={20} /></ThemeIcon>
+    <Stack gap="sm" flex={1} miw={0} align="start"><Title order={2} mt={8}>{title}</Title>{children}</Stack>
+  </Group></Card>
+);
 
 function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; onPlay: (at: number) => void }) {
   const { slug, detail } = useReel(), { jobs, running, refresh } = useJobsNow(), job = jobs!.export, on = job.state === "running";
@@ -56,39 +64,42 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
   const made = data?.exports.find(e => e.size === "4k") ?? null, fresh = made && !made.stale, waits = busy(running), odd = fresh ? doubts(made.captions) : [];
   const wrong = !on && ["failed", "interrupted"].includes(job.state) && !(made && Date.parse(made.made_at) > Date.parse(job.ended!)) ? failure(job) : null;
   const { step, share } = where(job), of = (code: string) => data?.open.filter(o => o.code === code).length ?? 0, stops = of("refused"), lost = of("left_out"), paste = toPaste(data?.credits ?? []), whose = unknown(data?.credits ?? []);
-  const look = <a href={stagePath(slug, "creative")} onClick={follow}>Look at {stops + lost === 1 ? "it" : "them"}</a>;
+  const look = <Anchor href={stagePath(slug, "creative")} onClick={follow}>Look at {stops + lost === 1 ? "it" : "them"}</Anchor>;
   const file = made && `${at(slug, `exports/${encodeURIComponent(made.file)}`)}?made=${encodeURIComponent(made.made_at)}`;
   return (
-    <section className="sheet finish">
-      <img src={fresh && !on ? ready : out} alt="" />
-      <h1>{on ? "Making your video" : fresh ? "Your video is ready" : "Export video"}</h1>
+    <Make sign={fresh && !on ? IconCheck : IconMovie} title={on ? "Making your video" : fresh ? "Your video is ready" : "The video"}>
       {on ? <>
-        <Progress share={share} label="Making your video" />
-        <p className="soft">{STEPS.export![step].text}, {left(job.started!, share) ?? "this takes some minutes"}</p>
-        <button type="button" className="quiet" onClick={() => act(async () => { await api.stop(slug, "export"); refresh(); })}>Stop</button>
+        <HowFar share={share} label="Making your video" />
+        <Text c="dimmed">{STEPS.export![step].text}, {left(job.started!, share) ?? "this takes some minutes"}</Text>
+        <Button variant="light" color="gray" size="xs" onClick={() => act(async () => { await api.stop(slug, "export"); refresh(); })}>Stop</Button>
       </> : <>
-        <p>{fresh ? "In 4K, ready to post." : made ? "You changed something since the last one. Export it again to have it in the video." : "The finished video in 4K, ready to post."}</p>
-        {wrong && <p className="wrong" role="alert">{wrong}</p>}
-        {stops > 0 && <p className="wrong">{stops === 1 ? "One idea does not work any more. The export stops on it, so remove it first." : `${stops} ideas do not work any more. The export stops on them, so remove them first.`} {look}</p>}
-        {lost > 0 && <p className="soft">{lost === 1 ? "One idea has lost its place in the video, so it is left out." : `${lost} ideas have lost their place in the video, so they are left out.`} {look}</p>}
-        {fresh ? <>
-          {MAC ? <button type="button" className="big" onClick={() => act(() => api.reveal(slug, made.file))}><Icon name="folder" />Show in Finder</button>
-            : <a className="big" href={file!} download={made.file}><Icon name="save" />Save the video</a>}
-          <button type="button" className="pill" onClick={() => setWatching(true)}><Icon name="play" />Watch it</button>
-        </> : <button type="button" className="big" disabled={!data || !!waits || starting} onClick={start}>{starting ? "Starting…" : made ? "Export again" : "Export video"}</button>}
-        {waits && !fresh && <p className="soft">{waits}</p>}
+        <Text c="dimmed">{fresh ? "In 4K, ready to post." : made ? "You changed something since the last one. Export it again to have it in the video." : "The finished video in 4K, ready to post."}</Text>
+        {wrong && <Text c="red.9" role="alert">{wrong}</Text>}
+        {stops > 0 && <Text c="red.9">{stops === 1 ? "One idea does not work any more. The export stops on it, so remove it first." : `${stops} ideas do not work any more. The export stops on them, so remove them first.`} {look}</Text>}
+        {lost > 0 && <Text c="dimmed">{lost === 1 ? "One idea has lost its place in the video, so it is left out." : `${lost} ideas have lost their place in the video, so they are left out.`} {look}</Text>}
+        {fresh ? <Group gap="xs">
+          <Keep href={file!} name={made.file} what="video" onReveal={() => act(() => api.reveal(slug, made.file))} />
+          <Button variant="light" onClick={() => setWatching(true)} leftSection={<IconPlayerPlayFilled size={16} />}>Watch it</Button>
+        </Group> : <Button size="md" disabled={!data || !!waits || starting} onClick={start}>{starting ? "Starting…" : made ? "Export again" : "Export video"}</Button>}
+        {waits && !fresh && <Text c="dimmed">{waits}</Text>}
       </>}
       {fresh && !on && <>
-        {odd.length > 0 && <details><summary>{odd.length === 1 ? "One word" : `${odd.length} words`} in the captions to check</summary>
-          <ul>{odd.map((o, i) => <li key={i}><button type="button" className="small" onClick={() => onPlay(o.at)}><Icon name="play" />“{o.written}”</button><span className="soft">sounds like “{o.heard}”</span></li>)}</ul>
-          {!detail.single && <a href={stagePath(slug, "analysis")} onClick={follow}>Correct a word</a>}</details>}
-        {paste && <p className="soft">A sound asks for a credit. Put this under your post: “<span className="say">{paste}</span>” <Copy /></p>}
-        {whose && <p className="soft">Make sure you may use these sounds: {whose}</p>}
+        {odd.length > 0 && <Fold title={`${odd.length === 1 ? "One word" : `${odd.length} words`} in the captions to check`}>
+          <Stack gap="xs" align="start">
+            {odd.map((o, i) => <Group key={i} gap="xs"><Button variant="light" size="xs" onClick={() => onPlay(o.at)} leftSection={<IconPlayerPlayFilled size={12} />}>“{o.written}”</Button><Text size="sm" c="dimmed">sounds like “{o.heard}”</Text></Group>)}
+            {!detail.single && <Anchor href={stagePath(slug, "analysis")} onClick={follow}>Correct a word</Anchor>}
+          </Stack></Fold>}
+        {paste && <div><Text c="dimmed" mb="xs">A sound asks for a credit. Put this under your post: “<span className="say">{paste}</span>”</Text><Copy /></div>}
+        {whose && <Text c="dimmed">Make sure you may use these sounds: {whose}</Text>}
       </>}
-      {watching && made && <Dialog title="Your video" onClose={() => setWatching(false)}><video className="watch" src={file!} controls autoPlay playsInline /></Dialog>}
-    </section>
+      <Modal title="Your video" size="auto" opened={watching && !!made} onClose={() => setWatching(false)}><video className="watch" src={file ?? undefined} controls autoPlay playsInline /></Modal>
+    </Make>
   );
 }
+/** What is made is shown in the Finder; where there is none, it is saved. */
+const Keep = ({ href, name, what, onReveal }: { href: string; name: string; what: "video" | "picture"; onReveal: () => void }) => (MAC
+  ? <Button onClick={onReveal} leftSection={<IconFolderOpen size={18} />}>Show in Finder</Button>
+  : <Button component="a" href={href} download={name} leftSection={<IconDownload size={18} />}>Save the {what}</Button>);
 
 function Cover({ onFail }: { onFail: (text: string | null) => void }) {
   const { slug } = useReel(), { heard } = useJobsNow(), [c, setC] = useState<CoverState & { plain?: boolean } | null>(null), [busy, setBusy] = useState<string | null>(null), [typed, setTyped] = useState<string | null>(null); // typed: words that are not on it yet
@@ -97,20 +108,19 @@ function Cover({ onFail }: { onFail: (text: string | null) => void }) {
   useHands({ stage: "export", reload: read }); // one that they asked Claude for in the chat
   const act = async (says: string, what: () => Promise<CoverState>) => { onFail(null); setBusy(says); try { setC(await what()); setTyped(null); } catch (e) { onFail((e as ApiError).message); } setBusy(null); };
   const made = c?.made_at ?? null, auto = () => act(heard ? "Claude is on it…" : "Making it…", () => api.autoCover(slug));
+  const cover = made && `${at(slug, "cover/cover.jpg")}?made=${encodeURIComponent(made)}`;
   return (
-    <section className="sheet finish">
-      {made ? <img className={busy ? "made busy" : "made"} src={`${at(slug, "cover/cover.jpg")}?made=${encodeURIComponent(made)}`} alt="The cover" /> : <img src={coverArt} alt="" />}
-      <h1>{made ? "Your cover" : "Generate cover"}</h1>
-      {!made && <p>A picture that makes people stop: your best face, big words, a sticker or two.</p>}
-      {made && <label className="headline">Words on it
-        <textarea rows={2} maxLength={80} value={text} disabled={!!busy} onChange={e => setTyped(e.target.value)} /></label>}
-      {busy ? <button type="button" className="big" disabled><span className="spin" />{busy}</button>
-        : !made ? <button type="button" className="big" disabled={!c} onClick={auto}>Generate cover</button>
-        : text !== c!.cover.headline ? <button type="button" className="big" onClick={() => act("Drawing it…", () => api.saveCover(slug, { ...c!.cover, headline: text }))}>Change the words</button>
-        : MAC ? <button type="button" className="big" onClick={() => { onFail(null); api.revealCover(slug).catch(e => onFail(e.message)); }}><Icon name="folder" />Show in Finder</button>
-        : <a className="big" href={`${at(slug, "cover/cover.jpg")}?made=${encodeURIComponent(made)}`} download="cover.jpg"><Icon name="save" />Save the picture</a>}
-      {made && !busy && <button type="button" className="pill" onClick={auto}>Try another</button>}
+    <Make sign={made ? IconCheck : IconPhoto} title={made ? "Your cover" : "The cover"}>
+      {cover ? <img className={busy ? "cover busy" : "cover"} src={cover} alt="The cover" /> : <Text c="dimmed">A picture that makes people stop: your best face, big words, a sticker or two.</Text>}
+      {made && <Textarea w="100%" label="Words on it" rows={2} maxLength={80} value={text} disabled={!!busy} onChange={e => setTyped(e.target.value)} />}
+      <Group gap="xs">
+        {busy ? <Button disabled leftSection={<Loader size="xs" color="gray.6" />}>{busy}</Button>
+          : !made ? <Button size="md" disabled={!c} onClick={auto}>Generate cover</Button>
+          : text !== c!.cover.headline ? <Button onClick={() => act("Drawing it…", () => api.saveCover(slug, { ...c!.cover, headline: text }))}>Change the words</Button>
+          : <Keep href={cover!} name="cover.jpg" what="picture" onReveal={() => { onFail(null); api.revealCover(slug).catch(e => onFail(e.message)); }} />}
+        {made && !busy && <Button variant="light" onClick={auto}>Try another</Button>}
+      </Group>
       {c?.plain && !busy && <Write why="This is a plain one, and Claude makes better ones." say="Make a cover for my video" />}
-    </section>
+    </Make>
   );
 }
