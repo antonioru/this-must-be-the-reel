@@ -217,7 +217,7 @@ body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dial
   .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(160px, min(100svh - 176px, 40vw * 16 / 9), 620px); aspect-ratio: 9 / 16 }
   .dropzone { position: absolute; inset: -4px; width: auto; height: auto } /* as wide as the video in the next step */
   main:has(.below) .viewer { position: static } /* held, it would lie over the list below */
-  :is(.controls, .below) * { scroll-margin-top: calc(var(--top) + 12px) }
+  :is(.controls, .below) * { scroll-margin-top: calc(var(--top) + 4px) } /* in line with the card on the left */
   .opening { padding-right: 20% }
 
   /* ideas are cards, their pictures large */
@@ -238,7 +238,8 @@ body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dial
   .viewer, .viewer.still { flex-direction: column; align-items: stretch }
   .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(240px, min(100svh - var(--top) - 190px, 40vw * 16 / 9), 620px) }
   .time { position: static; padding-top: 8px; text-align: center }
-  .rail { grid-auto-flow: column; grid-auto-columns: 1fr }
+  .rail { container-type: inline-size; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr) } /* as wide as the video, so that the card is the same in every step */
+  @container (width < 232px) { .rail .mantine-Button-section { display: none } } /* in a low window the video is narrow, and only the words have room */
   .file { width: 0; min-width: 100% } /* a long name does not make the card wider than the video */
 }
 @media (min-width: 1100px) {

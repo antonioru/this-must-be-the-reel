@@ -58,9 +58,9 @@ cards.
 - **The bar of steps**: one white card over the whole width. A step is a round sign and its name, with a line to the next one. The one you are on is full
   blue, with "Step 3 of 4" over its name. What is done is pale blue with a tick, what is ahead paler still with its own sign, and where a job runs a ring
   turns. Every step that was reached can be pressed.
-- **The frame of a step** (`Wizard`): the preview on the left, as large in every step. Beside it the title, a sentence or two on what there is to do, and the
-  controls. At the bottom a bar, with the way back on the left and the way on at the right. All of this ends on the same two lines, left and right
-  (`.wide`), which are 1240 px apart at the most.
+- **The frame of a step** (`Wizard`): the preview on the left, as large in every step. What stands under it, such as Color and Smoothness, has its width
+  and no more. Beside it the title, a sentence or two on what there is to do, and the controls. At the bottom a bar, with the way back on the left and the
+  way on at the right. All of this ends on the same two lines, left and right (`.wide`), which are 1240 px apart at the most.
 - **Cards** are white, without an edge. What can be chosen has a hairline, and a blue edge once it is chosen; a scene or an idea that is open has the blue edge too.
 - **Notes**: pale blue with a sign for what helps, pale red for what went wrong.
 - **Colours.** `gray-1` (`#eff1f5`) is the ground, `gray-3` a hairline, `gray-6` the edge of a field, `gray-7` (`#545b69`) the second text and `gray-9`
