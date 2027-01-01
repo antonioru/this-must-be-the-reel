@@ -21,7 +21,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: page
-          path: apps/ui/reel_ui/dist
+          path: server/dist
 
       - name: The editor opens, as the plugin opens it
         run: | # spaces and an accent on purpose: the folders of real people have them
@@ -56,7 +56,7 @@ jobs:
 
       - name: The ffmpeg that is fetched for this system
         run: |
-          [ -d "$DATA/ffmpeg" ] || "$PY" -c "import pathlib, sys; from reel_ui import ffmpeg; ffmpeg._fetch(pathlib.Path(sys.argv[1]))" "$DATA/ffmpeg"
+          [ -d "$DATA/ffmpeg" ] || "$PY" -c "import pathlib, sys; from server import install_ffmpeg; install_ffmpeg._fetch(pathlib.Path(sys.argv[1]))" "$DATA/ffmpeg"
           echo "$DATA/ffmpeg" >> "$GITHUB_PATH"
           # and for the next steps: the uv that start.sh fetched, on the environment that it made
           echo "$DATA"/uv-* >> "$GITHUB_PATH"
@@ -94,14 +94,14 @@ jobs:
           reel render --project voice --1080
           ffprobe -v error -show_entries stream=codec_name,width,height,duration -of compact "$REEL_HOME/projects/voice/exports/reel-1080.mp4"
           grep -i editor "$REEL_HOME/projects/voice/exports/reel-1080.srt"
-          "$PY" -c "import numpy as np; from reel_pipeline import cover; print(cover._person(np.zeros((640, 360, 3), np.uint8)).shape)"
+          "$PY" -c "import numpy as np; from engine.creative import cover; print(cover._person(np.zeros((640, 360, 3), np.uint8)).shape)"
 
   page:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: apps/ui/web
+        working-directory: ui
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes pnpm@12 install --frozen-lockfile
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@v7 # for the other two jobs: what people get is what was tested
         with:
           name: page
-          path: apps/ui/reel_ui/dist
+          path: server/dist
           if-no-files-found: error
 
   release: # when plugin.json on main has a version that is not out yet. README.md and docs/marketplace.json lead to the newest one's zip
@@ -127,15 +127,15 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: page
-          path: apps/ui/reel_ui/dist
+          path: server/dist
       - run: |
           tag=v$(jq -r .version .claude-plugin/plugin.json)
           if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is out already"; exit; fi
           zip=$RUNNER_TEMP/this-must-be-the-reel.zip
-          git add --force apps/ui/reel_ui/dist # `git archive` takes only what git knows
+          git add --force server/dist # `git archive` takes only what git knows
           git archive --format=zip -o "$zip" "$(git write-tree)"
           unzip -q "$zip" -d "$RUNNER_TEMP/unpacked"
-          ls "$RUNNER_TEMP/unpacked/apps/ui/reel_ui/dist/index.html" # no release without the page
+          ls "$RUNNER_TEMP/unpacked/server/dist/index.html" # no release without the page
           claude() { npx --yes @anthropic-ai/claude-code "$@"; }
           claude plugin validate "$RUNNER_TEMP/unpacked" --strict
           claude plugin install this-must-be-the-reel --marketplace "$RUNNER_TEMP/unpacked"

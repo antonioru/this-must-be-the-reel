@@ -4,27 +4,28 @@ Everything that two parts touch is defined here, once, in numbered sections (C1 
 The texts a user reads are in [ux.md](ux.md) ("Errors", by code). What each part is for is in [project-architecture.md](project-architecture.md).
 
 The page has no chat, and the app starts no Claude: all of that is done by the Claude of the conversation that opened the page
-([how](../apps/ui/README.md#claude-and-the-page)).
+([how](../server/README.md#claude-and-the-page)).
 
 ## C1. Rules for all of it
 
 - Every command without `--project` writes the same files with the same content as before there were projects. New files only with `--project`.
 - The recording is only read. No command copies, touches or renames it. (`creative run` reads it in place too.)
-- `apps/ui` never imports `reel_pipeline`, and the reverse. The server runs the pipeline as `[sys.executable, "-m", "reel_pipeline", …]`.
-  (The caption font lookup by `find_spec` stays.) What both need is in `packages/ir`.
-- JSON files are written with `reel_ir.save` (temporary file, then rename). Models are `extra="forbid"`.
+- `server` never imports `engine`, and the reverse. The server runs the engine as `[sys.executable, "-m", "engine", …]`.
+  (The caption font lookup by `find_spec` stays.) What both need is in `shared`.
+- JSON files are written with `shared.save` (temporary file, then rename). Models are `extra="forbid"`.
 - Python dependencies: none added. Node: `react`, `react-dom`, `vite`, `typescript`, `vitest`, and `@types/react`, `@types/react-dom`
   (types only: TypeScript cannot check React without them; nothing of them ships).
-- `.claude/skills/creative-analysis/` keeps `SKILL.md`, `hand.py`, `hand_examples.py` and `hand_examples.png` together: reels' own scripts
-  import `hand.py` from that path, so its calls stay as they are. Beside them: `styles.py`, the pen of the 8-bit style, which takes the calls of
+- `engine/creative/skill/` keeps `SKILL.md`, `hand.py`, `hand_examples.py` and `hand_examples.png` together: reels' own scripts
+  import `hand.py` from that path, so its calls stay as they are. (Those of older reels have its path of before, `.claude/skills/creative-analysis`.)
+  Beside them: `styles.py`, the pen of the 8-bit style, which takes the calls of
   `hand.py`'s, and `style_8-bit.jpg`.
 
 ## C2. Where things are
 
-`reel_ir` gives:
+`shared` gives:
 
 ```python
-ROOT = Path(__file__).resolve().parents[3]                        # the repository
+ROOT = Path(__file__).resolve().parents[1]                        # the repository
 def projects_dir() -> Path: ...   # $REEL_PROJECTS_DIR (tests), else "projects" in $REEL_HOME (the plugin's: Movies/Reels), else in ROOT; absolute
 def library_dir() -> Path: ...    # the same, with $REEL_LIBRARY_DIR and "library"
 def input_dir() -> Path: ...      # the same, with $REEL_INPUT_DIR and "input"
@@ -54,21 +55,21 @@ projects/                        git-ignored
       report.json                C8
       removed.json               C8
       asks.json                  C8, as Claude wrote it
-      links.json                 `reel_ir.Links`: the news that the user wants on screen, and why one is not
+      links.json                 `shared.Links`: the news that the user wants on screen, and why one is not
       history/<stamp>/           overlays.json, sfx.json, report.json as they were before a run replaced them
     jobs/<kind>.json  <kind>.log   C6
     exports/
       reel.mp4 .srt .captions.md               the preview (720×1280): each replaces the last
       reel-4k-<stamp>.mp4 .srt .captions.md .jpg    an export, with its cover; `reel-1080-<stamp>…` the small one
     cover/
-      cover.json cover.jpg       `reel_ir.Cover`, and its picture; any .svg or .png here is a sticker for it
+      cover.json cover.jpg       `shared.Cover`, and its picture; any .svg or .png here is a sticker for it
 ```
 
-**The work folder**, `desk_dir()/work-…/`: the helper of Claude makes the ideas there. Its names are in `reel_ir/paths.py`.
+**The work folder**, `desk_dir()/work-…/`: the helper of Claude makes the ideas there. Its names are in `shared/paths.py`.
 
 | Name | Written by | Content |
 |---|---|---|
-| `in-use` | `reel creative run` | Nothing. The run holds it until it ends (`system.making`). A folder that nobody holds is from a run that was stopped. |
+| `in-use` | `reel creative run` | Nothing. The run holds it until it ends (`os_differences.making`). A folder that nobody holds is from a run that was stopped. |
 | `begin.md` | `reel creative run` | What to do. It comes last, when the folder is complete. |
 | `sign` | the server | What the last request of the helper was about. |
 | `in-<n>.json` | the server | `{summary}`: what the helper hands in. `n` starts at 0. |
@@ -77,7 +78,7 @@ projects/                        git-ignored
 `<stamp>` is local time, `YYYYMMDD-HHMMSS`. A terminal's `reel render --project P --4k` without `--out` writes `exports/reel-4k.mp4`;
 exports are listed by the pattern `reel-(4k|1080)(-<stamp>)?.mp4`.
 
-## C3. `project.json`: `reel_ir.Project`
+## C3. `project.json`: `shared.Project`
 
 ```python
 class Recording(Model):
@@ -142,7 +143,7 @@ type Made = { slug: string; folder: string }                          // without
 `ok` is about the recording and the room; `models: false` is separate, and about the models that every video needs: each language has its own answer (C10). `needed_bytes` = 1 GB. Codes: `no_file not_video no_picture no_sound no_ffmpeg
 no_room bad_script script_type`.
 
-**Every pipeline command** turns SIGTERM into `SystemExit(143)`, so that `finally` and temporary folders are cleaned up when it is stopped.
+**Every engine command** turns SIGTERM into `SystemExit(143)`, so that `finally` and temporary folders are cleaned up when it is stopped.
 
 ## C5. Progress lines
 
@@ -170,17 +171,17 @@ A cached stage still logs its step. Steps are logged with and without `--project
 ## C6. Jobs
 
 - **Kinds**: `models analyze creative check sfx render export`. `render` is the page's Preview. `sfx` has no button in the page.
-- **One at a time on the machine**, also between two servers: the runner holds `projects_dir()/.lock` (`reel_ir.system.take`: `flock`, and on Windows an open file that
-  nobody else may write), writes `{"project", "name", "kind", "pid", "started"}` into it and passes the descriptor to the job (`system.start`), then closes
+- **One at a time on the machine**, also between two servers: the runner holds `projects_dir()/.lock` (`shared.os_differences.take`: `flock`, and on Windows an open file that
+  nobody else may write), writes `{"project", "name", "kind", "pid", "started"}` into it and passes the descriptor to the job (`os_differences.start`), then closes
   its own copy. The lock is free when the job's process has ended, whatever happened to the server. Not free: 409 `busy`.
-- A job is started by `system.start`, in a group of its own, stdin `/dev/null`, stdout and stderr to `jobs/<kind>.log` (truncated).
-- **Stop** (`system.end`): SIGTERM to the process group, SIGKILL after 10 s; on Windows, which cannot ask, `taskkill /T /F`. Never by a pid whose lock is free.
+- A job is started by `os_differences.start`, in a group of its own, stdin `/dev/null`, stdout and stderr to `jobs/<kind>.log` (truncated).
+- **Stop** (`os_differences.end`): SIGTERM to the process group, SIGKILL after 10 s; on Windows, which cannot ask, `taskkill /T /F`. Never by a pid whose lock is free.
 - **Server's end** (Ctrl+C, SIGTERM): it stops the running job, whose state becomes `interrupted`.
 - **States**: `idle` (never run) `running` `done` `failed` `stopped` `interrupted`. On disk `jobs/<kind>.json`; a `running` one is read as `interrupted` when the
   lock is free or names another job.
 - **Commands and options.** Values only from these lists; anything else is 400.
 
-| kind | command, after `python -m reel_pipeline` | options in the body |
+| kind | command, after `python -m engine` | options in the body |
 |---|---|---|
 | `models` | `download-models --language L` | `language`: **en**, or any other of `Language` |
 | `analyze` | `analyze --project P` | |
@@ -225,10 +226,10 @@ job is `interrupted`.
   Neither ever changes, moves or drops a `user` entry.
 - The page sends every field of an entry, defaults written out, as the server's answers have them. Adding a field to an entry's model changes every key: do it only when there is no other way.
 - `Keep` sets `user`. Changing an entry sets `user`. `Remove` moves the entry to `removed.json`.
-- `reel_ir.entry_key(e) -> str`: the first 12 hex digits of the SHA-1 of `e.model_dump_json(exclude={"by", "note"}, exclude_none=True)`. It names the entry
+- `shared.entry_key(e) -> str`: the first 12 hex digits of the SHA-1 of `e.model_dump_json(exclude={"by", "note"}, exclude_none=True)`. It names the entry
   in every file and route, and its frames. Two identical entries share a key: a list then acts on the first. The page never computes it.
 
-## C8. The creative files (`reel_ir`)
+## C8. The creative files (`shared`)
 
 ```python
 class Refused(Model):  key: str; name: str; error: str
@@ -273,7 +274,7 @@ one of `creative`, `sfx`, `analyze` runs on that project. `check.json`: `creativ
 - **Licence of a sound in a reel**, first that applies: `credits.json` (the user's word); made for the reel (its name is not in the library, and a script of `make/` or the report names it) →
   none needed; the `credit` of `analysis/sounds.json` naming `CC0` → none needed, `CC BY` → that text; else unknown.
 - **A meme counts as used** when another project's `edit/overlays.json`, or one of `ROOT/output/edit*/overlays.json`, names `overlays/<stem>.*` or
-  `overlays/<stem>-….*` for a file `<stem>` of `library/memes/`. Worked out when asked, stored nowhere: `reel_ir.memes_used(but: Path | None) -> dict[str, list[str]]`
+  `overlays/<stem>-….*` for a file `<stem>` of `library/memes/`. Worked out when asked, stored nowhere: `shared.memes_used(but: Path | None) -> dict[str, list[str]]`
   (library file → where). The brief lists it, the check warns, the page shows it. It cannot know of memes used outside this repository.
 
 ## C10. Routes
@@ -339,7 +340,7 @@ type Card = { slug: string; name: string; duration_s: number; changed_at: string
 type Detail = Card & { single: boolean; script: "given" | "generated" | "none"; language: string; language_sure: boolean; recording: { path: string; width: number; height: number; fps: number };
   summary: { scenes: number; takes: number; left_out: number; analysed_at: string } | null };   // null: no scenes.json, or none that can be read. The page then analyses the reel
 type Told = { id: string } & ({ do: "look" } | { do: "reload"; reel: string } | { do: "open"; reel: string; stage: Stage }
-  | { do: "make"; reel: string; stage: "scenes" | "creative"; changes: (SceneChange | CreativeChange)[] });      // the changes: in types.ts, as ask.py has them
+  | { do: "make"; reel: string; stage: "scenes" | "creative"; changes: (SceneChange | CreativeChange)[] });      // the changes: in types.ts, as claude_requests.py has them
 type Said = { id: string; reel: string | null; stage: Stage | null; about: { at?: number; scene?: string; key?: string }; wrong: string | null };
 type Links = { links: { url: string; why: string | null }[]; asked: boolean };   // asked: they are wanted now, and some are not there yet
 type Script = { text: string; source: "given" | "generated" | "none" };
@@ -360,7 +361,7 @@ type Exports = { open: OpenItem[]; exports: Export[]; preview: Export | null; cr
 `Overlay`, `SoundEffect`, `Scenes`, `Cut`, `Color`, `Sound`, `Check`, `Report`, `Refused` in TypeScript mirror the Pydantic models field for field.
 
 Settled: `summary.takes` does not count the left-out ones; `Amount.seconds` is the reel's length; the keys of `memes_used` are plain file names, its values a reel's name or `output/<edit>`;
-`apps/ui/tests/test_fixtures.py` says which fixture answers which route (`ROUTES`) and has `same_shape(real, example)`, which raises and names the place.
+`tests/server/test_fixtures.py` says which fixture answers which route (`ROUTES`) and has `same_shape(real, example)`, which raises and names the place.
 
 ## C11. The stages' states
 
@@ -391,11 +392,11 @@ page." Its job state is `<E's parent>/jobs/`. `reel-ui` with neither option serv
 
 ## C12. Tests both sides hold to
 
-`apps/ui/tests/fixtures/api/<name>.json`: one example answer per route of C10 (written by hand, with nothing private in it). They are the contract in
+`tests/server/fixtures/api/<name>.json`: one example answer per route of C10 (written by hand, with nothing private in it). They are the contract in
 executable form:
 - the server's tests compare the **shape** of each real answer with its fixture (same keys, same JSON types, recursively; `null` matches anything);
-- `web/src/types.test.ts` type-checks the fixtures against `types.ts` (as literals generated from the files: an imported JSON has its strings widened), and the page runs on them with `pnpm mock` (a Vite plugin in
-  `web/mock.ts`, about 40 lines, answering `/api/…` from the fixtures, with `?job=running|failed|done` to try states).
+- `ui/src/types.test.ts` type-checks the fixtures against `types.ts` (as literals generated from the files: an imported JSON has its strings widened), and the page runs on them with `pnpm mock` (a Vite plugin in
+  `ui/mock.ts`, about 40 lines, answering `/api/…` from the fixtures, with `?job=running|failed|done` to try states).
 
 So the page is built and tested without the server, and the server without the page. A change to a fixture is a change to the contract.
 

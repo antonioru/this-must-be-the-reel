@@ -105,12 +105,15 @@ if ($open) {
 $env:REEL_DATA = $data
 $env:PYTHONUTF8 = '1'
 $ffmpeg = Join-Path $data 'ffmpeg'
-if (Test-Path -LiteralPath $ffmpeg) { $env:PATH = "$ffmpeg;$env:PATH" } # reel_ui/ffmpeg.py fetched it
-$what = 'reel_ui'
+if (Test-Path -LiteralPath $ffmpeg) { $env:PATH = "$ffmpeg;$env:PATH" } # server/install_ffmpeg.py fetched it
+$what = 'server'
 if ($more.Count -and $more[0] -eq 'reel') {
-    $what = 'reel_pipeline'
+    $what = 'engine'
     $more = @($more | Select-Object -Skip 1)
 }
+if ($open -and (Test-Path -LiteralPath (Join-Path $venv 'Lib\site-packages\reel_ui.pth'))) { # as they were called until version 0.1.2
+    $what = @{ server = 'reel_ui'; engine = 'reel_pipeline' }[$what]
+}
 $global:LASTEXITCODE = 1 # as before uv: when Python cannot start, that is an error too
-& $python -m $what @more
+& $python -P -m $what @more # -P: start.sh says why
 exit $LASTEXITCODE

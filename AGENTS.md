@@ -10,9 +10,11 @@ page, and the Claude of the conversation helps.
 | Folder | Content |
 |---|---|
 | `.claude-plugin/`, `skills/`, `agents/`, `start.sh`, `start.ps1` | the plugin |
-| `apps/ui/` | the server (`reel_ui`) and the page (`web/`) |
-| `apps/pipeline/` | the engine that makes the video (`reel_pipeline`) |
-| `packages/ir/` | the file formats that the two apps share (`reel_ir`) |
+| `ui/` | the page (React) |
+| `server/` | the local server of the page |
+| `engine/` | all work on the video |
+| `shared/` | what the server and the engine both use, for example the file formats |
+| `tests/` | the tests of `engine/`, `server/` and `shared/` |
 | `docs/` | the documents for contributors |
 
 ## Architecture
@@ -41,7 +43,7 @@ This command installs Python 3.13, all packages and the development tools in `.v
 The built page is not in git. To build it, you need Node 22.18 or later and [pnpm](https://pnpm.io):
 
 ```bash
-cd apps/ui/web && pnpm install && pnpm build
+cd ui && pnpm install && pnpm build
 ```
 
 Without this step, the editor opens with no page. Do it again each time that you pull a change of the page.
@@ -53,7 +55,7 @@ Linux without a desktop also needs `libGL.so.1`, `libxcb.so.1` and `libgthread-2
 ```bash
 ./start.sh                      # the editor, as a user gets it. On Windows: .\start.ps1
 uv run reel-ui --port 8766      # the same editor, without the installation
-uv run reel --help              # the commands of the pipeline
+uv run reel --help              # the commands of the engine
 ```
 
 - `start.sh` removes the development tools from `.venv/`, because users do not need them. `uv run` installs them again.
@@ -78,15 +80,15 @@ Run these commands after each change. All of them must pass.
 
 ```bash
 uv run pytest                                  # all tests: 4 minutes. They need no video, no network and no Claude
-uv run pytest apps/ui/tests/test_jobs.py       # one file
-uv run python packages/ir/tests/as_windows.py apps/ui/tests/test_jobs.py    # one file, as if on Windows
+uv run pytest tests/server/test_jobs.py        # one file
+uv run python tests/as_windows.py tests/server/test_jobs.py    # one file, as if on Windows
 ```
 
-Run these commands in `apps/ui/web/`:
+Run these commands in `ui/`:
 
 ```bash
-pnpm test                                      # after each change. Some of these tests read files of the pipeline
-pnpm build                                     # after a change of the page. It writes apps/ui/reel_ui/dist/, which is not in git
+pnpm test                                      # after each change. Some of these tests read files of the engine
+pnpm build                                     # after a change of the page. It writes server/dist/, which is not in git
 ```
 
 After a change of the plugin part, also do the steps in [Test and validate](docs/claude-plugin-best-practices.md#9-test-and-validate).
@@ -98,7 +100,7 @@ After a change of the plugin part, also do the steps in [Test and validate](docs
   Invent the examples.
 - Make each change of `start.sh` also in `start.ps1`. The project must operate on macOS, Windows and Linux.
 - Do not start Claude from the code.
-- Do not edit `apps/ui/reel_ui/dist/` by hand.
+- Do not edit `server/dist/` by hand.
 - Do not add a dependency or a tool without a clear reason.
 - Keep the comments that start with `ponytail:`. They mark a simple solution, its limit and the next step.
 - When you add a file that only developers need, add it to [`.gitattributes`](.gitattributes). It then stays out of the plugin.

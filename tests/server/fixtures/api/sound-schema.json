@@ -1,0 +1,168 @@
+{
+ "additionalProperties": false,
+ "description": "The sound of the voice (output/edit/sound.json), from the EQ to the level of the reel.\n\nThe analysis proposes it for each recording, to make the voice sound like the reference reels'\n(engine.analysis.voice_sound); the page changes it. Applied to the whole reel in this order: a\nhigh-pass, a low shelf, a peaking band and a high shelf (ffmpeg's highpass, lowshelf, equalizer\nand highshelf: the RBJ cookbook filters, which browsers' BiquadFilterNode computes the same\nway), a gate that turns down what is quieter than `gate_threshold` by up to `gate_range`\n(ffmpeg's agate, GATE), ffmpeg's compressor (acompressor: RMS detection, a 9 dB soft knee), one\ngain that brings the reel to `loudness`, and a limiter that keeps the peaks under -1.5 dBFS.\nThe defaults leave the voice as recorded, but for its level.",
+ "properties": {
+  "by": {
+   "default": "auto",
+   "description": "auto: the analysis's proposal; user: saved in the page",
+   "enum": [
+    "auto",
+    "user"
+   ],
+   "title": "By",
+   "type": "string"
+  },
+  "highpass": {
+   "default": 20,
+   "description": "Cuts what is below (20 Hz: nothing you can hear)",
+   "log": true,
+   "maximum": 300,
+   "minimum": 20,
+   "title": "high-pass",
+   "type": "number",
+   "unit": "Hz"
+  },
+  "low_freq": {
+   "default": 200,
+   "description": "Boosts or cuts what is below",
+   "log": true,
+   "maximum": 1000,
+   "minimum": 50,
+   "title": "low shelf",
+   "type": "number",
+   "unit": "Hz"
+  },
+  "low_gain": {
+   "default": 0,
+   "description": "The low shelf's boost (below 0: cut)",
+   "log": false,
+   "maximum": 12,
+   "minimum": -12,
+   "title": "low gain",
+   "type": "number",
+   "unit": "dB"
+  },
+  "mid_freq": {
+   "default": 3000,
+   "description": "The middle of the peaking band",
+   "log": true,
+   "maximum": 12000,
+   "minimum": 100,
+   "title": "band",
+   "type": "number",
+   "unit": "Hz"
+  },
+  "mid_gain": {
+   "default": 0,
+   "description": "The band's boost (below 0: cut)",
+   "log": false,
+   "maximum": 12,
+   "minimum": -12,
+   "title": "band gain",
+   "type": "number",
+   "unit": "dB"
+  },
+  "mid_q": {
+   "default": 1,
+   "description": "How narrow the band is: 1.4 spans an octave",
+   "log": true,
+   "maximum": 8,
+   "minimum": 0.3,
+   "title": "band Q",
+   "type": "number",
+   "unit": ""
+  },
+  "high_freq": {
+   "default": 6000,
+   "description": "Boosts or cuts what is above",
+   "log": true,
+   "maximum": 16000,
+   "minimum": 1000,
+   "title": "high shelf",
+   "type": "number",
+   "unit": "Hz"
+  },
+  "high_gain": {
+   "default": 0,
+   "description": "The high shelf's boost (below 0: cut)",
+   "log": false,
+   "maximum": 12,
+   "minimum": -12,
+   "title": "high gain",
+   "type": "number",
+   "unit": "dB"
+  },
+  "gate_threshold": {
+   "default": -70,
+   "description": "The gate turns down what is quieter: the room and the noises between words",
+   "log": false,
+   "maximum": -30,
+   "minimum": -90,
+   "title": "gate",
+   "type": "number",
+   "unit": "dBFS"
+  },
+  "gate_range": {
+   "default": 0,
+   "description": "How far down the gate turns it (0: no gate)",
+   "log": false,
+   "maximum": 0,
+   "minimum": -40,
+   "title": "gate range",
+   "type": "number",
+   "unit": "dB"
+  },
+  "threshold": {
+   "default": -30,
+   "description": "The compressor turns down what is louder",
+   "log": false,
+   "maximum": 0,
+   "minimum": -60,
+   "title": "compressor",
+   "type": "number",
+   "unit": "dBFS"
+  },
+  "ratio": {
+   "default": 1,
+   "description": "2: what is 2 dB over the threshold comes out 1 dB over; 1: no compression",
+   "log": true,
+   "maximum": 20,
+   "minimum": 1,
+   "title": "ratio",
+   "type": "number",
+   "unit": ":1"
+  },
+  "attack": {
+   "default": 20,
+   "description": "How fast the compressor turns down",
+   "log": true,
+   "maximum": 200,
+   "minimum": 1,
+   "title": "attack",
+   "type": "number",
+   "unit": "ms"
+  },
+  "release": {
+   "default": 250,
+   "description": "How fast it lets go",
+   "log": true,
+   "maximum": 2000,
+   "minimum": 10,
+   "title": "release",
+   "type": "number",
+   "unit": "ms"
+  },
+  "loudness": {
+   "default": -15.5,
+   "description": "The level of the whole reel (the references: -15.5)",
+   "log": false,
+   "maximum": -6,
+   "minimum": -30,
+   "title": "loudness",
+   "type": "number",
+   "unit": "LUFS"
+  }
+ },
+ "title": "Sound",
+ "type": "object"
+}

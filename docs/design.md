@@ -1,7 +1,7 @@
 # Design: daylight through glass
 
 For whoever works on the page. [ux.md](ux.md) owns the flow, the words and the errors; this file owns how it looks. The values are in
-`apps/ui/web/src/styles.css`, and nowhere else; `src/look.test.ts` checks that they can be read.
+`ui/src/styles.css`, and nowhere else; `src/look.test.ts` checks that they can be read.
 
 ## The direction
 
@@ -52,7 +52,7 @@ warmer grey in 2026; here the blue stays very pale).
 - **Type.** The system's own sans-serif, in three weights: 400, 500, 600. A page's one title (`Title`) is 30 to 44 px in 500, drawn closer
   by 3 %, in two tones: ink, and the last line in `--blue`. Geist ExtraBold is loaded for the captions in the preview and nothing else.
 - **Icons** (`src/art/*.svg`): written by hand on a 48 px grid, lines of 2 px in navy, one accent in the sunset, on small white tiles. The
-  small signs on buttons are `ui/Icon.tsx`. Only the wand of the Creative step is of another kind: it is a sample of how a reel's icons will
+  small signs on buttons are `components/Icon.tsx`. Only the wand of the Creative step is of another kind: it is a sample of how a reel's icons will
   look, one for each style, drawn by `art/draw.py` with the pens of the creative-analysis skill.
 - **Buttons.** `.big` is the page's one next step or its one action (Export has two, one a card). `.pill` for what else matters, `.small`
   inside cards, `.dark` (navy) where something must stand out without the sunset: Choose a video, a dialog's main choice. `.quiet`
@@ -126,7 +126,7 @@ a field, the browser's own bars, the video and its sound in Safari, and choosing
 720 px, with the video beside the list and the bar at the bottom. That is the size to look at first.
 
 **A phone cannot open the app yet.** `reel-ui` listens on 127.0.0.1 and refuses every other address, by design
-([README](../apps/ui/README.md), "Security"). The page is ready for a phone; whether the server should answer one, on the same Wi-Fi
+([README](../server/README.md), "Security"). The page is ready for a phone; whether the server should answer one, on the same Wi-Fi
 or otherwise, is a decision about who may reach the recordings, and it is not taken here.
 
 ## Movement

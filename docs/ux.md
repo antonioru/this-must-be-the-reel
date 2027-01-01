@@ -101,7 +101,7 @@ window, and its lists scroll.
 ## Errors
 
 Sentences, with what to do. The server and the commands send exactly these, by code; `{…}` is filled in. Developers: do not write a
-second version elsewhere. In the code, `PROBLEMS` (`reel_ir`) has those about a recording or a script, and `TEXT` (`reel_ui/base.py`) those of the server.
+second version elsewhere. In the code, `PROBLEMS` (`shared`) has those about a recording or a script, and `TEXT` (`server/errors.py`) those of the server.
 
 | code | text |
 |---|---|
@@ -131,7 +131,7 @@ second version elsewhere. In the code, `PROBLEMS` (`reel_ir`) has those about a 
 | `nothing_left` | At least one scene has to stay in the video. |
 | `library_type` | {name} does not work here. Use {types}. |
 | `too_large` | {name} is too large ({size}; at most {most}). |
-| `no_page` | This copy of the editor has no page. Get the complete one, as https://github.com/antonioru/this-must-be-the-reel says, or build the page in a terminal: cd apps/ui/web && pnpm install && pnpm build |
+| `no_page` | This copy of the editor has no page. Get the complete one, as https://github.com/antonioru/this-must-be-the-reel says, or build the page in a terminal: cd ui && pnpm install && pnpm build |
 | `offline` | The app is not answering. Ask Claude to open it again, then try once more. |
 
 These are for Claude to read, in the conversation, and never on the page:
