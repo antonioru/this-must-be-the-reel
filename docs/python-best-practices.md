@@ -11,20 +11,24 @@ Related documents: [project architecture](project-architecture.md), [Claude plug
 
 - Put code in the package that has that job. [Project architecture](project-architecture.md) has the list.
 - Give each module one subject. The first line of its docstring says which. When you need the word "and", think about two modules.
-- Import in one direction only. `reel_pipeline` and `reel_ui` import `reel_ir`. They never import each other.
-- Put tests in the `tests/` folder of the package that they examine, not in the package.
-- Declare each dependency in the `pyproject.toml` file of the package that imports it.
+- Give a module a name that says what it does: `match_script.py`, not `align.py`.
+- Import in one direction only. `engine` and `server` import `shared`. They never import each other.
+- Import a module of the same folder with a dot. Import a module of a different folder with its full name:
 
-```toml
-[project]
-name = "reel-ui"
-dependencies = ["pydantic>=2.14,<3", "reel-ir"]
+```python
+from engine import ffmpeg
+from engine.analysis import loudness
+
+from . import voice_sound
 ```
 
-The project is a uv workspace: three packages, one lock file, one environment. We use the flat layout (`apps/ui/reel_ui/`), not `src/`. The
-`src/` layout prevents an import of files that are not installed. Here uv always installs the packages, so an extra folder has no benefit.
+- Put a test in `tests/`, in the folder with the name of its package.
+- Declare each dependency in [`pyproject.toml`](../pyproject.toml).
 
-Sources: [uv workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/),
+The project is one uv project with three packages. We use the flat layout (`server/`), not `src/`. The `src/` layout prevents an import of files
+that are not installed. Here uv always installs the packages, so an extra folder has no benefit.
+
+Sources: [PEP 8, imports](https://peps.python.org/pep-0008/#imports), [uv build backend](https://docs.astral.sh/uv/concepts/build-backend/),
 [src layout and flat layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/).
 
 ## 2. Names
@@ -108,18 +112,19 @@ Sources: [PEP 257](https://peps.python.org/pep-0257/), [PEP 8](https://peps.pyth
 
 ## 6. Data and configuration
 
-- Describe each file that the apps exchange as a Pydantic model in `reel_ir`. Do not read a value from a plain `dict` when a model exists.
+- Describe each file that the server and the engine exchange as a Pydantic model in `shared`. Do not read a value from a plain `dict` when a model exists.
 - Models refuse unknown fields. This finds a spelling error in a file that a person or Claude wrote.
-- Write a file with `reel_ir.save`. It writes a complete new file, then replaces the old one. Read a file that can be missing with
-  `reel_ir.read`.
-- Put the settings of the analysis in `reel_pipeline/config.py`. Do not put a number in the middle of a function. Give it a name, a unit and a
+- Write a file with `shared.save`. It writes a complete new file, then replaces the old one. Read a file with `shared.load`, or with
+  `shared.read` when it can be missing. For a text use `shared.save_text`, and for what a program or a library writes `shared.writing`.
+- Put the settings of the analysis in `engine/config.py`. Do not put a number in the middle of a function. Give it a name, a unit and a
   reason. A name that ends with `_S` is in seconds:
 
 ```python
 MIN_SAVE_S = 0.12  # a cut must save at least this much time
 ```
 
-- Read a folder from the functions in `reel_ir.paths`. They know the environment variables, such as `REEL_HOME`.
+- Read a folder from the functions in `shared.paths`. They know the environment variables, such as `REEL_HOME`.
+  Get the files of one reel from `shared.Reel`.
 - Do not write a password, a key or a personal path in the code.
 
 Source: [Pydantic models](https://pydantic.dev/docs/validation/latest/concepts/models/).
@@ -127,7 +132,7 @@ Source: [Pydantic models](https://pydantic.dev/docs/validation/latest/concepts/m
 ## 7. Dependencies
 
 - Use the standard library first. Then use a package that is already in the project. Add a new package only when the two cannot do the work.
-- Add a package with uv, to the package that imports it: `uv add --package reel-pipeline NAME`.
+- Add a package with uv: `uv add NAME`.
 - Add a development tool to the `dev` group: `uv add --dev NAME`. Users do not get this group.
 - `uv.lock` has the exact versions. Commit it with `pyproject.toml`. Do not write the versions in a second place.
 - Do an upgrade on purpose, one package at a time: `uv lock --upgrade-package NAME`. Then run all checks.
@@ -159,7 +164,7 @@ Source: [errors and exceptions](https://docs.python.org/3/tutorial/errors.html).
 - Use the log for progress and warnings. Use `print` only for the result of a command.
 - Set up the log only in the program (`__main__.py`), not in a module.
 - **Project rule:** the page reads some lines of the log to show the progress, for example `step asr 4/7`. Before you change a log text, find it in
-  `apps/ui/`.
+  `server/`.
 
 Source: [logging how-to](https://docs.python.org/3/howto/logging.html).
 
@@ -173,7 +178,17 @@ subprocess.run(["ffprobe", "-v", "error", str(video)], check=True, capture_outpu
 ```
 
 - Set `check=True`, or examine `returncode` yourself.
-- **Project rule:** the code must operate on macOS, Windows and Linux. Put a difference between the systems in `reel_ir/system.py`.
+- **Project rule:** in the engine, run FFmpeg and ffprobe with `ffmpeg.run`. It gives the output, or the error that `__main__.py` puts into words.
+  Write the options that belong together in one line, as a group:
+
+```python
+data = ffmpeg.run(
+    *("ffmpeg", "-v", "error", "-i", str(video), "-map", "0:a:0"),
+    *("-af", "atempo=1.1", "-f", "f32le", "-"),
+).stdout
+```
+
+- **Project rule:** the code must operate on macOS, Windows and Linux. Put a difference between the systems in `shared/os_differences.py`.
 
 Sources: [pathlib](https://docs.python.org/3/library/pathlib.html), [subprocess](https://docs.python.org/3/library/subprocess.html).
 

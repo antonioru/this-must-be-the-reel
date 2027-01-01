@@ -2,8 +2,8 @@
 # Opens the reel editor in the browser, and sets it up first when it is not.
 #
 #   ./start.sh [--data DIR] [options of reel-ui, such as --port 8766]
-#   ./start.sh [--data DIR] reel COMMAND …       a command of the pipeline (apps/pipeline/README.md)
-#   ./start.sh [--data DIR] tell WORD            what Claude says to the editor that is open (apps/ui/reel_ui/tell.py)
+#   ./start.sh [--data DIR] reel COMMAND …       a command of the engine (engine/README.md)
+#   ./start.sh [--data DIR] tell WORD            what Claude says to the editor that is open (server/tell.py)
 #
 # --data: how the plugin starts it. What it fetches goes to DIR (Python, the packages, ffmpeg, the models), which an update keeps and an
 # uninstall deletes. So the user's videos are never in it: they are in Movies/Reels. Without --data everything is in this folder.
@@ -72,13 +72,17 @@ export UV_NO_DEV=1 # the tools of developers (pytest, ruff, mypy) are not for us
 # time: when that launcher is gone, the environment is made again, from what is fetched already. While it is at work, uv waits for it, in
 # --check already: so the file is looked at after that
 # ponytail: another program can have that number by now. Then only a later start repairs it
-half=$data/.half todo= open=
+half=$data/.half todo= open= server=server engine=engine
 UV_PYTHON_DOWNLOADS=never "$uv" sync --check --quiet --frozen --project "$here" > /dev/null 2>&1 || todo=yes
 who=$(cat "$half" 2>/dev/null) && todo=yes || who=nobody
 # after an update, the editor of before can still be open: then nothing changes under it, and its own code, below, shows its page again.
 # ps can write an accent in another way, and a home folder can have one: so this looks for the part of the path after the last accent
 if [ "$todo" ] && [ -x "$env/bin/python" ] && ! kill -0 "$who" 2>/dev/null; then
-  case $(ps xwwo command= 2>/dev/null) in *"$(LC_ALL=C; echo "${env##*[! -~]}")/bin/python -m reel_ui"*) open=yes ;; esac
+  python=$(LC_ALL=C; echo "${env##*[! -~]}")/bin/python
+  case $(ps xwwo command= 2>/dev/null) in
+    *"$python -P -m server"*) open=yes ;;
+    *"$python -m reel_ui"*) open=yes server=reel_ui engine=reel_pipeline ;; # as they were called until version 0.1.2
+  esac
 fi
 if [ "$open" ]; then
   echo "The editor is open already, as it was before its update. The new one starts after you have quit Claude and opened it again."
@@ -92,7 +96,8 @@ elif [ "$todo" ]; then
 fi
 
 export REEL_DATA="$data" PYTHONUTF8=1
-[ ! -d "$data/ffmpeg" ] || PATH=$data/ffmpeg:$PATH # reel_ui/ffmpeg.py fetched it
-what=reel_ui
-[ "${1:-}" != reel ] || { what=reel_pipeline; shift; }
-exec "$env/bin/python" -m $what "$@"
+[ ! -d "$data/ffmpeg" ] || PATH=$data/ffmpeg:$PATH # server/install_ffmpeg.py fetched it
+what=$server
+[ "${1:-}" != reel ] || { what=$engine; shift; }
+# -P: the code that the environment was made for. Else Python takes that of this folder, which is newer while an editor of before is open
+exec "$env/bin/python" -P -m $what "$@"

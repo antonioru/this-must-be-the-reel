@@ -2,14 +2,6 @@ version = 1
 revision = 3
 requires-python = "==3.13.*"
 
-[manifest]
-members = [
-    "reel-ir",
-    "reel-pipeline",
-    "reel-ui",
-    "this-must-be-the-reel",
-]
-
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -293,57 +285,6 @@ wheels = [
 ]
 
 [[package]]
-name = "reel-ir"
-version = "1.0.0"
-source = { editable = "packages/ir" }
-dependencies = [
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.14,<3" }]
-
-[[package]]
-name = "reel-pipeline"
-version = "0.1.0"
-source = { editable = "apps/pipeline" }
-dependencies = [
-    { name = "numpy" },
-    { name = "opencv-python" },
-    { name = "pydantic" },
-    { name = "reel-ir" },
-    { name = "resvg-py" },
-    { name = "scenedetect" },
-    { name = "sherpa-onnx" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "numpy", specifier = ">=2.5" },
-    { name = "opencv-python", specifier = ">=5.1" },
-    { name = "pydantic", specifier = ">=2.14,<3" },
-    { name = "reel-ir", editable = "packages/ir" },
-    { name = "resvg-py", specifier = ">=0.5,<0.6" },
-    { name = "scenedetect", specifier = ">=0.7.4,<0.8" },
-    { name = "sherpa-onnx", specifier = ">=2.0.4" },
-]
-
-[[package]]
-name = "reel-ui"
-version = "0.1.0"
-source = { editable = "apps/ui" }
-dependencies = [
-    { name = "pydantic" },
-    { name = "reel-ir" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pydantic", specifier = ">=2.14,<3" },
-    { name = "reel-ir", editable = "packages/ir" },
-]
-
-[[package]]
 name = "resvg-py"
 version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -466,11 +407,14 @@ wheels = [
 [[package]]
 name = "this-must-be-the-reel"
 version = "0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
-    { name = "reel-ir" },
-    { name = "reel-pipeline" },
-    { name = "reel-ui" },
+    { name = "numpy" },
+    { name = "opencv-python" },
+    { name = "pydantic" },
+    { name = "resvg-py" },
+    { name = "scenedetect" },
+    { name = "sherpa-onnx" },
 ]
 
 [package.dev-dependencies]
@@ -482,9 +426,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "reel-ir", editable = "packages/ir" },
-    { name = "reel-pipeline", editable = "apps/pipeline" },
-    { name = "reel-ui", editable = "apps/ui" },
+    { name = "numpy", specifier = ">=2.5" },
+    { name = "opencv-python", specifier = ">=5.1" },
+    { name = "pydantic", specifier = ">=2.14,<3" },
+    { name = "resvg-py", specifier = ">=0.5,<0.6" },
+    { name = "scenedetect", specifier = ">=0.7.4,<0.8" },
+    { name = "sherpa-onnx", specifier = ">=2.0.4" },
 ]
 
 [package.metadata.requires-dev]

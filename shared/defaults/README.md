@@ -1,0 +1,12 @@
+# defaults: the house style
+
+What every new edit starts from. `reel analyze` copies these files into `output/edit/` when it starts
+the edit of a recording, and the page's look "Automatic" goes back to them. The render never
+reads this folder: it reads `output/edit/` only.
+
+| file | what | format |
+|---|---|---|
+| `color.json` | the house look: a colour correction, and a skin smoothing of 0.1 | `shared.Color` |
+
+To change the house look, edit `color.json` (each setting's range and meaning are in
+[shared](../README.md#colorjson)). Edits that already exist keep their own colour.

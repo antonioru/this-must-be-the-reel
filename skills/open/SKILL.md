@@ -147,7 +147,7 @@ protection off is for them alone to decide: never do it for them, nor advise it.
 - If the editor misses `projects/<name>/analysis/recording.mp4`: that is a copy the app made of a phone's video, and not their own file. If they cannot
   put it back, out of the bin for example, make it again: run the first command in the background with `reel analyze --project <name>` in place of
   `--no-browser` (in PowerShell they are asked about that line: tell them before that they can allow it). It takes as long as the first time, and all that they
-  changed stays. Then they reload the page. `${CLAUDE_PLUGIN_ROOT}/apps/pipeline/README.md` has the other commands of `reel`.
+  changed stays. Then they reload the page. `${CLAUDE_PLUGIN_ROOT}/engine/README.md` has the other commands of `reel`.
 
 ## Update it
 

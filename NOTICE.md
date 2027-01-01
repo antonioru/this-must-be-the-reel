@@ -4,10 +4,10 @@ This Must Be The Reel is by Effortless Technologies, under the MIT licence (`LIC
 
 | Part | Where it is | By | Licence |
 |---|---|---|---|
-| Geist ExtraBold, the font of the captions | `apps/pipeline/reel_pipeline/assets/` | The Geist Project Authors | SIL Open Font License 1.1, in `Geist-OFL-LICENSE.txt` beside it |
-| React, react-dom and scheduler | `apps/ui/reel_ui/dist/assets/index-*.js` | Meta Platforms, Inc. and affiliates | MIT, below |
-| The colours and the motion of the confetti, after canvas-confetti | `apps/pipeline/reel_pipeline/overlays.py`, `apps/ui/web/src/exact/overlays.ts`, `apps/ui/reel_ui/dist/assets/index-*.js` | Kiril Vatev | ISC, below |
-| The compressor and the gate of the preview's sound, which follow FFmpeg's `af_sidechaincompress.c` and `af_agate.c` | `apps/ui/reel_ui/dist/assets/acompressor-*.js` and `agate-*.js`, which are `apps/ui/web/src/exact/acompressor.js` and `agate.js` | FFmpeg: Copyright (C) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen, Damien Zammit and others, (c) 2015 Paul B Mahol | LGPL 2.1 or later, in `apps/ui/LICENSE-LGPL-2.1.txt` |
+| Geist ExtraBold, the font of the captions | `engine/assets/` | The Geist Project Authors | SIL Open Font License 1.1, in `Geist-OFL-LICENSE.txt` beside it |
+| React, react-dom and scheduler | `server/dist/assets/index-*.js` | Meta Platforms, Inc. and affiliates | MIT, below |
+| The colours and the motion of the confetti, after canvas-confetti | `engine/video/overlays.py`, `ui/src/preview/overlays.ts`, `server/dist/assets/index-*.js` | Kiril Vatev | ISC, below |
+| The compressor and the gate of the preview's sound, which follow FFmpeg's `af_sidechaincompress.c` and `af_agate.c` | `server/dist/assets/acompressor-*.js` and `agate-*.js`, which are `ui/src/preview/acompressor.js` and `agate.js` | FFmpeg: Copyright (C) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen, Damien Zammit and others, (c) 2015 Paul B Mahol | LGPL 2.1 or later, in `server/LICENSE-LGPL-2.1.txt` |
 
 It does not contain these. It fetches them from their makers when it needs them. It fetches uv, ffmpeg and ffprobe only when this computer has none that it can use:
 

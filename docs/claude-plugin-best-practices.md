@@ -28,7 +28,7 @@ this-must-be-the-reel/        the plugin root
     `CLAUDE.md`.
 - Do not add a `bin/` folder at the plugin root. Claude.ai and Cowork refuse a plugin that has one.
 - Do not put a `package.json` file with its lock file at the plugin root. Claude Code installs its packages on the computer of each user. The Node
-  files of the page stay in `apps/ui/web/`.
+  files of the page stay in `ui/`.
 
 Sources: [create a plugin](https://code.claude.com/docs/en/plugins/create),
 [plugin components](https://code.claude.com/docs/en/plugins/components),
@@ -161,9 +161,9 @@ Do these steps after each change of the plugin part.
 2. Install it as a user does, in a separate configuration. Do not install this folder: Claude Code copies all of it, your videos too.
 
    ```bash
-   (cd apps/ui/web && pnpm install && pnpm build)
+   (cd ui && pnpm install && pnpm build)
    mkdir -p /tmp/try/plugin && git archive HEAD | tar -x -C /tmp/try/plugin
-   cp -R apps/ui/reel_ui/dist /tmp/try/plugin/apps/ui/reel_ui/
+   cp -R server/dist /tmp/try/plugin/server/
    CLAUDE_CONFIG_DIR=/tmp/try/claude claude plugin install this-must-be-the-reel --marketplace /tmp/try/plugin
    REEL_HOME=/tmp/try/reels CLAUDE_CONFIG_DIR=/tmp/try/claude claude
    ```
