@@ -47,7 +47,7 @@ from pydantic import ValidationError
 
 from engine.ffmpeg import decoded
 from engine.video.overlays import draw_svg, quick_edges
-from shared import os_differences
+from shared import desk_dir, os_differences
 from shared.library import asset_of, comes_from
 
 from . import make_assets
@@ -532,6 +532,11 @@ class Maker:
             f'"From {a.outlet}{f", {a.date}" * bool(a.date)}. {url}". '
             "Its last picture:"
         ), _frames(data)[0][-1]
+
+
+def found_dir() -> Path:
+    """Where what Claude finds beside the page waits, as a library, until the edit shows it."""
+    return desk_dir() / "found"
 
 
 def keep(folder: Path, library: Path, assets: Iterable[str]) -> None:

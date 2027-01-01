@@ -22,8 +22,9 @@ import numpy as np
 from pydantic import Field
 
 from engine.video import captions
-from engine.video.overlays import cover_area, draw_svg
-from shared import Meme, Model, Overlay, os_differences
+from engine.video.overlays import cover_area, draw_svg, span
+from engine.video.render import Timeline
+from shared import Link, Links, Meme, Model, Overlay, Reel, os_differences, read
 
 # the name of every article's file begins so: is_article goes by it, and the page (doc.ts)
 PREFIX = "article-"
@@ -54,6 +55,18 @@ FONTS = next(
 # of its em: OpenCV sizes a font by it, and an SVG by the em
 FAMILY, ASCENT = ("Georgia", 0.917) if FONTS in GEORGIA else ("Geist", 1.005)
 
+# what Claude is told of how to quote one
+NEWS = """- An article is a quotation of a page that the user linked: word for word as it stands \
+there. outlet: the newspaper that wrote it, not the site that repeats it. date: as "26 December \
+2026". excerpt: the one sentence, or part of one, that shows what is said at that moment, 25 \
+words at the most, with … where words are left out; "" when the headline alone shows it. \
+highlight: the 2 to 7 words in a row that matter most, of the excerpt, or of the headline when \
+there is no excerpt. It comes with the words of the video that it is about, and stays 3 to 8 \
+seconds, best until a cut. Nothing else shows while it does, as that would lie over its words: \
+what is there then goes out, or gets another moment. The article has to say what the presenter \
+says there: where no moment of the video is about it, leave it out.
+"""
+
 
 class Article(Model):
     """What the page shows, word for word as it was published."""
@@ -73,6 +86,31 @@ def is_article(o: Overlay) -> TypeGuard[Meme]:
 def too_short(start: float, end: float) -> bool:
     """Whether nobody can read it in that time, which are seconds of the reel."""
     return end - start < READ_S - 0.05
+
+
+def covered(tl: Timeline, overlays: list[Overlay]) -> list[tuple[Overlay, Meme, str]]:
+    """What shows while an article does, and lies over its words.
+
+    Each with that article, and why it does not do, for Claude.
+    """
+    on = [(o, *when) for o in overlays if (when := span(tl, o))]
+    return [
+        (
+            o,
+            page,
+            f"it shows from {a:.1f} to {b:.1f} s, over the words of the article that is there "
+            f"from {c:.1f} to {d:.1f} s",
+        )
+        for page, c, d in on
+        if is_article(page)
+        for o, a, b in on
+        if o is not page and a < d - 1e-6 and c < b - 1e-6
+    ]
+
+
+def links_of(reel: Reel) -> list[Link]:
+    """The news articles that the user linked for this reel."""
+    return read(reel.links, Links).links
 
 
 def _plain(text: str) -> str:

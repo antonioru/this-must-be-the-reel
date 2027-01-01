@@ -221,7 +221,7 @@ def test_when() -> None:
         (dict(scene="G10", event="end"), 2),
         (dict(scene="G99"), None),
     ):
-        got = [round(s, 6) for s, _ in mixer(beep(**entry)).played]
+        got = [round(h.start, 6) for h in mixer(beep(**entry)).heard]
         assert got == ([] if t is None else [round(t, 6)]), (entry, got)
 
 
@@ -278,11 +278,11 @@ def test_voice_stays() -> None:
     assert np.abs(alone).max() <= sfx.CEILING + 1e-6
     # what was turned down is the effects: each sample of them, by 0 to 1 times
     added = out - voice
-    full = sum(_placed(t, x, len(voice)) for t, x in m.played)
+    full = sum(_placed(h.start, h.sound, len(voice)) for h in m.heard)
     assert (added * full >= -1e-6).all() and (np.abs(added) <= np.abs(full) + 1e-6).all()
     quiet = mixer(*({**e, "volume": -30} for e in loud))
     soft = voice * 0.5  # with room for both, not even the effects are turned down
-    want = soft + sum(_placed(t, x, len(voice)) for t, x in quiet.played)
+    want = soft + sum(_placed(h.start, h.sound, len(voice)) for h in quiet.heard)
     assert np.allclose(quiet(soft), want, atol=1e-6)
 
 

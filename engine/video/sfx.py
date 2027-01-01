@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -53,7 +54,7 @@ from shared import (
 )
 from shared.library import SOUND_TYPES
 
-from .overlays import LANDED, file_of, span
+from .overlays import LANDED, NotInReelError, file_of, span
 from .render import RATE, STEREO, Timeline, reel_time, spoken, timeline
 
 log = logging.getLogger(__name__)
@@ -133,6 +134,27 @@ def _loudest(x: np.ndarray) -> float:
     return max(float(m) for m in re.findall(rb"M:\s*(-?[\d.]+)", r.stderr))
 
 
+@dataclass(eq=False)
+class Heard:
+    """A sound effect on the reel."""
+
+    e: SoundEffect
+    start: float  # reel seconds
+    sound: np.ndarray  # what is heard of it, at its volume, with its fades (48 kHz, stereo)
+
+    @property
+    def end(self) -> float:
+        """The reel second that it is over."""
+        return self.start + len(self.sound) / RATE
+
+    def __str__(self) -> str:
+        """Say when it is heard, and how loud."""
+        return (
+            f"{self.start:.2f}-{self.end:.2f} s of the reel, "
+            f"{self.e.volume:+g} dB against the voice"
+        )
+
+
 class Mixer:
     """Mixes the edit's sound effects over the reel's voice.
 
@@ -141,48 +163,51 @@ class Mixer:
     """
 
     def __init__(self, tl: Timeline, sfx: SoundEffects, ov: Overlays, edit: Path) -> None:
-        total = sum(s.frames for s in tl.shots) / tl.fps
-        # when each is heard from (reel seconds), what of it
-        self.played: list[tuple[float, np.ndarray]] = []
+        self.tl, self.ov, self.edit = tl, ov, edit
+        self.heard: list[Heard] = []
         for i, e in enumerate(sfx.effects):
             name = f"effects.{i} ({e.asset})"  # as the format's own errors count
-            t = when(e, tl, ov)
-            if t is None or t >= total:
-                on = next(
-                    k for k in ("at", "overlay", "words", "scene") if getattr(e, k) is not None
-                )
-                why = (
-                    "plus its offset is past the end of the reel"
-                    if t is not None
-                    else "is not in the reel" + (f" {e.nth} times" if e.nth > 1 else "")
-                )
-                log.warning("%s: %s %r %s: left out", name, on, getattr(e, on), why)
-                continue
             try:
-                x = _played(e, file_of(e, edit))
+                heard = self.add(e)
+            except NotInReelError as err:
+                log.warning("%s: %s: left out", name, err)
             except (ValueError, OSError) as err:
                 raise ValueError(f"{name}: {err}") from err
-            x = x * np.float32(10 ** ((tl.sound.loudness + e.volume - _loudest(x)) / 20))
-            # what of it falls within the reel
-            x = x[round(max(0, -t) * RATE) : round((total - t) * RATE)]
-            t, k = max(0.0, t), np.arange(len(x), dtype=np.float32)
-            for ramp, fade in ((k, e.fade_in), (k[::-1], e.fade_out)):
-                x = x * np.minimum(1, ramp / max(STEP, fade * RATE))[:, None]
-            self.played.append((t, x))
-            log.info(
-                "%s: %.2f-%.2f s of the reel, %+g dB against the voice",
-                name,
-                t,
-                t + len(x) / RATE,
-                e.volume,
+            else:
+                log.info("%s: %s", name, heard)
+
+    def add(self, e: SoundEffect) -> Heard:
+        """Add a sound effect to those that are mixed in.
+
+        A NotInReelError says that its moment is not in the reel, and a ValueError or an OSError
+        why it cannot be played.
+        """
+        total = sum(s.frames for s in self.tl.shots) / self.tl.fps
+        t = when(e, self.tl, self.ov)
+        if t is None or t >= total:
+            on = next(k for k in ("at", "overlay", "words", "scene") if getattr(e, k) is not None)
+            why = (
+                "plus its offset is past the end of the reel"
+                if t is not None
+                else "is not in the reel" + (f" {e.nth} times" if e.nth > 1 else "")
             )
+            raise NotInReelError(f"{on} {getattr(e, on)!r} {why}")
+        x = _played(e, file_of(e, self.edit))
+        x = x * np.float32(10 ** ((self.tl.sound.loudness + e.volume - _loudest(x)) / 20))
+        # what of it falls within the reel
+        x = x[round(max(0, -t) * RATE) : round((total - t) * RATE)]
+        k = np.arange(len(x), dtype=np.float32)
+        for ramp, fade in ((k, e.fade_in), (k[::-1], e.fade_out)):
+            x = x * np.minimum(1, ramp / max(STEP, fade * RATE))[:, None]
+        self.heard.append(Heard(e, max(0.0, t), x))
+        return self.heard[-1]
 
     def __call__(self, voice: np.ndarray) -> np.ndarray:
         """The reel's finished voice (48 kHz, stereo, within -1 and 1) with the effects over it."""
         fx = np.zeros_like(voice)
-        for t, x in self.played:
-            a = round(t * RATE)
-            fx[a : a + len(x)] += x[: max(0, len(fx) - a)]
+        for h in self.heard:
+            a = round(h.start * RATE)
+            fx[a : a + len(h.sound)] += h.sound[: max(0, len(fx) - a)]
         # 1: enough for both
         room = np.clip((CEILING - np.abs(voice)) / np.maximum(np.abs(fx), 1e-9), 0, 1).min(1)
         if room.min() < 1:

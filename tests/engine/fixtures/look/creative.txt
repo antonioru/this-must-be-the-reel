@@ -1,0 +1,35 @@
+WHAT IS SAID, with the seconds of the video (a new line after a pause or a cut):
+ Scene 1 (G0)
+  0.1 to 0.9: one two
+  1.1 to 1.6: four
+ Scene 2 (G1)
+  1.6 to 2.5: five six
+  2.6 to 3.5: seven eight
+
+ON THE PICTURE NOW:
+  key 396883683c2d: {"words": "three", "dur": 0.8, "type": "icon", "asset": "overlays/acme.svg"}
+  key 5c21a15e3cef, 2.1 to 3.5 s: {"words": "six", "until": "cut", "type": "icon", "asset": "overlays/sun.svg"} (https://news.test/c)
+
+SOUNDS NOW:
+  key f87bc0b48fba, 2.1 to 2.2 s: {"asset": "sfx/blip.wav", "overlay": "overlays/sun.svg", "volume": -17.0}
+
+TAKEN OUT (can be brought back):
+  key 0c25583df856: {"words": "two", "dur": 0.8, "type": "text", "text": "GONE"}
+
+THE STYLE OF ITS ICONS: hand-drawn. Yours are drawn in it. The user can have them all in the other one (hand-drawn or 8-bit) with More ideas, where they pick it: you cannot change it.
+
+PICTURES TO USE:
+  this video's own: overlays/acme.svg, overlays/sun.svg
+  logos: overlays/acme.svg
+  memes, only by name: overlays/old-joke.png (used in an earlier video)
+
+SOUNDS TO USE:
+  sfx/blip.wav: made for this video
+  sfx/horn.wav: 0.1 s, for meme, normal at -17.5
+
+THE NEWS LINKS that the user pasted:
+  https://news.test/a: not in the video yet
+  https://news.test/b: Nobody speaks of it.
+  https://news.test/c: in the video, key 5c21a15e3cef
+
+THE USER LOOKS AT second 1.7: one two four five [HERE] six seven eight

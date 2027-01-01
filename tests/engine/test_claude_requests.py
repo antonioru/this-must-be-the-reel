@@ -10,13 +10,14 @@ from typing import get_args
 from unittest.mock import patch
 
 import numpy as np
-from test_creative import SAID, SVG, put, reel_of, studio
+from test_creative import JOKE, LOGO, SAID, SVG, check, make, put, reel_of, studio
 from test_project import reel
 
-from engine.creative import claude_requests, cover, make_assets, web_search
+from engine.creative import claude_creative, claude_requests, cover, make_assets, web_search
 from engine.video import overlays
 from shared import (
     Cover,
+    Crop,
     Cut,
     Faces,
     Icon,
@@ -24,17 +25,20 @@ from shared import (
     LeftOut,
     Link,
     Links,
+    Removed,
     Report,
     Scene,
     Scenes,
     SceneTake,
     Shots,
+    SoundEffect,
     Text,
     desk_dir,
     entry_key,
     save,
 )
 
+LOOK = Path(__file__).with_name("fixtures") / "look"
 SUN = [
     {"circle": [120, 120, 80, 80], "color": "amber"},
     {"box": [90, 150, 60, 20, 99], "color": "pink"},
@@ -105,7 +109,7 @@ def analysed(p: Path) -> None:
             take=tid,
             start=s.start,
             end=s.end,
-            text="",
+            text=" ".join(w.text for w in s.words),
             coverage=1,
             fidelity=1,
             score=1,
@@ -252,6 +256,46 @@ def test_scenes() -> None:
             False
         ] and "there is no 'sing'" in got[1]["text"], got
         assert everything(p) == before, "it wrote something"
+
+
+def test_texts() -> None:
+    """What Claude reads of a reel, word for word: fixtures/look/ has it. Change it there as well
+    when you change one of these texts on purpose.
+    """
+    with studio() as (d, p):
+        put(make(d, "other"), JOKE)  # an earlier video has the library's meme
+        cut = Cut.model_validate_json((p / "edit/cut.json").read_text())
+        [whole] = cut.scenes[1].shots
+        closer = Crop(zoom=1.2, x=0.5, y=0.5)
+        cut.scenes[1].shots = [
+            whole.model_copy(update={"end": 3}),
+            whole.model_copy(update={"start": 3, "cut": "beat", "crop_end": closer}),
+        ]
+        save(p / "edit/cut.json", cut)
+        analysed(p)
+        save(p / "edit/shots.json", Shots(cuts=[LeftOut(start=1, end=1.4)]))
+        links = [Link(url=f"https://news.test/{x}") for x in "abc"]
+        links[1].why = "Nobody speaks of it."
+        save(p / "creative/links.json", Links(links=links))
+        for f, words in (("library/sfx/horn.wav", 9), (p / "edit/sfx/blip.wav", 20)):
+            (d / f).parent.mkdir(exist_ok=True)
+            with wave.open(str(d / f), "wb") as w:
+                w.setparams((1, 2, 48000, 0, "NONE", ""))
+                w.writeframes((np.sin(np.arange(4800) / words) * 9000).astype("<i2").tobytes())
+        horn = {"file": "horn.wav", "on": ["meme"], "seconds": 0.1, "volume": -17.5}
+        (p / "analysis/sounds.json").write_text(json.dumps({"sounds": [horn]}))
+        (p / "edit/overlays/sun.svg").write_text(SVG)
+        sun = Icon(
+            type="icon", asset="overlays/sun.svg", words="six", until="cut", note=links[2].url
+        )
+        put(p, LOGO, sun, SoundEffect(asset="sfx/blip.wav", overlay=sun.asset, volume=-17))
+        gone = Text(type="text", text="GONE", words="two", dur=0.8)
+        save(p / "creative/removed.json", Removed(overlays=[gone]))
+        check(p, "--frames", "none")  # it says when each of them shows
+        for step in ("scenes", "creative"):
+            text = look(p, step, about={"at": 2.1, "scene": "G1"}, rules=False)
+            assert text == (LOOK / f"{step}.txt").read_text(encoding="utf-8").rstrip("\n"), step
+            assert look(p, step, about={"at": 2.1, "scene": "G1"}).endswith(f"\n{text}")
 
 
 def test_creative() -> None:
@@ -626,7 +670,7 @@ def test_article() -> None:
 def overlays_with(p: Path, entry: dict, data: bytes) -> str:
     """Puts one into the edit, as the page does. Its key."""
     (p / "edit" / entry["asset"]).write_bytes(data)
-    put(p, e := claude_requests._OVERLAY.validate_python(entry))
+    put(p, e := claude_creative._OVERLAY.validate_python(entry))
     return entry_key(e)
 
 
@@ -668,12 +712,12 @@ def test_styles() -> None:
     """
     assert list(make_assets.load_pens().STYLES) == list(get_args(IconStyle))
     for style in get_args(IconStyle):
-        end, whole = claude_requests.drawing(style, "sun", SUN)
+        end, whole = make_assets.drawing(style, "sun", SUN)
         assert end == (".svg" if style == "hand" else ".png")
         assert len(
-            {claude_requests.drawing(style, "sun", SUN[:i])[1] for i in range(1, len(SUN) + 1)}
+            {make_assets.drawing(style, "sun", SUN[:i])[1] for i in range(1, len(SUN) + 1)}
         ) == len(SUN), style
-        assert claude_requests.drawing(style, "sun", SUN)[1] == whole
+        assert make_assets.drawing(style, "sun", SUN)[1] == whole
 
 
 def test_cover() -> None:

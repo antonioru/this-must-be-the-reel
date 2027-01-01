@@ -189,7 +189,7 @@ a place, on a split screen for at least 3 s, or says why it has none, which is w
   no more there (a subscription, a robot check), it does not go round that: it asks the user for the words, or leaves the link with that reason.
 - **An article is a quotation.** Its headline, excerpt and marked words must stand on the page, or in the words that were handed in, letter by letter
   (`news_article.py`), or the picture is not made. It is drawn here, as a sheet with the newspaper's name, the date and the marker: no screenshot, and no picture of theirs.
-- **Nothing lies over its words.** An icon, a text or a meme that shows while an article does is refused, with its name and its times (`claude_requests.covered`): Claude
+- **Nothing lies over its words.** An icon, a text or a meme that shows while an article does is refused, with its name and its times (`news_article.covered`): Claude
   then takes it out or moves one of the two. Only a user who wants both gets both.
 - The entry's note ends with the address, by which the page knows where a link shows.
 
@@ -909,7 +909,7 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
      they sound like it ("such as with art." for "such a sweetheart."), so the take is whole and its captions end on the
      script's words. A script word heard as two ("with art") takes the time of both.
    - Whole-recording consistency is what separates a real restart from a word that merely recurs.
-7. **takes** (`takes.py`):
+7. **takes** (`takes.py`, the attempts in `attempts.py`):
    - Aligned runs are split at long pauses, then joined into takes unless something says a new
      attempt began: a restart, an isolated remark, or a pause longer than the **take gap**.
    - The take gap is learned per recording with Otsu's method on the word pauses (1.40 s and 1.13 s
@@ -927,7 +927,7 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
    - A script said less than half in the takes stops the analysis, which names the file and the share found:
      it is not this recording's script. A recording's own script is said 99.7–100 % (two recordings),
      another reel's script or other English text 3–34 % (eight pairings), in pieces of a few words.
-8. **passages**: takes covering overlapping script ranges are grouped. A take's range runs from its
+8. **passages** (`passages.py`): takes covering overlapping script ranges are grouped. A take's range runs from its
    earliest to its latest script word, so an attempt that goes back and stops before where it began
    is one more take of its passage, not a passage of its own. One to three words are no
    passage of their own where longer takes say them too. Kinds and per-passage candidates follow from
@@ -937,7 +937,7 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
      passage of their own.
    - Each of those passages has only its own part of the take. Off-script words that open the take are in
      its first passage. Words that the take goes back for over the edge of a passage count once.
-9. **boundary confidence**: a noisy-OR of the evidence: pause vs the take gap, restart distance,
+9. **boundary confidence** (`boundaries.py`): a noisy-OR of the evidence: pause vs the take gap, restart distance,
    isolated remark, camera cut in the gap, and face shift. A decision below `review_below` (0.6)
    is flagged for review.
 10. **ranking** (`rank_takes.py`, preliminary): weighted completeness, script fidelity, ASR
@@ -1211,7 +1211,11 @@ engine/
     visual.py          shot cuts, faces and eyes, motion, brightness
     write_script.py    the script made from the transcript, when none is given
     match_script.py    global jump alignment of speech to script
-    takes.py           takes, passages, boundaries, confidence, review
+    takes.py           each take with its measurements, and what a person should look at; the whole way to these
+    attempts.py        which words are one attempt at the script: the take gap, restarts, remarks
+    passages.py        the passages that the takes repeat, and what each take has of one
+    boundaries.py      where takes, sentences, pauses and shots end, and how sure that is
+    recording.py       what these four ask of a recording: the words with their places in the script, the sound, the picture
     rank_takes.py      preliminary take ranking
     scenes.py          scenes.json and the automatic cut.json: usable takes, their cuts, framing and speeds
     cuts.py            clips (pauses shortened) and shots (beats, splits) of a take
@@ -1224,6 +1228,8 @@ engine/
     check.py           the check of the overlays and sounds (`reel creative check`)
     ideas.py           the run that waits for Claude's ideas: the folder it works in, and bringing back what it made
     claude_requests.py what Claude asks for in the conversation: a look, changes to the edit, a search, a cover (`reel ask`)
+    claude_scenes.py   the step Scenes for Claude: how it works there, what it reads, and whether a change fits
+    claude_creative.py the same of the step Creative
     make_assets.py     an icon, a scene or a sound from a list that Claude sends
     web_search.py      the logos and memes that Claude finds on the web, and the pages of the news that the user linked
     news_article.py    an article for the split screen: its page with the marker, and the check that its words are the article's

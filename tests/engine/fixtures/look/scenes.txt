@@ -1,0 +1,53 @@
+THE VIDEO: 2 scenes, 4 s.
+
+SCENE 1 (scene G0, take T0, speed 1): seconds 0.0 to 1.5 of the video, 0.00 to 1.96 of the recording
+  just before it in the recording: nothing is said
+  zoom 1.00: 0.05 one 0.55 two (the last word ends at 0.95)
+  | CUT: the silence from 1.00 to 1.40 is left out
+  zoom 1.00: 1.55 four (the last word ends at 1.95)
+  it ends at 1.96; just after it in the recording: 2.05 five 2.55 six 3.05 seven 3.55 eight
+  left out by the user: 1.00 to 1.40
+
+SCENE 2 (scene G1, take T1, speed 1): seconds 1.6 to 3.5 of the video, 2.00 to 3.96 of the recording
+  just before it in the recording: 0.05 one 0.55 two 1.05 three 1.55 four
+  zoom 1.00: 2.05 five 2.55 six (the last word ends at 2.95)
+  | the picture changes at 3.00
+  zoom 1.00 slowly to 1.20: 3.05 seven 3.55 eight (the last word ends at 3.95)
+  it ends at 3.96; just after it in the recording: nothing is said
+  another take, T9: 2 s (false start): five six seven eight
+
+smoothness:
+  closeups = 1 (0 to 1.5): how much closer the closer shots come: 1 as planned, 0 all as wide as the widest
+  zooms = 1 (0 to 2): how far the slow zooms go: 1 as planned, 0 none
+  pauses = 0 (-0.1 to 0.5): seconds more (below 0: less) that each pause keeps
+
+color:
+  exposure = 0 (-2 to 2): Stops: +1 doubles the light
+  contrast = 0 (-1 to 1): An S-curve around middle grey; below 0 flattens
+  highlights = 0 (-1 to 1): Brightens (darkens) the upper tones; white stays white
+  shadows = 0 (-1 to 1): Brightens (darkens) the lower tones; black stays black
+  temperature = 0 (-1 to 1): Cooler (blue) to warmer (amber); 0: as recorded
+  tint = 0 (-1 to 1): Greener to more magenta; 0: as recorded
+  saturation = 1 (0 to 2): 0: black and white; 1: as recorded
+  smoothing = 0 (0 to 1): Smooths the skin: pores, fine lines and small blemishes fade, the eyes, brows, lips and stubble stay sharp; 0: off
+
+sound:
+  highpass = 20 (20 to 300): Cuts what is below (20 Hz: nothing you can hear)
+  low_freq = 200 (50 to 1000): Boosts or cuts what is below
+  low_gain = 0 (-12 to 12): The low shelf's boost (below 0: cut)
+  mid_freq = 3000 (100 to 12000): The middle of the peaking band
+  mid_gain = 0 (-12 to 12): The band's boost (below 0: cut)
+  mid_q = 1 (0.3 to 8): How narrow the band is: 1.4 spans an octave
+  high_freq = 6000 (1000 to 16000): Boosts or cuts what is above
+  high_gain = 0 (-12 to 12): The high shelf's boost (below 0: cut)
+  gate_threshold = -70 (-90 to -30): The gate turns down what is quieter: the room and the noises between words
+  gate_range = 0 (-40 to 0): How far down the gate turns it (0: no gate)
+  threshold = -30 (-60 to 0): The compressor turns down what is louder
+  ratio = 1 (1 to 20): 2: what is 2 dB over the threshold comes out 1 dB over; 1: no compression
+  attack = 20 (1 to 200): How fast the compressor turns down
+  release = 250 (10 to 2000): How fast it lets go
+  loudness = -15.5 (-30 to -6): The level of the whole reel (the references: -15.5)
+
+THE USER LOOKS AT second 1.7 of the video, 2.10 of the recording: one two four five [HERE] six seven eight
+The cut nearest to it is 0.1 s before it, where scene 1 (G0) ends, at 1.96, and scene 2 (G1) starts, at 2.00
+THE USER HAS OPEN: scene 2 (G1)

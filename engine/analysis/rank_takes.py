@@ -14,10 +14,15 @@ from statistics import median
 from engine.config import ScoringWeights
 from shared import Candidate, Take, TakeGroup
 
-from .takes import COMPLETE, clamp
+from .takes import COMPLETE
 
 INCOMPLETE_FACTOR = 0.6  # an incomplete candidate only wins when nothing complete exists
 CLOSE_CALL = 0.02
+
+
+def clamp(x: float) -> float:
+    """The number, or the limit of 0..1 that it is beyond."""
+    return max(0.0, min(1.0, x))
 
 
 def completeness(c: Candidate, t: Take, peers: list[Take]) -> float:

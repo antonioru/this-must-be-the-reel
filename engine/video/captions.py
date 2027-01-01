@@ -205,7 +205,7 @@ def words(a: Analysis, w0: int, w1: int, env: np.ndarray) -> list[CaptionWord]:
 
     al = [t for t in a.alignment if w0 <= t.word <= w1]
     # A take that ends in as many other words as its sentence still has says these, heard otherwise
-    # (takes.py keeps them), as in the middle ("sub")
+    # (attempts.py keeps them), as in the middle ("sub")
     k = max((i for i, t in enumerate(al) if t.script_token is not None), default=len(al))
     if tail := [i for i in range(k + 1, len(al)) if not filler(al[i].token)]:
         p = al[k].script_token

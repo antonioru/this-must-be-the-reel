@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 import pytest
 from test_project import REEL, clip, files, new, reel, scratch
+from test_sfx import tone, wav
 
 from engine import ffmpeg
 from engine.creative import ideas, news_article
@@ -244,6 +245,33 @@ def test_check() -> None:
         ), said.stdout
         # an edit alone: as it always did
         assert reel("creative", "check", "--edit", p / "edit", "--frames", "none").returncode == 1
+
+
+def test_check_in_words() -> None:
+    """The lines that a person and Claude read, in the order of the edit."""
+    late = Text(type="text", text="L", words="six", until="one")
+    with studio() as (_, p):
+        wav(p / "edit/sfx/tick.wav", tone(1000, 0.2))
+        tick = SoundEffect(asset="sfx/tick.wav", words="two", volume=-14)
+        put(p, A, NEVER, late, GONE, tick, tick.model_copy(update={"nth": 2}))
+        said = reel("creative", "check", "--project", p, "--frames", "none").stdout.splitlines()
+        odd = "until 'one', which is not said after it comes in: it goes with the next cut"
+        assert said[:-3] == [
+            "INFO overlays.0 (A): 0.00-0.80 s of the reel, above, slide-in",
+            "WARNING overlays.1 (N): 'nobody said it' is not said in the reel, or only as it "
+            "ends: left out",
+            f"WARNING overlays.2 (L): {odd}",
+            "INFO overlays.2 (L): 2.52-3.92 s of the reel, above, slide-in",
+            "INFO effects.0 (sfx/tick.wav): 0.55-0.75 s of the reel, -14 dB against the voice",
+            "WARNING effects.1 (sfx/tick.wav): words 'two' is not in the reel 2 times: left out",
+        ]
+        assert said[-3].startswith("HOW MUCH: 2 overlays in 4 s")
+        assert said[-2:] == [
+            "REFUSED: the render would stop on each of these",
+            "overlays.3 (overlays/gone.svg): there is no file overlays/gone.svg in this reel",
+        ]
+        found = json.loads((p / "creative/check.json").read_text())
+        assert found["warnings"] == [{"key": entry_key(late), "text": odd}]
 
 
 def test_frames() -> None:

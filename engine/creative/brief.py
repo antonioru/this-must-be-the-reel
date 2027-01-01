@@ -47,6 +47,7 @@ log = logging.getLogger(__name__)
 
 PAUSE_S = 0.3  # a silence this long between two words starts a new line of the brief
 THUMB = 240  # px wide: a frame of the storyboard
+AROUND_S = 3  # the words this close to a moment are told with it
 
 
 def played(reel: Reel) -> tuple[Timeline, Cut]:
@@ -128,6 +129,19 @@ def lines(tl: Timeline) -> list[dict]:
         "a word was lost"
     )
     return out
+
+
+def around(tl: Timeline, t: float) -> str:
+    """What is said around second `t` of the reel, with [HERE] where that is."""
+    return " ".join(
+        "[HERE] " * after
+        + " ".join(
+            w.text
+            for w, start, _, _ in tl.words
+            if (start >= t) == after and abs(start - t) < AROUND_S
+        )
+        for after in (False, True)
+    )
 
 
 def contact_sheet(pics: list[np.ndarray], row: int = 5) -> np.ndarray:

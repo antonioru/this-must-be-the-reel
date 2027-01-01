@@ -86,7 +86,7 @@ another reel or step, or `reload`.
 - **Several pages or conversations**: the page that was used last is the one that Claude sees, and the conversation that asked last is the one that hears the page.
 - **The ideas take minutes**, so that Claude has a helper make them (the plugin's own agent, `agents/ideas.md`) and stays free for the user. Changes are refused meanwhile, as the run
   puts its own into the same files.
-- The words that Claude reads are in `claude.py`, in `claude_requests.py` and in `ideas.py`, and those of the skill in `SKILL.md`. No test needs a Claude:
+- The words that Claude reads are in `claude.py`, in `claude_*.py` and `ideas.py` of `engine/creative/`, and those of the skill in `SKILL.md`. No test needs a Claude:
   `test_claude.py` plays both sides.
 
 ## Saving

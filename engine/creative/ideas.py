@@ -73,7 +73,7 @@ from shared import (
 )
 from shared.library import SOUND_TYPES
 
-from . import brief, check, claude_requests, news_article, web_search
+from . import brief, check, news_article, web_search
 
 log = logging.getLogger(__name__)
 
@@ -551,11 +551,9 @@ def _made_by(asset: str, make: list[Path], library: Path) -> str | None:
 def _begin(s: Path, reel: Reel, icons: IconStyle) -> str:
     kept, _ = _kept(reel)
     # an article that the owner kept is there already
-    links = [
-        x.url for x in claude_requests.links_of(reel) if not any(x.url in o.note for o in kept)
-    ]
+    links = [x.url for x in news_article.links_of(reel) if not any(x.url in o.note for o in kept)]
     news = (
-        NEWS.format(links="\n".join(f"  {x}" for x in links), how=claude_requests.NEWS)
+        NEWS.format(links="\n".join(f"  {x}" for x in links), how=news_article.NEWS)
         if links
         else ""
     )
@@ -587,7 +585,7 @@ def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
                     ),
                 )
             )
-    for o, page, why in claude_requests.covered(tl, [*got.mine, *got.overlays]):
+    for o, page, why in news_article.covered(tl, [*got.mine, *got.overlays]):
         out.append(
             Refused(key=entry_key(o), name=name_of(o), error=why)
             if id(o) in own

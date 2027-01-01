@@ -169,8 +169,8 @@ What you can delete when no job runs:
 | the words, the steps or the look of the page | [ux.md](ux.md) and [design.md](design.md), then `ui/src/` |
 | an address of the server | `ROUTES` in `server/routes.py` |
 | a job | `server/jobs.py` |
-| what Claude can see and do in the page | `server/claude.py`, `engine/creative/claude_requests.py` |
-| how the takes are found | `match_script.py`, `takes.py` and `rank_takes.py` in `engine/analysis/` |
+| what Claude can see and do in the page | `server/claude.py`, then `claude_requests.py`, `claude_scenes.py` and `claude_creative.py` in `engine/creative/` |
+| how the takes are found | `match_script.py`, `takes.py` and `rank_takes.py` in `engine/analysis/`. `takes.py` names its parts: `attempts.py`, `passages.py`, `boundaries.py` |
 | the cuts, the framing or the speed | `cuts.py`, `framing.py` and `scenes.py` in the same folder |
 | the final video | `render.py`, `captions.py`, `overlays.py` and `sfx.py` in `engine/video/` |
 | a file format | its module in `shared/`, then [the rules above](#4-rules) |
@@ -198,7 +198,7 @@ What you can delete when no job runs:
 - The app does not find free space in the picture. It puts an overlay near the head or in a fixed position.
 - Windows 11 can have Smart App Control. The example policy of Microsoft for it stops the editor. Nobody tested the editor on a real computer
   with this protection.
-- Some functions have more than 100 lines, for example `creation` in `claude_requests.py` and `run` in `takes.py`. They operate correctly, and a
+- Some functions have more than 100 lines, for example `align` in `match_script.py` and `brief` in `brief.py`. They operate correctly, and a
   split can cause errors. Before you move a part of one to its own function, write a test for that part.
 - A reel in `output/` does not become a project. Open it with `reel-ui --analysis output/analysis --edit output/edit`.
 

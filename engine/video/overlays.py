@@ -31,9 +31,10 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import accumulate
 from pathlib import Path
 from typing import Any
@@ -401,6 +402,15 @@ def span(tl: Timeline, o: Icon | Text | Meme) -> tuple[float, float] | None:
     return a / tl.fps, min(b, cuts[-1]) / tl.fps
 
 
+class NotInReelError(Exception):
+    """The moment of an overlay or a sound is not in the reel, so it is left out."""
+
+
+def _where(o: Icon | Text | Meme) -> str:
+    """What the place of an overlay goes by."""
+    return o.layout if isinstance(o, Meme) else "along its path" if o.path else o.position
+
+
 @dataclass(eq=False)
 class Shown:
     """An overlay on the reel."""
@@ -412,6 +422,10 @@ class Shown:
     # how much larger than o.width it was drawn: tracking a head that comes closer, it stays sharp
     most: float
 
+    def __str__(self) -> str:
+        """Say when it shows, where, and how it comes in."""
+        return f"{self.start:.2f}-{self.end:.2f} s of the reel, {_where(self.o)}, {self.o.enter}"
+
 
 class Drawer:
     """Draws the edit's overlays on the reel's frames.
@@ -421,55 +435,64 @@ class Drawer:
     """
 
     def __init__(self, tl: Timeline, overlays: Overlays, faces: Faces, edit: Path) -> None:
-        self.tl, self.shots, n = tl, [], 0  # the shots, with when each starts and ends in the reel
+        self.tl, self.edit = tl, edit
+        self.shots, n = [], 0  # the shots, with when each starts and ends in the reel
         for s in tl.shots:
             self.shots.append((n / tl.fps, (n + s.frames) / tl.fps, s))
             n += s.frames
         self.faces = np.array(faces.faces, np.float64).reshape(-1, 5).T
-        if overlays.overlays and not self.faces.size:
-            raise ValueError("faces.json has no face to place the overlays by")
         self.shown: list[Shown] = []
+        if overlays.overlays:
+            self._need_face()
         for i, o in enumerate(overlays.overlays):
-            # as the format's own errors count
-            name = f"overlays.{i} ({name_of(o)})"
-            on = span(tl, o)
-            if on is None:
-                log.warning(
-                    "%s: %s: left out",
-                    name,
-                    f"{o.at:.2f} s of the recording is not in the cut (its scene plays another "
-                    "take?)"
-                    if o.words is None
-                    else (
-                        f"{o.words!r} is not said {f'{o.nth} times ' if o.nth > 1 else ''}in the "
-                        "reel, or only as it ends"
-                    ),
-                )
-                continue
-            start, end = on
-            if o.until not in (None, "cut", "scene") and not any(
-                t > start for t, _ in spoken(tl, o.until)
-            ):
-                log.warning(
-                    "%s: until %r, which is not said after it comes in: it goes with the next cut",
-                    name,
-                    o.until,
-                )
-            most = 1.0
-            where = o.layout if isinstance(o, Meme) else "along its path" if o.path else o.position
-            if where == "tracking":
-                widths = self._heads(start, end)[:, 2]
-                most = float(widths.max() / widths[0])
+            name = f"overlays.{i} ({name_of(o)})"  # as the format's own errors count
             try:
-                pics = (
-                    _meme(file_of(o, edit), tl.fps, round((end - start) * tl.fps))
-                    if isinstance(o, Meme)
-                    else [_picture(o, max(2, round(o.width * tl.width * most)), edit)]
-                )
+                shown = self.add(o, partial(log.warning, "%s: %s", name))
+            except NotInReelError as e:
+                log.warning("%s: %s: left out", name, e)
             except (ValueError, OSError) as e:
                 raise ValueError(f"{name}: {e}") from e
-            self.shown.append(Shown(o, start, end, pics, most))
-            log.info("%s: %.2f-%.2f s of the reel, %s, %s", name, start, end, where, o.enter)
+            else:
+                log.info("%s: %s", name, shown)
+
+    def add(self, o: Icon | Text | Meme, warn: Callable[[str], None]) -> Shown:
+        """Add an overlay to those that are drawn. `warn` gets what is odd about it.
+
+        A NotInReelError says that its moment is not in the reel, and a ValueError or an OSError
+        why it cannot be drawn.
+        """
+        self._need_face()
+        on = span(self.tl, o)
+        if on is None:
+            raise NotInReelError(
+                f"{o.at:.2f} s of the recording is not in the cut (its scene plays another take?)"
+                if o.words is None
+                else f"{o.words!r} is not said {f'{o.nth} times ' if o.nth > 1 else ''}in the "
+                "reel, or only as it ends"
+            )
+        start, end = on
+        if o.until not in (None, "cut", "scene") and not any(
+            t > start for t, _ in spoken(self.tl, o.until)
+        ):
+            warn(
+                f"until {o.until!r}, which is not said after it comes in: it goes with the next "
+                "cut"
+            )
+        most = 1.0
+        if _where(o) == "tracking":
+            widths = self._heads(start, end)[:, 2]
+            most = float(widths.max() / widths[0])
+        pics = (
+            _meme(file_of(o, self.edit), self.tl.fps, round((end - start) * self.tl.fps))
+            if isinstance(o, Meme)
+            else [_picture(o, max(2, round(o.width * self.tl.width * most)), self.edit)]
+        )
+        self.shown.append(Shown(o, start, end, pics, most))
+        return self.shown[-1]
+
+    def _need_face(self) -> None:
+        if not self.faces.size:
+            raise ValueError("faces.json has no face to place the overlays by")
 
     @cached_property
     def relay(self) -> set[Shown]:

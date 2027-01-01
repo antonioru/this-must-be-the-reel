@@ -18,16 +18,15 @@ import shutil
 import subprocess
 import tempfile
 import wave
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from engine.video.overlays import Drawer, Shown, file_of
+from engine.video.overlays import Drawer, NotInReelError, Shown, file_of
 from engine.video.render import RATE, Timeline
-from engine.video.sfx import Mixer
+from engine.video.sfx import Heard, Mixer
 from shared import (
     Amount,
     Check,
@@ -156,33 +155,6 @@ def fetch(e: Overlay | SoundEffect, library: Path, to: Path, edit: Path | None =
         file_of(e, to)  # says that there is none
 
 
-class _Ear(logging.Handler):
-    """Keeps what is logged, each as (level, message)."""
-
-    def __init__(self) -> None:
-        super().__init__(logging.INFO)
-        self.said: list[tuple[int, str]] = []
-
-    def emit(self, record: logging.LogRecord) -> None:
-        self.said.append((record.levelno, record.getMessage()))
-
-
-@contextmanager
-def _heard() -> Iterator[list[tuple[int, str]]]:
-    """What the Drawer and the Mixer log meanwhile, as (level, message), in place of the log."""
-    of, ear = logging.getLogger("engine"), _Ear()
-    was = of.level, of.propagate
-    of.addHandler(ear)
-    of.setLevel(logging.INFO)
-    of.propagate = False
-    try:
-        yield ear.said
-    finally:
-        of.removeHandler(ear)
-        of.setLevel(was[0])
-        of.propagate = was[1]
-
-
 def _wav(x: np.ndarray, to: Path) -> None:
     to.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(to), "wb") as f:
@@ -203,59 +175,49 @@ def examine(
     say: Callable[[str], None] = lambda _: None,
     heard: Path | None = None,
     only: str | None = None,
-) -> tuple[Check, list[Shown]]:
+) -> tuple[Check, Drawer]:
     """What the render would say of `ovl` and `sfx` in the reel, each entry by itself.
 
     By itself, to name every one it would stop on and not the first: the check, without its frames,
-    and the overlays that show. Their files are taken from the folder `pictures`, which gets those
-    it does not have from the edit and the library; without it, from the edit itself. The folder
-    `heard` gets each sound as the reel has it: from where it is heard, at its volume, with its
-    fades. `only`: the key of the one entry to look at, the others being there for what it says of
-    them.
+    and the Drawer of the overlays that show. Their files are taken from the folder `pictures`,
+    which gets those it does not have from the edit and the library; without it, from the edit
+    itself. The folder `heard` gets each sound as the reel has it: from where it is heard, at its
+    volume, with its fades. `only`: the key of the one entry to look at, the others being there for
+    what it says of them.
     """
-    at, faces = pictures or reel.edit, load(reel.faces, Faces)
+    at = pictures or reel.edit
+    drawer = Drawer(tl, Overlays(), load(reel.faces, Faces), at)
+    mixer = Mixer(tl, SoundEffects(), ovl, at)
     refused: list[Refused] = []
     left_out: list[LeftOutEntry] = []
     warnings: list[Warned] = []
-    shown: list[Shown] = []
     sounds: list[ShownEntry] = []
     for kind, entries in (("overlays", ovl.overlays), ("effects", sfx.effects)):
         for i, e in enumerate(entries):
             key, name = entry_key(e), name_of(e)
             if only and key != only:
                 continue
-            drawn: list[Shown] = []
-            played: list[tuple[float, np.ndarray]] = []
+            odd: list[str] = []
             try:
                 fetch(e, library, at, reel.edit if pictures else None)
-                with _heard() as said:
-                    if isinstance(e, SoundEffect):
-                        played = Mixer(tl, SoundEffects(effects=[e]), ovl, at).played
-                    else:
-                        drawn = Drawer(tl, Overlays(overlays=[e]), faces, at).shown
-            except (ValueError, OSError) as err:
-                refused.append(
-                    Refused(
-                        key=key, name=name, error=str(err).removeprefix(f"{kind}.0 ({name}): ")
-                    )
-                )
+                found = mixer.add(e) if isinstance(e, SoundEffect) else drawer.add(e, odd.append)
+            except NotInReelError as err:
+                say(f"WARNING {kind}.{i} ({name}): {err}: left out")
+                left_out.append(LeftOutEntry(key=key, name=name, why=str(err)))
                 continue
-            for level, text in said:
-                text = text.removeprefix(f"{kind}.0 ({name}): ")
-                say(f"{logging.getLevelName(level)} {kind}.{i} ({name}): {text}")
-                if level >= logging.WARNING and (drawn or played):
-                    warnings.append(Warned(key=key, text=text))
-                elif level >= logging.WARNING:
-                    left_out.append(
-                        LeftOutEntry(key=key, name=name, why=text.removesuffix(": left out"))
-                    )
-            shown += drawn
-            for t, x in played:
+            except (ValueError, OSError) as err:
+                refused.append(Refused(key=key, name=name, error=str(err)))
+                continue
+            for text in odd:
+                say(f"WARNING {kind}.{i} ({name}): {text}")
+                warnings.append(Warned(key=key, text=text))
+            say(f"INFO {kind}.{i} ({name}): {found}")
+            if isinstance(found, Heard):
                 sounds.append(
-                    ShownEntry(key=key, start=round(t, 3), end=round(t + len(x) / RATE, 3))
+                    ShownEntry(key=key, start=round(found.start, 3), end=round(found.end, 3))
                 )
                 if heard:
-                    _wav(x, heard / f"{key}.wav")
+                    _wav(found.sound, heard / f"{key}.wav")
     used = {Path(f).stem: where for f, where in memes_used(reel.root or reel.edit).items()}
     for e in ovl.overlays:
         stem = "" if isinstance(e, Text) else Path(e.asset).stem
@@ -277,14 +239,14 @@ def examine(
         refused=refused,
         left_out=left_out,
         warnings=warnings,
-        overlays=[ShownEntry(key=entry_key(p.o), start=p.start, end=p.end) for p in shown],
+        overlays=[ShownEntry(key=entry_key(p.o), start=p.start, end=p.end) for p in drawer.shown],
         sounds=sounds,
         lines=[
             Line(scene=x["scene"], start=x["start"], end=x["end"], text=" ".join(x["words"]))
             for x in lines(tl)
         ],
-        amount=amount(shown, tl),
-    ), shown
+        amount=amount(drawer.shown, tl),
+    ), drawer
 
 
 def _last(reel: Reel, cut: Cut) -> Check | None:
@@ -381,7 +343,7 @@ def check(
             if frames and not candidate
             else tl.model_copy(update=dict(width=tl.width // 2, height=tl.height // 2))
         )
-        found, shown = examine(
+        found, drawer = examine(
             reel,
             small,
             cut,
@@ -392,9 +354,7 @@ def check(
             say,
             None if candidate else reel.check_files,
         )
-        drawer = Drawer(small, Overlays(), load(reel.faces, Faces), reel.edit)
-        drawer.shown = shown  # made one by one above: not twice
-        for x, p in zip(found.overlays, shown):
+        for x, p in zip(found.overlays, drawer.shown):
             x.track = drawer.track(p)
             # as it is drawn: a text in the captions' letters, a picture without its margins
             if not candidate and not isinstance(p.o, Meme):
@@ -437,8 +397,8 @@ def check(
             for f in reel.check_files.glob("*"):
                 if f"check/{f.name}" not in named:
                     f.unlink()
-    if shown:
-        say(how_much(found.amount, shown))
+    if drawer.shown:
+        say(how_much(found.amount, drawer.shown))
     if found.refused:
         at = {
             entry_key(e): f"{kind}.{i}"
@@ -455,8 +415,7 @@ def check(
         )
     else:
         say(
-            f"OK: {len(shown)} of {len(ovl.overlays)} overlays show and the render would accept "
-            f"all {len(sfx.effects)} sound "
-            "effects (see above for any left out)"
+            f"OK: {len(drawer.shown)} of {len(ovl.overlays)} overlays show and the render would "
+            f"accept all {len(sfx.effects)} sound effects (see above for any left out)"
         )
     return found

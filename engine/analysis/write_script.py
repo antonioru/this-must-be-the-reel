@@ -44,7 +44,7 @@ FULL = 0.85  # an attempt says a line in full from this share of its length
 # not whole
 SLIP = 1.5
 SHORT = 3  # words: a piece this short says nothing by itself
-BREATH_S = 0.5  # a pause from which words stand apart, as in takes.py
+BREATH_S = 0.5  # a pause from which words stand apart, as in attempts.py
 # words: the longest remark. The others say as much in fewer words, most of them having no articles
 REMARK = 15
 AFTER_S = 1.0  # a sentence this soon after the last attempt at what comes before it belongs to it
