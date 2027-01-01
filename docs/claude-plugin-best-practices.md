@@ -161,7 +161,9 @@ Do these steps after each change of the plugin part.
 2. Install it as a user does, in a separate configuration. Do not install this folder: Claude Code copies all of it, your videos too.
 
    ```bash
+   (cd apps/ui/web && pnpm install && pnpm build)
    mkdir -p /tmp/try/plugin && git archive HEAD | tar -x -C /tmp/try/plugin
+   cp -R apps/ui/reel_ui/dist /tmp/try/plugin/apps/ui/reel_ui/
    CLAUDE_CONFIG_DIR=/tmp/try/claude claude plugin install this-must-be-the-reel --marketplace /tmp/try/plugin
    REEL_HOME=/tmp/try/reels CLAUDE_CONFIG_DIR=/tmp/try/claude claude
    ```
@@ -169,7 +171,7 @@ Do these steps after each change of the plugin part.
 3. Ask Claude to open the reel editor. Make sure that the page opens.
 4. Delete `/tmp/try`.
 
-`git archive HEAD` contains only what you committed.
+`git archive HEAD` contains only what you committed. The built page is not in git, thus you must copy it.
 
 Sources: [plugin commands](https://code.claude.com/docs/en/plugins/cli-reference),
 [create a plugin](https://code.claude.com/docs/en/plugins/create).
@@ -180,15 +182,15 @@ The user uploads one zip file in the Claude app. The app accepts 5,000 files and
 
 1. Increase `version` in `.claude-plugin/plugin.json`.
 2. Push to `main`.
-3. Wait for the workflow [`checks.yml`](../.github/workflows/checks.yml). It runs all the tests on Windows and Linux. Then it makes the release and
-   its zip file.
+3. Wait for the workflow [`checks.yml`](../.github/workflows/checks.yml). It builds the page and runs all the tests on Windows and Linux. Then it
+   makes the release and its zip file.
 
-Do not make the zip file by hand. `git archive` makes it, and [`.gitattributes`](../.gitattributes) lists the files that stay out: tests, documents,
-and the source of the page. When you add a file that only developers need, add it to that list.
+Do not make the zip file by hand. The built page is not in git, and the workflow adds it. [`.gitattributes`](../.gitattributes) lists the files that
+stay out: tests, documents, and the source of the page. When you add a file that only developers need, add it to that list.
 
 A user can also install the plugin in a terminal. [`marketplace.json`](marketplace.json) is for this method, and GitHub Pages serves it from this
 folder. Do not move it. It always points to the newest release. Do not give users its address on github.com: Claude Code reads such an address as a
-git repository, and the installation fails.
+git repository, and the installation fails. Do not tell users to add this repository as a marketplace: they get the files of git, without the page.
 
 Sources: [publish a plugin](https://code.claude.com/docs/en/plugins/publish),
 [host a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace),
@@ -200,5 +202,7 @@ We do not offer this plugin in the directory of Anthropic. That directory has mo
 
 - The attribute `export-ignore` in `.gitattributes` stops the check of the directory.
 - The directory examines or refuses scripts that download code. `start.sh` and `start.ps1` do this.
+- The directory reads the plugin from a branch or a tag on GitHub, and the built page is not in git.
 
-Source: [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist).
+Sources: [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist),
+[submit a plugin](https://claude.com/docs/plugins/submit).

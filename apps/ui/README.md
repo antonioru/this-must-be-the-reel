@@ -32,10 +32,11 @@ folder, as the plugin does; `REEL_PROJECTS_DIR`, `REEL_INPUT_DIR` and `REEL_LIBR
 The page is written for a phone first ([design.md](../../docs/design.md), "In one hand"); narrow the window to see how it is laid out on one.
 A phone itself cannot open it yet: the server answers only on this computer (Security, below).
 
-The built page is in `reel_ui/dist/` and ships with the app, so Node is only needed to change it (22.18 or later, and pnpm). In `apps/ui/web`:
+The built page is in `reel_ui/dist/`, which is not in git: build it once after you clone the repository, and again after each change of its source.
+That needs Node (22.18 or later) and pnpm. The zip of a release has the page in it. In `apps/ui/web`:
 
 ```bash
-pnpm install && pnpm build      # after a change: checks the types, and builds into reel_ui/dist/
+pnpm install && pnpm build      # checks the types, and builds into reel_ui/dist/
 REEL_UI_PORT=8766 pnpm dev      # the page at http://127.0.0.1:5173/, redrawn as you change it, on the reel-ui running at that port (else 8765)
 pnpm mock                       # the page without a server, on the example answers of tests/fixtures/api/ (no video or sound);
                                 # /?job=running, failed or done, with &kind=analyze, creative…, sets how its last job stands
@@ -214,7 +215,7 @@ reel_ui/
   cover.py      the cover: its settings, its picture, the one Claude proposes
   files.py      files by a name that the page sent, and files that a command made: they are looked at before they are used
   ffmpeg.py     finds an ffmpeg on this computer that can do what the app asks, or fetches one
-  dist/         the built page (ships with the app)
+  dist/         the built page: `pnpm build` makes it, git does not have it
 web/            the page's source (React, TypeScript, Vite; no other library)
   mock.ts       `pnpm mock`
   src/App.tsx, route.ts, api.ts, jobs.ts    which step, the addresses, the server's routes, the running job

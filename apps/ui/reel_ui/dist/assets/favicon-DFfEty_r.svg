@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-<!-- The R of logo.svg alone, white on its red. Wider than there, so that it can be read at 16 px -->
-<path fill="#ec1224" d="M0 0H48V48H0z"/>
-<path fill="#fbfbfb" fill-rule="evenodd" transform="matrix(1 0 -.11 1 12.7 4)" d="M0 0H15C23 0 27 3.5 27 11V14.5C27 18 25.5 19.5 22.5 20C25.5 20.5 27 23 27 26.5V40H17V27C17 25 16 24 14 24H10V40H0zM10 8V16H14C16 16 17 15 17 13V11C17 9 16 8 14 8z"/>
-</svg>

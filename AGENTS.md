@@ -36,12 +36,15 @@ You need macOS 15 or later, Windows 10 or later, or Linux. Install [uv](https://
 uv sync
 ```
 
-This command installs Python 3.13, all packages and the development tools in `.venv/`. For the page you also need Node 22.18 or later and
-[pnpm](https://pnpm.io):
+This command installs Python 3.13, all packages and the development tools in `.venv/`.
+
+The built page is not in git. To build it, you need Node 22.18 or later and [pnpm](https://pnpm.io):
 
 ```bash
-cd apps/ui/web && pnpm install
+cd apps/ui/web && pnpm install && pnpm build
 ```
+
+Without this step, the editor opens with no page. Do it again each time that you pull a change of the page.
 
 Linux without a desktop also needs `libGL.so.1`, `libxcb.so.1` and `libgthread-2.0.so.0` for OpenCV.
 
@@ -83,7 +86,7 @@ Run these commands in `apps/ui/web/`:
 
 ```bash
 pnpm test                                      # after each change. Some of these tests read files of the pipeline
-pnpm build                                     # after a change of the page. It writes apps/ui/reel_ui/dist/. Commit the result
+pnpm build                                     # after a change of the page. It writes apps/ui/reel_ui/dist/, which is not in git
 ```
 
 After a change of the plugin part, also do the steps in [Test and validate](docs/claude-plugin-best-practices.md#9-test-and-validate).

@@ -16,7 +16,8 @@ output/
 input/
 # the reels made in the page: their analysis, their edit, their exports
 projects/
-# the packages the page is built with. What `pnpm build` makes, apps/ui/reel_ui/dist/, is kept: the skill then runs without Node
+# the packages the page is built with, and the built page: `pnpm build` makes it here, and checks.yml for the zip of a release
 apps/ui/web/node_modules/
+apps/ui/reel_ui/dist/
 # the user's own memes, logos and sounds: they are not part of what others get
 library/
