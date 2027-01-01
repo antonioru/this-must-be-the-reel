@@ -299,6 +299,18 @@ def test_analysis() -> None:
         ), itself
 
 
+def test_result_of_another_version(tmp_path) -> None:
+    """A stage's result that cannot be read, such as one that another version of the app wrote, is
+    made again. It stopped every analysis of that recording.
+    """
+    saved = tmp_path / "voice.json"
+    for text in ('{"key": "a", "data": {"no_such_field": 1}}', '{"key": "a"}', '{"key": "a', ""):
+        saved.write_text(text)
+        assert pipeline._load(saved, "a", Sound) is None and not saved.exists(), text
+    pipeline._save(saved, "a", Sound())
+    assert pipeline._load(saved, "a", Sound) == Sound()
+
+
 def test_another_recording() -> None:
     """Another recording in the same analysis folder is heard anew, also after a run that was
     stopped while it was heard.

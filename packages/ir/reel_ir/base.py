@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from contextlib import suppress
@@ -11,6 +12,8 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from . import system
+
+log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "3.0"
 
@@ -48,6 +51,13 @@ def save(path: Path, model: BaseModel, exclude_none: bool = False) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(model.model_dump_json(indent=1, exclude_none=exclude_none))
     put(tmp, path)
+
+
+def set_aside(path: Path) -> None:
+    """Move a file that cannot be read to `<name>.unreadable.json`: a new one takes its place."""
+    backup = path.with_name(f"{path.stem}.unreadable.json")
+    put(path, backup)
+    log.warning("%s could not be read: moved to %s", path, backup)
 
 
 def put(part: Path, to: Path) -> None:

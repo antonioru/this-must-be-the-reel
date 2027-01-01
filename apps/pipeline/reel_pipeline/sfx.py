@@ -43,6 +43,7 @@ from reel_ir import (
     Text,
     read,
     save,
+    set_aside,
     with_own_shots,
 )
 from reel_ir.library import SOUND_ENDINGS
@@ -353,7 +354,11 @@ def analyse(folder: Path = LIBRARY, out: Path = SOUNDS) -> Library:
 
     And how loud to play it, and where it is from. The entries you changed there (by: user) stay.
     """
-    old = Library.model_validate_json(out.read_text()).sounds if out.exists() else []
+    try:
+        old = read(out, Library).sounds
+    except ValueError:  # as one that another version of the app wrote
+        set_aside(out)
+        old = []
     yours, found = {s.file: s for s in old if s.by == "user"}, []
     # Windows compares paths without regard to capital letters
     for f in sorted(folder.iterdir(), key=lambda f: f.name):

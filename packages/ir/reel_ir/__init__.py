@@ -52,7 +52,7 @@ from .analysis import (
     VisualAnalysis,
     Word,
 )
-from .base import Model, iso, now, put, read, save
+from .base import Model, iso, now, put, read, save, set_aside
 from .color import (
     LUMA,
     SKIN_BLUR,

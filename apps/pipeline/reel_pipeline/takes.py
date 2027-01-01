@@ -17,6 +17,7 @@ import logging
 import math
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
+from itertools import groupby
 
 import numpy as np
 from reel_ir import (
@@ -461,41 +462,45 @@ class _Builder:
 
     # ---- 3. groups (passages) ----
 
-    def build_groups(
-        self, ranges: list[tuple[int, int]]
-    ) -> tuple[list[tuple[int, int]], list[list[int]]]:
-        """Cluster takes by the script range they cover.
+    def build_groups(self, said: list[set[int]]) -> tuple[list[tuple[int, int]], list[list[int]]]:
+        """Cluster takes by the script range they cover. said: the script words of each take.
 
         Shorter takes go first so passages form from single-passage attempts; a take overlapping
-        several passages joins each of them. One to three words ("Now," and a long pause) go last:
-        they are no passage where longer takes say them.
+        several passages joins each of them, and keep_rest finds a passage for the words that only
+        such a take says. One to three words ("Now," and a long pause) go last: they are no
+        passage where longer takes say them.
         """
-        comps: list[list[int]] = []
+        # From a take's earliest to its latest script word, not from the first word said to the
+        # last: an attempt that goes back and stops before where it began ("over the lazy dog…
+        # brown fox") would have none, become a passage of its own that nobody says, and cut the
+        # real passage short where it began.
+        ranges = [(min(ps), max(ps)) for ps in said]
+        size = [b - a for a, b in ranges]
+        shortest_first = sorted(range(len(said)), key=lambda i: (size[i], ranges[i][0]))
+        comps: list[set[int]] = []
         comp_range: list[tuple[int, int]] = []
-        for i in sorted(
-            range(len(ranges)),
-            key=lambda i: (
-                ranges[i][1] - ranges[i][0] < LEAD_IN_MAX_WORDS,
-                ranges[i][1] - ranges[i][0],
-                ranges[i][0],
-            ),
+        for some in (
+            [i for i in shortest_first if size[i] >= LEAD_IN_MAX_WORDS],
+            [i for i in shortest_first if size[i] < LEAD_IN_MAX_WORDS],
         ):
-            a, b = ranges[i]
-            hits = []
-            for c, (ca, cb) in enumerate(comp_range):
-                inter = min(b, cb) - max(a, ca) + 1
-                if inter > 0 and inter / min(b - a + 1, cb - ca + 1) >= 0.5:
-                    hits.append(c)
-            if not hits:
-                comps.append([i])
-                comp_range.append((a, b))
-            elif len(hits) == 1:
-                comps[hits[0]].append(i)
-                ca, cb = comp_range[hits[0]]
-                comp_range[hits[0]] = min(a, ca), max(b, cb)
-            else:
-                for c in hits:
-                    comps[c].append(i)
+            for i in some:
+                a, b = ranges[i]
+                hits = []
+                for c, (ca, cb) in enumerate(comp_range):
+                    inter = min(b, cb) - max(a, ca) + 1
+                    if inter > 0 and inter / min(b - a + 1, cb - ca + 1) >= 0.5:
+                        hits.append(c)
+                if not hits:
+                    comps.append({i})
+                    comp_range.append((a, b))
+                elif len(hits) == 1:
+                    comps[hits[0]].add(i)
+                    ca, cb = comp_range[hits[0]]
+                    comp_range[hits[0]] = min(a, ca), max(b, cb)
+                else:
+                    for c in hits:
+                        comps[c].add(i)
+            self.keep_rest({i: said[i] for i in some}, comps, comp_range)
         order = sorted(range(len(comps)), key=lambda c: comp_range[c][0])
         passages = [comp_range[c] for c in order]
         members = [sorted(comps[c]) for c in order]
@@ -503,6 +508,64 @@ class _Builder:
             if passages[g][1] >= passages[g + 1][0]:
                 passages[g] = (passages[g][0], passages[g + 1][0] - 1)
         return passages, members
+
+    def keep_rest(
+        self,
+        said: dict[int, set[int]],
+        comps: list[set[int]],
+        comp_range: list[tuple[int, int]],
+    ) -> None:
+        """Find a passage for each word that one of these takes says and no passage has.
+
+        The rest of a sentence goes to the passage next to it that has a part of that sentence.
+        Whole sentences become a passage of their own: with them, a good take of the passage next
+        to them would be incomplete. Two sentences share one only where the same takes say both,
+        so that a take says all of it.
+        """
+        new = len(comps)
+        for p in sorted(set().union(*said.values())):
+            if any(a <= p <= b for a, b in comp_range):
+                continue
+            takes = {i for i, ps in said.items() if p in ps}
+            first, last = next(s.tokens for s in self.script.sentences if p <= s.tokens[1])
+            before = [c for c, (_, b) in enumerate(comp_range) if b < p]
+            after = [c for c, (a, _) in enumerate(comp_range) if a > p]
+            near = [
+                *sorted(before, key=lambda c: comp_range[c][1])[-1:],
+                *sorted(after, key=lambda c: comp_range[c][0])[:1],
+            ]
+            # with a part of the sentence, else a passage made here that ends right before it
+            fits = [
+                c
+                for c in near
+                if comp_range[c][0] <= last and comp_range[c][1] >= first and takes & comps[c]
+            ] or [c for c in near if c >= new and comp_range[c][1] == p - 1 and takes == comps[c]]
+            if not fits:
+                comps.append(takes)
+                comp_range.append((p, p))
+                continue
+            a, b = comp_range[fits[0]]
+            comp_range[fits[0]] = min(a, p), max(b, p)
+            if fits[0] >= new:
+                comps[fits[0]] |= takes
+
+    def part(self, said: list[int], a: int, b: int) -> list[int]:
+        """The tokens of a take that say words of the passage a..b. said: all that say a word.
+
+        A take that goes back over the edge of a passage says words of it twice, with words of the
+        next passage between ("…the lazy dog. Pack my… lazy dog. Pack my box"). The time that adds
+        nothing is left out: with both, the video would say the words between twice as well.
+        """
+        times = [
+            list(ks) for here, ks in groupby(said, key=lambda k: a <= self.pos(k) <= b) if here
+        ]
+        words = [{self.pos(k) for k in ks} for ks in times]
+        first, end = 0, len(times)
+        while end - first > 1 and words[first] <= set().union(*words[first + 1 : end]):
+            first += 1
+        while end - first > 1 and words[end - 1] <= set().union(*words[first : end - 1]):
+            end -= 1
+        return [k for ks in times[first:end] for k in ks]
 
     # ---- 4. measurements ----
 
@@ -602,15 +665,9 @@ class _Builder:
                 "found in the recording"
             )
         take_toks.sort(key=lambda tk: tk[0])
-        # The range a take covers, from its earliest to its latest script word, not from the first
-        # word said to the last: an attempt that goes back and stops before where it began ("over
-        # the lazy dog… brown fox") would have none, become a passage of its own that nobody says,
-        # and cut the real passage short where it began.
-        ranges = [
-            (min(ps), max(ps))
-            for ps in ([self.pos(k) for k in tk if self.said(k)] for tk in take_toks)
-        ]
-        passages, members = self.build_groups(ranges)
+        passages, members = self.build_groups(
+            [{self.pos(k) for k in tk if self.said(k)} for tk in take_toks]
+        )
         # A passage ends at the last script word that a take says. Where a take goes on in one
         # breath for the rest of that sentence (build_takes) and nobody says the rest, those words
         # are it, heard otherwise: a name, in every take or in the only one. The scene would end
@@ -735,17 +792,15 @@ class _Builder:
             # deletions
             rows = []
             for i in members[g]:
-                said = [k for k in take_toks[i] if self.said(k) and a <= self.pos(k) <= b]
+                all_said = [k for k in take_toks[i] if self.said(k)]
+                said = self.part(all_said, a, b)
                 if not said:
                     continue
                 w0, w1 = self.al[said[0]].word, self.wl_idx(said[-1])
-                if self.al[take_toks[i][0]].op == "ins" and take_toks[i][0] < said[0]:
+                if self.al[take_toks[i][0]].op == "ins" and said[0] == all_said[0]:
                     w0 = self.al[take_toks[i][0]].word  # keep the lead-in
                 tail = ""
-                if (
-                    said[-1] == max(k for k in take_toks[i] if self.said(k))
-                    and self.pos(said[-1]) < b
-                ):
+                if said[-1] == all_said[-1] and self.pos(said[-1]) < b:
                     # words after the last recognised one may be the missing end
                     t_end = takes[i].words[1]
                     if t_end > w1:

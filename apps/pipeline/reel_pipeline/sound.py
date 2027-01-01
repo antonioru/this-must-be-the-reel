@@ -25,7 +25,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from reel_ir import Sound, Span, put, save, sound_filters
+from reel_ir import Sound, Span, save, set_aside, sound_filters
 
 log = logging.getLogger(__name__)
 
@@ -393,9 +393,7 @@ def write(proposal: Sound, edit: Path) -> None:
         try:
             mine = Sound.model_validate_json(path.read_text())
         except ValueError:
-            backup = path.with_name("sound.unreadable.json")
-            put(path, backup)
-            log.warning("%s could not be read: moved to %s", path, backup)
+            set_aside(path)
         else:
             if mine.by == "user":
                 if mine != proposal.model_copy(update={"by": "user"}):

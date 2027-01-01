@@ -326,7 +326,7 @@ type StageState = { state: "blocked" | "ready" | "running" | "attention" | "done
 type Card = { slug: string; name: string; duration_s: number; changed_at: string; problem: { code: string; text: string } | null;
   stages: Record<Stage, StageState> };
 type Detail = Card & { single: boolean; script: "given" | "generated" | "none"; language: string; language_sure: boolean; recording: { path: string; width: number; height: number; fps: number };
-  summary: { scenes: number; takes: number; left_out: number; analysed_at: string } | null };
+  summary: { scenes: number; takes: number; left_out: number; analysed_at: string } | null };   // null: no scenes.json, or none that can be read. The page then analyses the reel
 type Told = { id: string } & ({ do: "look" } | { do: "reload"; reel: string } | { do: "open"; reel: string; stage: Stage }
   | { do: "make"; reel: string; stage: "scenes" | "creative"; changes: (SceneChange | CreativeChange)[] });      // the changes: in types.ts, as ask.py has them
 type Said = { id: string; reel: string | null; stage: Stage | null; about: { at?: number; scene?: string; key?: string }; wrong: string | null };

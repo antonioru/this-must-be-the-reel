@@ -456,6 +456,11 @@ def test_edit() -> None:
         }
         assert one["stages"]["scenes"]["state"] == "done" and Project.load(folder).scenes_saved_at
         assert (d / "a-reel.mov").read_bytes() == bytes(range(256)) * 4
+        # scenes of another version of the app: the reel opens as one without them, and the page
+        # then analyses it again
+        scenes = folder / "analysis" / "scenes.json"
+        scenes.write_text(json.dumps(json.loads(scenes.read_text()) | {"no_such_field": 1}))
+        assert like("project", call(reel))["summary"] is None
 
 
 def test_single() -> None:

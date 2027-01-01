@@ -67,19 +67,23 @@ def _save(path: Path, key: str, model: BaseModel) -> None:
 def _load[M: BaseModel](path: Path, key: str, cls: type[M], fresh: bool = False) -> M | None:
     """The result of a stage, if it is of this source and settings, and not to be made afresh.
 
-    If it isn't, it goes now: the files beside it (audio16k.wav, voice.wav…) are about to be made
-    anew, and a run stopped between the two must not leave one recording's result with another's
-    files.
+    If it isn't, or cannot be read, it goes now: the files beside it (audio16k.wav, voice.wav…) are
+    about to be made anew, and a run stopped between the two must not leave one recording's result
+    with another's files.
     """
     if not path.is_file():
         return None
-    blob = {} if fresh else json.loads(path.read_text())
-    if blob.get("key") != key:
-        if not fresh:
-            log.info("%s is stale (source or settings changed)", path.name)
-        path.unlink()
-        return None
-    return cls.model_validate(blob["data"])
+    if not fresh:
+        try:
+            blob = json.loads(path.read_text())
+            if blob.get("key") == key:
+                return cls.model_validate(blob.get("data"))
+            why = "source or settings changed"
+        except ValueError:  # as one that another version of the app wrote
+            why = "cannot be read"
+        log.info("%s is stale (%s)", path.name, why)
+    path.unlink()
+    return None
 
 
 def same_file(a: Source, b: Source) -> bool:

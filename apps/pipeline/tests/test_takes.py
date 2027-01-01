@@ -276,6 +276,65 @@ def test_take_that_goes_back() -> None:
     ], det.groups
 
 
+def test_take_over_several_passages() -> None:
+    """What only a take over several passages says is in a passage too: the rest of a sentence in
+    the one that has a part of it, whole sentences in one of their own. The good takes of the other
+    passages stay complete.
+    """
+    fox = "The quick brown fox jumps over the lazy dog."
+    cat = "A small cat sleeps under the old table."
+    hen = "Seven hens cross the long road."
+    box = "Pack my box with five dozen liquor jugs."
+    script = f"{fox} {cat} {hen} {box}"
+    for spoken, want in (
+        # the script in one go, then two of its sentences again
+        ([script, fox, box], {fox: [fox, fox], f"{cat} {hen}": [f"{cat} {hen}"], box: [box, box]}),
+        # in one go twice, once without the third sentence
+        (
+            [script, f"{fox} {cat} {box}", fox, box],
+            {fox: [fox] * 3, cat: [cat] * 2, hen: [hen], box: [box] * 3},
+        ),
+        # attempts that break off in a sentence, or begin in one
+        (
+            ["The quick brown fox", script, "box with five dozen liquor jugs."],
+            {
+                fox: ["The quick brown fox", fox],
+                f"{cat} {hen}": [f"{cat} {hen}"],
+                box: [box, "box with five dozen liquor jugs."],
+            },
+        ),
+        # one word and a pause is no passage of its own
+        (
+            [script, fox, "Seven", box],
+            {fox: [fox, fox], f"{cat} {hen}": [f"{cat} {hen}", "Seven"], box: [box, box]},
+        ),
+    ):
+        t, words = 0.0, []
+        for text in spoken:
+            words.append((text, t))
+            t += 0.4 * len(text.split()) + 2
+        _, det, _ = detect(f"# Test\n\n{script}\n", words)
+        got = {g.script_text: [c.text for c in g.candidates] for g in det.groups}
+        assert got == want, (spoken, got)
+
+
+def test_part_of_a_take_over_several_passages() -> None:
+    """Of a take over several passages, each one has its own part only. The video said some of it
+    twice: the first passage, where off-script words opened the take, and what the take went back
+    for over the edge of a passage.
+    """
+    fox = "The quick brown fox jumps over the lazy dog."
+    box = "Pack my box with five dozen liquor jugs."
+    guess = "I guess the quick brown fox jumps over the lazy dog."
+    for first, between in ((guess, ""), (fox, "Pack my lazy dog.")):
+        _, det, _ = detect(
+            f"# Test\n\n{fox} {box}\n",
+            [(fox, 0.0), (f"{first} {between} {box}", 6.0), (box, 20.0)],
+        )
+        got = [[c.text for c in g.candidates] for g in det.groups]
+        assert got == [[fox, first], [box, box]], got
+
+
 def test_acronyms() -> None:
     """Capitals in the script stress a word ("NOT"), unless it is an acronym: one the transcript
     writes in capitals too, though not every time ("AI" is also heard as "eye").

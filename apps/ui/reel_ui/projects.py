@@ -22,7 +22,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 from reel_ir import SLUG, Language, Project, Scenes, input_dir, iso, now, projects_dir, put, system
 
-from . import jobs
+from . import files, jobs
 from .base import TEXT, Place, RequestError
 
 log = logging.getLogger(__name__)
@@ -324,9 +324,9 @@ def cards() -> list[dict]:
 
 def detail(place: Place) -> dict:
     """A reel as its own page shows it: its card, its script and its recording."""
-    f, summary = place.analysis / "scenes.json", None
-    sc = Scenes.model_validate_json(f.read_text()) if f.exists() else None
-    if sc:
+    summary = None
+    # the page analyses a reel without scenes again
+    if sc := files.made(place.analysis / "scenes.json", Scenes):
         summary = {
             "scenes": len(sc.scenes),
             "takes": sum(len(s.takes) for s in sc.scenes),

@@ -210,7 +210,8 @@ def test_pages() -> None:
     )
 
 
-def test_place() -> None:
+def reel(*scenes: CutScene) -> render.Timeline:
+    """What the render makes of these scenes."""
     src = Source(
         path="x.mov",
         size_bytes=0,
@@ -222,33 +223,42 @@ def test_place() -> None:
         height=1920,
         video_codec="none",
     )
-    shot = lambda a, b, cut: PlannedShot(
-        start=a, end=b, cut=cut, level="medium", crop=Crop(zoom=1, x=0.5, y=0.5)
+    return render.timeline(
+        Cut(source=src, output=(720, 1280), analysed_at="", saved_at="", scenes=list(scenes))
     )
-    words = [
-        CaptionWord(text=t, start=a, end=b)
-        for t, a, b in (("in", 10.5, 10.8), ("early", 11.8, 12.3), ("gone", 14.0, 14.2))
-    ]
-    cut = Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            CutScene(
-                scene="G1",
-                take="T1",
-                start=10,
-                end=13,
-                by="auto",
-                speed=1.2,
-                words=words,
-                # a pause cut out between 11 and 12 s
-                shots=[shot(10, 11, "start"), shot(12, 13, "pause")],
+
+
+def scene(
+    name: str,
+    spans: list[tuple[float, float]],
+    words: list[tuple[str, float, float]],
+    speed: float = 1,
+) -> CutScene:
+    """A scene that plays these seconds of the recording, a pause cut out between two of them."""
+    return CutScene(
+        scene=name,
+        take="T1",
+        start=spans[0][0],
+        end=spans[-1][1],
+        by="auto",
+        speed=speed,
+        words=[CaptionWord(text=t, start=a, end=b) for t, a, b in words],
+        shots=[
+            PlannedShot(
+                start=a,
+                end=b,
+                cut="pause" if i else "start",
+                level="medium",
+                crop=Crop(zoom=1, x=0.5, y=0.5),
             )
+            for i, (a, b) in enumerate(spans)
         ],
     )
-    tl = render.timeline(cut)
+
+
+def test_place() -> None:
+    words = [("in", 10.5, 10.8), ("early", 11.8, 12.3), ("gone", 14.0, 14.2)]
+    tl = reel(scene("G1", [(10, 11), (12, 13)], words, speed=1.2))
     # where the second clip starts in the reel
     first = sum(s.frames for s in tl.shots[:1]) / tl.fps
     assert [(w.text, a, b) for w, a, b, _ in tl.words] == [
@@ -258,6 +268,24 @@ def test_place() -> None:
     ], tl.words
     # "gone" is outside the cut: left out (and logged)
     assert [p.text for p in tl.pages] == ["in early"]
+
+
+def test_place_scenes_that_touch() -> None:
+    """A take that plays on from one scene into the next, without a pause, is one clip, so its
+    sound is not cut. The second scene keeps its captions, and the icons and sounds on its words.
+    """
+    tl = reel(
+        scene("G1", [(10, 12)], [("One", 10.2, 10.5), ("scene.", 11.6, 12.1)]),
+        scene("G2", [(12, 13), (14, 15)], [("The", 12.1, 12.4), ("next", 14.2, 14.5)]),
+    )
+    assert [[s.scene for s in clip] for clip in render.clips(tl)] == [["G1", "G2"], ["G2"]]
+    assert [(w.text, a, b, name) for w, a, b, name in tl.words] == [
+        ("One", 0.2, 0.5, "G1"),
+        ("scene.", 1.6, 2.0, "G1"),  # until its scene ends
+        ("The", 2.1, 2.4, "G2"),
+        ("next", 3.2, 3.5, "G2"),
+    ], tl.words
+    assert render.spoken(tl, "the") == [(2.1, 2.4)]
 
 
 def test_paint() -> None:

@@ -41,6 +41,7 @@ import re
 import subprocess
 from collections.abc import Callable, Generator, Iterator
 from contextlib import ExitStack, contextmanager, suppress
+from itertools import groupby
 from pathlib import Path
 
 import cv2
@@ -174,11 +175,12 @@ def placed(cut: Cut, tl: Timeline) -> list[captions.Placed]:
     spans: dict[str, list[tuple[float, float, float, float]]] = {}
     t = 0.0
     for clip in clips(tl):
-        n, v = sum(s.frames for s in clip), clip[0].speed
-        spans.setdefault(clip[0].scene, []).append(
-            (clip[0].start, clip[0].start + n * v / tl.fps, t, v)
-        )
-        t += n / tl.fps
+        # a take that plays on from one scene into the next is one clip of both
+        for scene, part in groupby(clip, key=lambda s: s.scene):
+            shots = list(part)
+            n, v, a = sum(s.frames for s in shots), shots[0].speed, shots[0].start
+            spans.setdefault(scene, []).append((a, a + n * v / tl.fps, t, v))
+            t += n / tl.fps
     out: list[captions.Placed] = []
     for s in cut.scenes:
         if s.shots and not s.words:

@@ -779,8 +779,8 @@ process.stdout.write(Buffer.from(y.buffer));""".replace("%s", port)  # noqa: E50
 def test_captions() -> None:
     """The page's port of the captions (render.placed, captions.pages and Painter's numbers), run
     in node, against the pipeline's, on a cut with a clause, a sentence, a word too long to share a
-    page, a pause, a word in a pause the cut shortened, one past the cut, one outside it, and a
-    second scene at another speed.
+    page, a pause, a word in a pause the cut shortened, one past the cut, one outside it, a second
+    scene at another speed, and two scenes of one take without a pause between them.
     """
     from reel_pipeline import captions, render
 
@@ -856,6 +856,8 @@ def test_captions() -> None:
                     ("now!", 11.6, 12.3),
                 ],
             ),
+            scene("G03", 1.0, [(14.0, 15.0)], [("Without", 14.1, 14.5), ("any", 14.6, 15.04)]),
+            scene("G04", 1.0, [(15.0, 16.0)], [("pause", 15.1, 15.5), ("here.", 15.5, 15.9)]),
         ],
     )
     want = render.timeline(cut).pages
@@ -877,7 +879,7 @@ JSON.stringify([captionPages(JSON.parse(require("fs").readFileSync(0, "utf8"))),
             [NODE, "-e", run], input=json.dumps(clips), capture_output=True, text=True, check=True
         ).stdout
     )
-    assert len(want) >= 8 and [p["text"] for p in got] == [p.text for p in want], (got, want)
+    assert len(want) >= 10 and [p["text"] for p in got] == [p.text for p in want], (got, want)
     assert all(
         abs(p["start"] - q.start) < 2e-3 and abs(p["end"] - q.end) < 2e-3
         for p, q in zip(got, want)

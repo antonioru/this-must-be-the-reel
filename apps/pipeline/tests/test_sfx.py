@@ -461,6 +461,19 @@ def test_analyse() -> None:
         ]
 
 
+def test_sounds_of_another_version(tmp_path) -> None:
+    """A sounds.json that cannot be read, such as one that another version of the app wrote, is set
+    aside. It stopped every analysis.
+    """
+    folder, out = tmp_path / "sfx", tmp_path / "sounds.json"
+    folder.mkdir()
+    wav(folder / "pop.wav", tone(1000, 0.2))
+    old = '{"sounds": [], "no_such_field": 1}'
+    out.write_text(old)
+    assert [s.file for s in sfx.analyse(folder, out).sounds] == ["pop.wav"]
+    assert (tmp_path / "sounds.unreadable.json").read_text() == old
+
+
 def test_write() -> None:
     with tempfile.TemporaryDirectory() as d:
         edit, folder, sounds = Path(d) / "edit", Path(d) / "library", Path(d) / "sounds.json"

@@ -295,7 +295,7 @@ the menu of takes the page offers.
 
 **`output/sounds.json`**: what each sound of `library/sfx/` goes with, how loud to play it and where it is from. `reel sfx`
 chooses from it (see [Sound effects](#sound-effects)). `reel analyze` and `reel sfx` both write it again each time, in about
-a second, and keep the entries you changed (`"by": "user"`).
+a second, and keep the entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds.unreadable.json`.
 
 **`output/analysis/`**: what the analysis found. The page reads it; the render never does.
 
@@ -312,7 +312,7 @@ a second, and keep the entries you changed (`"by": "user"`).
 | `report/sheets/passage_G*.jpg` | each take of a passage at start / 25 / 50 / 75 % / end |
 | `report/sheets/boundaries_*.jpg` | each take boundary: last frame before, middle of the gap, first frame after |
 | `report/review.html` | the video with a button per take and per boundary: play a take, hear a cut |
-| `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots) |
+| `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots). One that cannot be read, such as one of another version of the app, is made again |
 | `audio16k.wav`, `audio_envelope.npy`, `scenedetect_stats.csv` | intermediate data kept for inspection |
 
 What `analysis.json` holds, with times in seconds of the source and frames at the source frame rate:
@@ -499,9 +499,9 @@ pictures and `faces.json`, and `sfx.json` with its sounds. If one of the first t
 all of them. It works in two steps:
 - **The timeline**, worked out in memory and not saved: every shot of `cut.json`, yours over the planned ones, in order at its
   scene's speed, on the output's frame grid, so sound and picture stay in sync across any number of
-  cuts. Shots that touch play as one clip; between two clips, time is cut. Each caption word is placed
-  where it plays, and the words are grouped into pages. Another renderer can draw the same edit from
-  the same files.
+  cuts. Shots that touch play as one clip, also from one scene to the next; between two clips, time
+  is cut. Each caption word is placed where it plays, and the words are grouped into pages. Another
+  renderer can draw the same edit from the same files.
 - **`output/reel.mp4`**: 720×1280, 25 fps, H.264 + AAC 48 kHz, the references' format.
   - Every frame gets the skin smoothing, then the colour correction, in `color.json` (see
     [Colour correction](#colour-correction) and [Skin smoothing](#skin-smoothing)), then its overlays
@@ -932,6 +932,11 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
    is one more take of its passage, not a passage of its own. One to three words are no
    passage of their own where longer takes say them too. Kinds and per-passage candidates follow from
    that.
+   - What only a take over several passages says is in a passage too, so no script word that was said is
+     lost: the rest of a sentence goes to the passage that has a part of it, and whole sentences are a
+     passage of their own.
+   - Each of those passages has only its own part of the take. Off-script words that open the take are in
+     its first passage. Words that the take goes back for over the edge of a passage count once.
 9. **boundary confidence**: a noisy-OR of the evidence: pause vs the take gap, restart distance,
    isolated remark, camera cut in the gap, and face shift. A decision below `review_below` (0.6)
    is flagged for review.

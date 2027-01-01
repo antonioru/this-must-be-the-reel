@@ -10,6 +10,7 @@ import json
 import logging
 import shutil
 import subprocess
+import tempfile
 import wave
 from collections.abc import Generator
 from fractions import Fraction
@@ -176,25 +177,29 @@ def iter_frames(video: Path, size: tuple[int, int]) -> Generator[np.ndarray]:
         "bgr24",
         "-",
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdout is not None
     frame_bytes = w * h * 3
     finished = False
-    try:
-        while True:
-            buf = proc.stdout.read(frame_bytes)
-            if len(buf) < frame_bytes:
-                finished = True
-                break
-            yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
-    finally:
-        if not finished:  # the caller stopped early
-            proc.kill()
-        proc.stdout.close()
-        err = proc.stderr.read().decode(errors="replace") if proc.stderr else ""
-        code = proc.wait()
-    if code != 0:
-        raise RuntimeError(f"ffmpeg frame decode failed: {err[-2000:]}")
+    # A file for the messages: a damaged recording has many, and ffmpeg waits for ever where they
+    # fill a pipe that nobody reads.
+    with tempfile.TemporaryFile() as errors:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors)
+        assert proc.stdout is not None
+        try:
+            while True:
+                buf = proc.stdout.read(frame_bytes)
+                if len(buf) < frame_bytes:
+                    finished = True
+                    break
+                yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+        finally:
+            if not finished:  # the caller stopped early
+                proc.kill()
+            proc.stdout.close()
+            code = proc.wait()
+        if code != 0:
+            errors.seek(0)
+            err = errors.read().decode(errors="replace")
+            raise RuntimeError(f"ffmpeg frame decode failed: {err[-2000:]}")
 
 
 def grab_frame(video: Path, t: float, width: int) -> np.ndarray:
