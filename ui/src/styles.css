@@ -33,7 +33,6 @@ button, a { -webkit-user-select: none; user-select: none } /* a long press selec
 .brand { display: none; min-width: 0 } /* the narrowest phones have room for the steps only */
 @media (min-width: 360px) { .brand { display: block } }
 .brand img { width: 61px; max-width: 100%; border: 1px solid rgb(0 0 0 / .5) } /* its upper half is white, as the bar is */
-.mine { display: none } /* in one hand the wordmark alone leads home, where the videos are */
 nav { flex: 1 0 auto }
 
 .steps { --stepper-icon-size: 32px; --stepper-outline-color: var(--mantine-color-blue-2); --stepper-color: var(--mantine-color-blue-2) }
@@ -97,6 +96,7 @@ footer .mantine-Button-section { display: none }
 .bars input { position: absolute; inset: 0 10px auto; height: 30px; width: calc(100% - 20px); margin: 0; opacity: 0; cursor: pointer }
 .bars:has(input:focus-visible) > div { outline: 3px solid #fff; outline-offset: 4px; border-radius: 6px }
 .time { position: absolute; right: 12px; bottom: 6px; margin: 0; color: var(--mantine-color-dimmed); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums }
+.mine { display: none } /* in one hand, and in a low window, the wordmark alone leads to the other videos */
 .rail { display: grid; gap: 8px }
 .rail .mantine-Button-root { --button-padding-x-sm: 10px }
 
@@ -135,6 +135,7 @@ footer .mantine-Button-section { display: none }
 .cut { justify-self: center }
 .ends { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px }
 .ends img { height: 106px }
+.scenes .slider { width: 100%; max-width: 460px }
 .takes { width: 100%; padding: 3px; display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain }
 .takes li { flex: none; width: 100px; display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center }
 .see { position: relative; border-radius: 8px }
@@ -189,9 +190,9 @@ body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dial
 .beside .picks button { flex: 0 0 112px; padding: 8px 6px }
 .beside .picks img { width: 100%; height: 84px; object-fit: cover; object-position: 50% 20%; border-radius: 6px; background: var(--mantine-color-gray-1) }
 .beside .foot { position: sticky; bottom: 0; margin-top: auto; margin-inline: calc(var(--mb-padding) * -1); padding: 12px var(--mb-padding) max(16px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--mantine-color-gray-3); background: #fff }
-/* the browser's own slider: a finger that moves down over it moves the sheet, where the library's would take it for a change */
+/* the browser's own slider: a finger that moves down over it moves what it lies on, where the library's would take it for a change */
 .slider { display: grid; grid-template-columns: 92px 1fr 1fr; align-items: center; column-gap: 12px }
-.slider b { grid-row: 1 / 3; font-size: var(--mantine-font-size-sm) }
+.slider b { grid-row: 1 / 3; font-size: var(--mantine-font-size-sm); line-height: 1.4 }
 .slider input { grid-column: 2 / 4; width: 100%; height: 24px; margin: 0; accent-color: var(--mantine-color-blue-6); cursor: pointer }
 .slider span { color: var(--mantine-color-dimmed); font-size: 12px }
 .slider span:last-child { text-align: right }
@@ -237,14 +238,14 @@ body:has(.mantine-Drawer-content) .viewer { z-index: 201 } /* the library's dial
   .notices { z-index: 3 }
   .viewer, .viewer.still { flex-direction: column; align-items: stretch }
   .phone, .still .phone, .still .phone:has(.dropzone) { height: clamp(240px, min(100svh - var(--top) - 190px, 40vw * 16 / 9), 620px) }
-  .time { position: static; padding-top: 8px; text-align: center }
+  .time { container-type: inline-size; position: static; padding-top: 8px; display: flex; align-items: center; justify-content: flex-end }
+  .mine { display: block; margin: calc((20px - var(--button-height)) / 2) auto calc((20px - var(--button-height)) / 2) calc(-1 * var(--button-padding-x)) } /* its words in line with the video, and no taller than the time: what answers around them lies over the gaps */
   .rail { container-type: inline-size; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr) } /* as wide as the video, so that the card is the same in every step */
-  @container (width < 232px) { .rail .mantine-Button-section { display: none } } /* in a low window the video is narrow, and only the words have room */
+  @container (width < 232px) { :is(.rail, .time) .mantine-Button-section { display: none } } /* in a low window the video is narrow, and only the words have room */
   .file { width: 0; min-width: 100% } /* a long name does not make the card wider than the video */
 }
 @media (min-width: 1100px) {
   :root { --gap: 28px }
-  .mine { display: inline }
 }
 
 /* ---------- for a finger ---------- */

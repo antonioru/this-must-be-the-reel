@@ -11,6 +11,7 @@ import { useReel } from "../reel";
 import { Grade } from "../steps/scenes/Grade";
 import type { Color, Scenes, Sound } from "../types";
 import { minutes } from "./format";
+import { Under } from "./Frame";
 
 /** What lies on the picture: its picture's address, too. */
 export type Laid = Shown & { src: string };
@@ -164,7 +165,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
               onInput={e => { const t = Number(e.currentTarget.value); player.current.playing ? from(t) : show(t); }} />
           </div>
         </div>
-        <p className="time"><span ref={time}>0:00</span></p>
+        <Under><span ref={time}>0:00</span></Under>
       </div>
       {children && <div className="rail">{children}</div>}
       <Grade ref={grade} />

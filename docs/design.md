@@ -27,8 +27,8 @@ needs no other tool, since its stylesheet is plain CSS.
   short ones beside them, which change with each version.
 - **`components/`** puts the parts together: `Wizard` is the frame of a step, `Frame` the preview's place while nothing plays, `OneOf` a choice of cards,
   `Fold` what only few need, `Choose` a button that chooses a file. Only the player (`Viewer`) is made here, because the library has none.
-- **The sliders are the browser's own** (`<input type="range">`). A finger that moves down over one moves the sheet that it lies on; the library's takes
-  that for a change.
+- **The sliders are the browser's own** (`<input type="range">`, in `Slider`). A finger that moves up or down over one moves the page or the sheet that it
+  lies on, and changes nothing; the library's takes that for a change.
 - There is a light look only.
 
 ## What the research says
@@ -58,9 +58,10 @@ cards.
 - **The bar of steps**: one white card over the whole width. A step is a round sign and its name, with a line to the next one. The one you are on is full
   blue, with "Step 3 of 4" over its name. What is done is pale blue with a tick, what is ahead paler still with its own sign, and where a job runs a ring
   turns. Every step that was reached can be pressed.
-- **The frame of a step** (`Wizard`): the preview on the left, as large in every step. What stands under it, such as Color and Smoothness, has its width
-  and no more. Beside it the title, a sentence or two on what there is to do, and the controls. At the bottom a bar, with the way back on the left and the
-  way on at the right. All of this ends on the same two lines, left and right (`.wide`), which are 1240 px apart at the most.
+- **The frame of a step** (`Wizard`): the preview on the left, as large in every step. Right under the video is one line (`Under`): *Your videos* on the
+  left, the time at the right. What stands below that, such as Color and Smoothness, has the video's width and no more. Beside the preview the title, a
+  sentence or two on what there is to do, and the controls. At the bottom a bar, with the way back on the left and the way on at the right. All of this
+  ends on the same two lines, left and right (`.wide`), which are 1240 px apart at the most.
 - **Cards** are white, without an edge. What can be chosen has a hairline, and a blue edge once it is chosen; a scene or an idea that is open has the blue edge too.
 - **Notes**: pale blue with a sign for what helps, pale red for what went wrong.
 - **Colours.** `gray-1` (`#eff1f5`) is the ground, `gray-3` a hairline, `gray-6` the edge of a field, `gray-7` (`#545b69`) the second text and `gray-9`
@@ -72,7 +73,7 @@ cards.
   will look, one for each style, drawn by `art/draw.py` with the pens of the creative-analysis skill.
 - **Buttons.** *Full blue*: what to do next, one at a time. Export has one on each of its two cards, and what is opened (a dialog, a fold) can have its
   own. *Pale blue*: what else can be done here. *Pale grey*: small changes, and what stops or takes something away. *White with an edge*: the way back,
-  Undo, Cancel, Play in a dialog. *Words alone*: Watch this cut, No thanks.
+  Undo, Cancel, Play in a dialog. *Words alone*: Watch this cut, No thanks, Your videos.
 - **The video** has an edge of 4 px in `#0e1116` and nothing coloured within it.
 - **A dialog** stands in the middle, over a grey veil. Color and Smoothness stand beside the video instead, which stays in sight over the veil and can be
   played. On a phone they are a sheet under it.
@@ -82,8 +83,8 @@ cards.
 Most people will use the page on their phone, so it is laid out for one first.
 
 So the stylesheet is written for a phone, and a wider window adds to it: what stands outside a width rule is the page in one hand, from
-720 px the video stands on the left, beside what there is to do, and from 1100 px the gaps are wider and the bar has a link to *Your videos*. No rule says
-"narrower than". The library's sizes are for a mouse; on a touch screen of any width (`pointer: coarse`) they are a finger's.
+720 px the video stands on the left, beside what there is to do, with *Your videos* under it if the window is 600 px high or more, and from 1100 px the
+gaps are wider. No rule says "narrower than". The library's sizes are for a mouse; on a touch screen of any width (`pointer: coarse`) they are a finger's.
 
 **The page in one hand**, top to bottom:
 

@@ -12,7 +12,7 @@ look, [contracts.md](contracts.md) the routes and the formats.
    Most people will use it on their phone: every step is laid out for one hand first, with the preview on top, and a wide window adds to that
    ([design.md](design.md), "In one hand").
 2. **Show it.** The video as it will be is on every step after the first, and a change plays at its spot: the cut, the take, the idea.
-   No tables, and no numbers but times.
+   No tables, and no numbers but times and a scene's speed.
 3. **Say it in your own words.** The page has no chat: it stands beside a conversation with Claude, the one that
    opened it, and that is where they write. Claude sees where the video stands and what is open in the page, so "this cut" is enough. It can do
    what the buttons do and more, the page plays what it did, and that is undone like anything else. The page starts no Claude of its own: what it
@@ -39,7 +39,8 @@ look, [contracts.md](contracts.md) the routes and the formats.
 - **Analyze scenes** can be pressed while the video is still on its way. It starts the analysis, and Scenes opens when that is done.
   The first time on a computer, the tools for listening and seeing are fetched before. A phone's video is prepared first, which takes longer
   than all the rest. Both say how far they are.
-- *Your videos*, below: each opens where it was left.
+- *Your videos*, below: each opens where it was left. In every step a link right under the video leads back to them. On a phone and in a low window the
+  wordmark alone does.
 - Gone back to later, it says how many scenes came from how many takes, and has the one thing to correct here: a word in the captions.
 
 ### 2. Scenes: `/p/<reel>/scenes`
@@ -48,7 +49,9 @@ The scenes in their order, beside the video, which stays while they move (in one
 
 - **Watch this cut**, between two scenes, plays the passage from one to the next.
 - **A scene** opens to its first and last picture, each with Earlier and Later (a quarter of a second); to its takes, each of which can be
-  watched and used instead; and to leaving it out.
+  watched and used instead; to its speed; and to leaving it out.
+- **Speed** is a slider from 1× to 1.2×. It stands at the take's automatic speed, and says so, until it is moved; *Automatic speed* then leads back. The
+  scene plays when the slider is let go. Another take comes with its own automatic speed.
 - **Color** and **Smoothness**, two buttons at the video, open a dialog each, beside the video (in one hand: under it), which stays in sight and can
   be played. Color: six looks, five sliders, the rest behind Fine-tune, and comparing with how it was filmed. Smoothness: Calm, Balanced or Lively, and
   three sliders (close-ups, slow zooms, pauses).

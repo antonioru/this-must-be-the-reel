@@ -1,4 +1,4 @@
-import { Alert, Anchor, Card, Group, Loader, Progress, Stepper, Text, Title } from "@mantine/core";
+import { Alert, Card, Group, Loader, Progress, Stepper, Text, Title } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconDownload, IconMovie, IconUpload, IconWand, type Icon } from "@tabler/icons-react";
 import type { ComponentProps, ReactNode } from "react";
 import logo from "../art/logo.svg";
@@ -29,7 +29,6 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
               })}
             </Stepper>
           </nav>
-          {detail && !detail.single && <Anchor className="mine" href="/" size="sm" onClick={follow} title={detail.name}>Your videos</Anchor>}
         </Card>
       </div></header>
       {notice && <div className="notices wide">{notice}</div>}
