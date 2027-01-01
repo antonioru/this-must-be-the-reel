@@ -204,7 +204,7 @@ second server, or the next one after a crash, never runs two. Another start is r
 reel_ui/
   __main__.py   command line (`reel-ui`)
   server.py     HTTP: who may ask, the routes, the page's files, the scenes and the edit, video with byte ranges
-  base.py       what the parts share: a reel's folders (`Place`), and `RequestError` with the errors' sentences
+  base.py       what the parts share: a reel as the server knows it (`Place`), and `RequestError` with the errors' sentences
   projects.py   the reels: the list, how each step stands, uploads, the script, a new reel
   jobs.py       the pipeline's commands in the background
   claude.py     between the page and the Claude of the conversation: what each wants of the other

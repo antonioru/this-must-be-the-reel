@@ -101,7 +101,7 @@ window, and its lists scroll.
 ## Errors
 
 Sentences, with what to do. The server and the commands send exactly these, by code; `{…}` is filled in. Developers: do not write a
-second version elsewhere.
+second version elsewhere. In the code, `PROBLEMS` (`reel_ir`) has those about a recording or a script, and `TEXT` (`reel_ui/base.py`) those of the server.
 
 | code | text |
 |---|---|

@@ -96,7 +96,7 @@ def models_place() -> Place:
 
 def _log(place: Place, kind: str) -> Path:
     if place.root is None and kind == "export":  # single mode: beside its video, as it always was
-        return place.edit.parent / "reel-4k.log"
+        return place.exports / "reel-4k.log"
     return place.jobs / f"{kind}.log"
 
 
@@ -128,7 +128,7 @@ def command(kind: str, place: Place, options: dict) -> list[str]:
             "--edit",
             str(place.edit),
             "--out",
-            str(place.edit.parent / "reel-4k.mp4"),
+            str(place.exports / "reel-4k.mp4"),
         ]
     of = ["--project", str(place.root)]
     if kind == "creative":
@@ -136,7 +136,7 @@ def command(kind: str, place: Place, options: dict) -> list[str]:
     if kind == "check":
         return [*PIPELINE, "creative", "check", *of]
     if kind == "export":
-        out = place.root / "exports" / f"reel-{o['size']}-{time.strftime('%Y%m%d-%H%M%S')}.mp4"
+        out = place.exports / f"reel-{o['size']}-{time.strftime('%Y%m%d-%H%M%S')}.mp4"
         return [*PIPELINE, "render", *of, f"--{o['size']}", "--out", str(out)]
     return [*PIPELINE, kind, *of]
 
@@ -302,6 +302,28 @@ def _end_state(place: Place, s: State, state: str, at: str) -> State:
             s = s.model_copy(update={"error": TEXT["disk_full"]})
         _unwritten[place.jobs, s.kind] = s
     return s
+
+
+# ---------- a question to the pipeline ----------
+
+
+def ask(*args: str, seconds: float | None = None, sent: str = "") -> str:
+    """What a short command of the pipeline prints, which is JSON.
+
+    It is no job: it runs beside one. subprocess.TimeoutExpired when it takes longer than
+    `seconds`, and RequestError with the command's own words when it fails.
+    """
+    r = subprocess.run(
+        [*PIPELINE, *args],
+        input=sent,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=seconds,
+    )
+    if r.returncode or not r.stdout:
+        raise RequestError(500, "invalid", said(r.stderr)["error"])
+    return r.stdout
 
 
 # ---------- start and stop ----------

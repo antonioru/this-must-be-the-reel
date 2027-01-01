@@ -30,7 +30,7 @@ from reel_ir import (
     save,
 )
 from reel_pipeline import ask, cover, creative, overlays, web
-from test_creative import SAID, SVG, put, studio
+from test_creative import SAID, SVG, put, reel_of, studio
 from test_project import reel
 
 SUN = [
@@ -680,7 +680,7 @@ def test_cover() -> None:
         ]
         (p / "analysis").mkdir(exist_ok=True)
         (p / "analysis/visual.json").write_text(json.dumps({"key": "", "data": {"faces": faces}}))
-        text, sheet = cover.brief(p)
+        text, sheet = cover.brief(reel_of(p))
         # 12 of them, 4 in a row
         assert (
             "one two three four five six seven eight" in text
@@ -711,7 +711,7 @@ def test_cover() -> None:
                 ),
             )
         )
-        plain = cover.plain(p)  # without Claude: a cover all the same
+        plain = cover.plain(reel_of(p))  # without Claude: a cover all the same
         assert (
             plain[0].headline == "ONE TWO THREE\nFOUR FIVE SIX" and len({c.at for c in plain}) == 3
         )
@@ -727,6 +727,6 @@ def test_cover() -> None:
                 }
             )
         )
-        assert [c.cutout for c in cover.plain(p)] == [False] * 3, (
+        assert [c.cutout for c in cover.plain(reel_of(p))] == [False] * 3, (
             "nobody is seen in the whole video: the photo stays whole"
         )

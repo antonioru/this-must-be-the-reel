@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from reel_ir import Span, Word, speech_model
+from reel_ir import Reel, Span, Word, speech_model
 from reel_pipeline import cuts, language, models, pipeline, scenes, script
 from reel_pipeline.config import Settings
 from reel_pipeline.script import normalize
@@ -170,11 +170,10 @@ def test_stops() -> None:
                 try:
                     pipeline.run(
                         None,
-                        Path("a"),
-                        Path("e"),
+                        Reel(None, Path("e"), Path("a")),
                         Settings(),
+                        Path("none"),
                         until="visual",
-                        library=Path("none"),
                     )
                 except ValueError as e:
                     said = str(e)

@@ -14,7 +14,17 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from reel_ir import CaptionWord, Crop, Cut, CutScene, Overlays, PlannedShot, SoundEffects, Source
+from reel_ir import (
+    CaptionWord,
+    Crop,
+    Cut,
+    CutScene,
+    Overlays,
+    PlannedShot,
+    Reel,
+    SoundEffects,
+    Source,
+)
 from reel_pipeline import render, sfx
 
 RATE = render.RATE
@@ -477,6 +487,7 @@ def test_sounds_of_another_version(tmp_path) -> None:
 def test_write() -> None:
     with tempfile.TemporaryDirectory() as d:
         edit, folder, sounds = Path(d) / "edit", Path(d) / "library", Path(d) / "sounds.json"
+        here = Reel(None, edit, Path(d) / "analysis")
         edit.mkdir()
         folder.mkdir()
         wav(folder / "sparkle.wav", tone(1000, 0.2))
@@ -484,7 +495,7 @@ def test_write() -> None:
         (edit / "cut.json").write_text(cut(20).model_dump_json())
         (edit / "overlays.json").write_text(json.dumps({"overlays": [icon(confetti=True)]}))
         for _ in range(2):  # again: it replaces what it proposed, it does not add to it
-            sfx.write(edit, folder, sounds)
+            sfx.write(here, folder)
             (one,) = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
             stock = sfx.Library.model_validate_json(sounds.read_text()).sounds[0]
             assert (one.asset, one.overlay, one.event, one.volume, one.by) == (
@@ -501,7 +512,7 @@ def test_write() -> None:
             beep(asset="sfx/mine.wav", at=36),
         ]
         (edit / "sfx.json").write_text(json.dumps(saved))
-        sfx.write(edit, folder, sounds)  # what you changed or added stays
+        sfx.write(here, folder)  # what you changed or added stays
         kept = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
         assert [(e.asset, e.volume, e.by) for e in kept] == [
             ("sfx/sparkle.wav", -9, "user"),
@@ -514,7 +525,7 @@ def test_write() -> None:
         (edit / "shots.json").write_text(json.dumps({"shots": [own.model_dump()]}))
         (edit / "sfx.json").unlink()
         (folder / "sparkle.wav").rename(folder / "beat.wav")
-        sfx.write(edit, folder, sounds)
+        sfx.write(here, folder)
         (one,) = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
         assert (one.asset, one.at) == ("sfx/beat.wav", 14)
 

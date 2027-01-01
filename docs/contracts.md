@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[3]                        # the reposito
 def projects_dir() -> Path: ...   # $REEL_PROJECTS_DIR (tests), else "projects" in $REEL_HOME (the plugin's: Movies/Reels), else in ROOT; absolute
 def library_dir() -> Path: ...    # the same, with $REEL_LIBRARY_DIR and "library"
 def input_dir() -> Path: ...      # the same, with $REEL_INPUT_DIR and "input"
+class Reel: ...                   # where each file of one reel is: reel.cut, reel.report, reel.exports …
 ```
 
 `--project` runs use `library_dir()`. Runs without it use `library/…`, `input/` and `output/`, relative to the folder they are started in.
@@ -62,6 +63,16 @@ projects/                        git-ignored
     cover/
       cover.json cover.jpg       `reel_ir.Cover`, and its picture; any .svg or .png here is a sticker for it
 ```
+
+**The work folder**, `desk_dir()/work-…/`: the helper of Claude makes the ideas there. Its names are in `reel_ir/paths.py`.
+
+| Name | Written by | Content |
+|---|---|---|
+| `in-use` | `reel creative run` | Nothing. The run holds it until it ends (`system.making`). A folder that nobody holds is from a run that was stopped. |
+| `begin.md` | `reel creative run` | What to do. It comes last, when the folder is complete. |
+| `sign` | the server | What the last request of the helper was about. |
+| `in-<n>.json` | the server | `{summary}`: what the helper hands in. `n` starts at 0. |
+| `back-<n>.json` | `reel creative run` | `{text}`: what the check said of it. At the end also `done: true`. |
 
 `<stamp>` is local time, `YYYYMMDD-HHMMSS`. A terminal's `reel render --project P --4k` without `--out` writes `exports/reel-4k.mp4`;
 exports are listed by the pattern `reel-(4k|1080)(-<stamp>)?.mp4`.

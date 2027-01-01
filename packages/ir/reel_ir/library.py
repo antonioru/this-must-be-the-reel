@@ -10,11 +10,22 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-from .base import put
+from .base import writing
 from .overlays import Icon, Meme
 from .sfx import SoundEffect
 
-SOUND_ENDINGS = (".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".aif", ".aiff")
+# the files that are a sound, by their endings, each with what a browser calls it
+SOUND_TYPES = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".flac": "audio/flac",
+    ".aif": "audio/aiff",
+    ".aiff": "audio/aiff",
+}
 
 
 def folders_for(e: Icon | Meme | SoundEffect) -> tuple[str, ...]:
@@ -22,6 +33,19 @@ def folders_for(e: Icon | Meme | SoundEffect) -> tuple[str, ...]:
     if isinstance(e, SoundEffect):
         return ("sfx",)
     return ("logos", "memes") if isinstance(e, Icon) else ("memes",)
+
+
+def asset_of(file: Path) -> str:
+    """What a file of the library is called in an edit, where copy_as brings it under that name.
+
+    A picture that no overlay can show as it is comes as a PNG there: an icon is no GIF. The page
+    names them so too (doc.ts).
+    """
+    folder, ending = file.parent.name, file.suffix.lower()
+    if folder == "sfx":
+        return f"sfx/{file.name}"
+    as_it_is = ending in (".svg", ".png") or ending == ".gif" and folder == "memes"
+    return f"overlays/{file.name if as_it_is else f'{file.stem}.png'}"
 
 
 def comes_from(name: str, stem: str) -> bool:
@@ -45,8 +69,7 @@ def pick(files: Iterable[Path], to: Path) -> Path | None:
 
 def copy_as(src: Path, to: Path) -> None:
     """Copy a library's file, in the format that the name `to` asks for: whole, or not there."""
-    part = to.with_name(f".{to.name}")
-    try:
+    with writing(to) as part:
         if src.suffix.lower() == to.suffix.lower():
             # what is in it alone: a copy of one that is locked is locked, and cannot get its name
             shutil.copyfile(src, part)
@@ -58,6 +81,3 @@ def copy_as(src: Path, to: Path) -> None:
                 capture_output=True,
                 check=True,
             )
-        put(part, to)
-    finally:
-        part.unlink(missing_ok=True)

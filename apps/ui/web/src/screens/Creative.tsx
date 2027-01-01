@@ -5,7 +5,7 @@ import notes from "../art/notes.svg";
 import wand8bit from "../art/wand-8-bit.png";
 import wand from "../art/wand.svg";
 import { useHands } from "../claude";
-import { assetOf, blamed, body, cards, fresh, homeOf, keep, kindOf, made, open, putBack, Queue, rekeyed, remove, same, say, takeBack, title, undone, wantedOf, type Card, type Doc } from "../creative/doc";
+import { assetOf, blamed, body, cards, fresh, homeOf, isArticle, keep, kindOf, made, open, putBack, Queue, rekeyed, remove, same, say, takeBack, title, undone, wantedOf, type Card, type Doc } from "../creative/doc";
 import { heardIn, laidOut } from "../creative/laid";
 import { News, useNews } from "../creative/News";
 import { busy, failure, useJobsNow } from "../jobs";
@@ -218,7 +218,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const drawn = useMemo(() => new Set((report?.added ?? []).filter(a => a.made_by).map(a => a.name)), [report]), card = here.find(x => x.id === current) ?? null;
   const frame = (x: Card): string | null => {
     const key = x.overlay?.key, shown = check?.overlays.find(o => o.key === key);
-    const f = x.overlay && kindOf(x.overlay.entry, drawn) === "Article" ? shown?.frame_end ?? shown?.frame : shown?.frame; // once it is marked
+    const f = x.overlay && isArticle(x.overlay.entry) ? shown?.frame_end ?? shown?.frame : shown?.frame; // once it is marked
     if (f) frames.current.set(x.id, at(slug, `media/${f}?made=${encodeURIComponent(check!.made_at)}`));
     else if (key && x.state === "removed" && !frames.current.has(x.id)) frames.current.set(x.id, at(slug, `media/check/${key}.jpg`));
     return frames.current.get(x.id) ?? null;

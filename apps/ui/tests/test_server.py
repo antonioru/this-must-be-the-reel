@@ -1,12 +1,10 @@
 """Checks of the page's server: byte ranges, who may ask, the page's files, round trips of the cut,
 the colour and the sound on scratch analysis and edit folders, each answer against its example
-(test_fixtures.py); and the page's ports of ffmpeg's compressor and gate against ffmpeg, and of the
-captions against the pipeline's (need node).
+(test_fixtures.py).
 """
 
 import errno
 import json
-import math
 import os
 import random
 import re
@@ -25,14 +23,11 @@ from unittest import mock
 
 import pytest
 from reel_ir import (
+    ROOT,
     SKIN_BLUR,
-    CaptionWord,
     Color,
     Crop,
     Cut,
-    CutScene,
-    Faces,
-    Overlays,
     PlannedShot,
     Scene,
     Scenes,
@@ -43,7 +38,6 @@ from reel_ir import (
     color_tables,
     house_look,
     skin_tables,
-    sound_filters,
 )
 from reel_ui import server
 from reel_ui.base import TEXT, Place, RequestError
@@ -55,6 +49,12 @@ HERE = Path(__file__).parent
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(not NODE, reason="there is no node on this computer")
 EXACT = Path(__file__).parents[1] / "web" / "src" / "exact"  # the page's ports
+
+
+def test_sentences() -> None:
+    """What the server says of an error is what docs/ux.md lists."""
+    listed = dict(re.findall(r"^\| `(\w+)` \| (.+) \|$", (ROOT / "docs/ux.md").read_text(), re.M))
+    assert {code: listed.get(code) for code in TEXT} == TEXT
 
 
 def test_byte_range() -> None:
@@ -641,412 +641,3 @@ def test_frame() -> None:
         )
         assert call("/api/projects/edit/frame?at=1.0") == (200, pic)
         refused(call("/api/projects/edit/frame?at=99"), 404, "invalid")
-
-
-@needs_node
-def test_compressor() -> None:
-    """The page's AudioWorklet port of ffmpeg's acompressor, run in node, against ffmpeg on the
-    same samples.
-    """
-    port = (EXACT / "acompressor.js").read_text()
-    levels = [-60, -45, -30, -20, -10, -35, -50, -25, -15, -40]  # dBFS, 0.25 s each
-    x = array(
-        "f",
-        (
-            10 ** (levels[i // 12000] / 20) * math.sin(2 * math.pi * 220 * i / 48000)
-            for i in range(120000)
-        ),
-    )
-    run = """const sampleRate = 48000; let P;
-class AudioWorkletProcessor { constructor() { this.port = {}; } }
-const registerProcessor = (name, c) => { P = c; };
-%s
-const x = new Float32Array(require("fs").readFileSync(0).buffer.slice(0)), p = new P(), y = new Float32Array(x.length);
-p.set({threshold: -30, ratio: 4, attack: 5, release: 100});
-for (let i = 0; i < x.length; i += 128) {  // the browser's blocks of 128, the same samples left and right
-  const l = x.subarray(i, i + 128), o = new Float32Array(l.length);
-  p.process([[l, l]], [[o]]);
-  y.set(o, i);
-}
-process.stdout.write(Buffer.from(y.buffer));""".replace("%s", port)  # noqa: E501
-    mine = array(
-        "f",
-        subprocess.run(
-            [NODE, "-e", run], input=x.tobytes(), capture_output=True, check=True
-        ).stdout,
-    )
-    ffmpeg = array(
-        "f",
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-f",
-                "f32le",
-                "-ar",
-                "48000",
-                "-ac",
-                "1",
-                "-i",
-                "-",
-                "-af",
-                "acompressor=threshold=0.0316228:ratio=4:attack=5:release=100",
-                "-f",
-                "f32le",
-                "-",
-            ],
-            input=x.tobytes(),
-            capture_output=True,
-            check=True,
-        ).stdout,
-    )
-    assert (
-        len(mine) == len(ffmpeg) == len(x) and max(abs(a - b) for a, b in zip(mine, ffmpeg)) < 1e-5
-    )
-    # -10 dBFS (0.32) squeezed: the compressor did work
-    assert max(abs(v) for v in mine[50000:60000]) < 0.2
-
-
-@needs_node
-def test_gate() -> None:
-    """The page's AudioWorklet port of ffmpeg's agate, run in node, against the agate of
-    reel_ir.sound_filters (its slope and timing, reel_ir.GATE) in ffmpeg, on the same samples.
-    """
-    port = (EXACT / "agate.js").read_text()
-    gate = re.search(r"agate=[^,]+", sound_filters(Sound(gate_threshold=-40, gate_range=-18)))[0]
-    # dBFS, 0.25 s each: over, around and under the threshold
-    levels = [-60, -45, -30, -42, -38, -50, -20, -70, -35, -44]
-    x = array(
-        "f",
-        (
-            10 ** (levels[i // 12000] / 20) * math.sin(2 * math.pi * 220 * i / 48000)
-            for i in range(120000)
-        ),
-    )
-    run = """const sampleRate = 48000; let P;
-class AudioWorkletProcessor { constructor() { this.port = {}; } }
-const registerProcessor = (name, c) => { P = c; };
-%s
-const x = new Float32Array(require("fs").readFileSync(0).buffer.slice(0)), p = new P(), y = new Float32Array(x.length);
-p.set({threshold: -40, range: -18});
-for (let i = 0; i < x.length; i += 128) {  // the browser's blocks of 128, the same samples left and right
-  const l = x.subarray(i, i + 128), o = new Float32Array(l.length);
-  p.process([[l, l]], [[o]]);
-  y.set(o, i);
-}
-process.stdout.write(Buffer.from(y.buffer));""".replace("%s", port)  # noqa: E501
-    mine = array(
-        "f",
-        subprocess.run(
-            [NODE, "-e", run], input=x.tobytes(), capture_output=True, check=True
-        ).stdout,
-    )
-    ffmpeg = array(
-        "f",
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-f",
-                "f32le",
-                "-ar",
-                "48000",
-                "-ac",
-                "1",
-                "-i",
-                "-",
-                "-af",
-                gate,
-                "-f",
-                "f32le",
-                "-",
-            ],
-            input=x.tobytes(),
-            capture_output=True,
-            check=True,
-        ).stdout,
-    )
-    assert (
-        len(mine) == len(ffmpeg) == len(x) and max(abs(a - b) for a, b in zip(mine, ffmpeg)) < 1e-5
-    )
-    # -70 dBFS down by the range: the gate did work
-    assert max(abs(v) for v in mine[90000:96000]) < 10 ** ((-70 - 17) / 20)
-
-
-@needs_node
-def test_captions() -> None:
-    """The page's port of the captions (render.placed, captions.pages and Painter's numbers), run
-    in node, against the pipeline's, on a cut with a clause, a sentence, a word too long to share a
-    page, a pause, a word in a pause the cut shortened, one past the cut, one outside it, a second
-    scene at another speed, and two scenes of one take without a pause between them.
-    """
-    from reel_pipeline import captions, render
-
-    def scene(
-        sid: str,
-        speed: float,
-        spans: list[tuple[float, float]],
-        words: list[tuple[str, float, float]],
-    ) -> CutScene:
-        return CutScene(
-            scene=sid,
-            take="T01",
-            start=spans[0][0],
-            end=spans[-1][1],
-            by="auto",
-            speed=speed,
-            shots=[
-                PlannedShot(
-                    start=a, end=b, cut="start", level="close", crop=Crop(zoom=1, x=0.5, y=0.5)
-                )
-                for a, b in spans
-            ],
-            words=[CaptionWord(text=t, start=a, end=b) for t, a, b in words],
-        )
-
-    src = Source(
-        path="rec.mov",
-        size_bytes=1,
-        mtime=0,
-        duration_s=20,
-        fps=25,
-        frame_count=500,
-        width=1080,
-        height=1920,
-        video_codec="h264",
-    )
-    # clips on the frame grid
-    cut = Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            scene(
-                "G01",
-                1.0,
-                [(1.0, 3.0), (3.4, 5.0)],
-                [
-                    ("Hello", 1.05, 1.3),
-                    ("there,", 1.3, 1.6),
-                    ("my", 1.62, 1.8),
-                    ("friend.", 1.8, 2.2),
-                    ("This", 2.3, 2.45),
-                    ("is", 2.45, 2.55),
-                    ("extraordinarily", 2.55, 2.95),
-                    ("long", 3.2, 3.35),
-                    ("pause", 3.45, 3.8),
-                    ("after", 4.4, 4.6),
-                    ("here", 4.6, 5.1),
-                    ("gone", 6.0, 6.2),
-                ],
-            ),
-            # "Next" would join "after here" but for the change of scene
-            scene(
-                "G02",
-                1.2,
-                [(10.0, 10.96), (11.2, 12.16)],
-                [
-                    ("Next", 10.02, 10.3),
-                    ("scene", 10.3, 10.6),
-                    ("goes", 10.6, 10.9),
-                    ("faster", 11.22, 11.6),
-                    ("now!", 11.6, 12.3),
-                ],
-            ),
-            scene("G03", 1.0, [(14.0, 15.0)], [("Without", 14.1, 14.5), ("any", 14.6, 15.04)]),
-            scene("G04", 1.0, [(15.0, 16.0)], [("pause", 15.1, 15.5), ("here.", 15.5, 15.9)]),
-        ],
-    )
-    want = render.timeline(cut).pages
-    clips = [
-        {
-            "scene": s.scene,
-            "start": a,
-            "end": b,
-            "speed": s.speed,
-            "words": [w.model_dump() for w in s.words],
-        }
-        for s in cut.scenes
-        for a, b in render.runs(s.shots)
-    ]
-    run = f"""import({json.dumps((EXACT / "captions.ts").as_uri())}).then(({{captionPages, CAPTION}}) => process.stdout.write(
-JSON.stringify([captionPages(JSON.parse(require("fs").readFileSync(0, "utf8"))), CAPTION])));"""  # noqa: E501
-    got, c = json.loads(
-        subprocess.run(
-            [NODE, "-e", run], input=json.dumps(clips), capture_output=True, text=True, check=True
-        ).stdout
-    )
-    assert len(want) >= 10 and [p["text"] for p in got] == [p.text for p in want], (got, want)
-    assert all(
-        abs(p["start"] - q.start) < 2e-3 and abs(p["end"] - q.end) < 2e-3
-        for p, q in zip(got, want)
-    ), (got, want)
-    painter = captions.Painter
-    mine = [
-        c[k]
-        for k in (
-            "words",
-            "chars",
-            "gap",
-            "page",
-            "lead",
-            "bridge",
-            "tail",
-            "min",
-            "cap",
-            "baseline",
-            "outline",
-            "capEm",
-            "grow",
-            "wide",
-            "anim",
-            "slide",
-        )
-    ]
-    theirs = [
-        captions.MAX_WORDS,
-        captions.MAX_CHARS,
-        captions.GAP_S,
-        captions.MAX_PAGE_S,
-        captions.LEAD_S,
-        captions.BRIDGE_S,
-        captions.TAIL_S,
-        captions.MIN_PAGE_S,
-        painter.CAP,
-        painter.BASELINE,
-        painter.OUTLINE,
-        captions.CAP_EM,
-        captions.GROW,
-        captions.WIDE,
-        captions.ANIM_S,
-        captions.SLIDE,
-    ]
-    assert all(math.isclose(a, b) for a, b in zip(mine, theirs)), (mine, theirs)
-
-
-@needs_node
-def test_overlays() -> None:
-    """The page's port of where the overlays are and how far they push the picture
-    (overlays.Drawer's pose and _make_room), run in node, against the pipeline's: each entrance,
-    over a head that moves under a zoom, along a path, and two top-half memes, the second of which
-    takes over from the first.
-    """
-    from reel_pipeline import overlays, render
-
-    src = Source(
-        path="rec.mov",
-        size_bytes=1,
-        mtime=0,
-        duration_s=20,
-        fps=25,
-        frame_count=500,
-        width=1080,
-        height=1920,
-        video_codec="h264",
-    )
-    cut = Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            CutScene(
-                scene="G01",
-                take="T01",
-                start=10,
-                end=14,
-                by="auto",
-                speed=1,
-                words=[],
-                shots=[
-                    PlannedShot(
-                        start=10,
-                        end=12,
-                        cut="start",
-                        level="close",
-                        crop=Crop(zoom=1, x=0.5, y=0.5),
-                        crop_end=Crop(zoom=1.4, x=0.5, y=0.5),
-                    ),
-                    PlannedShot(
-                        start=12,
-                        end=14,
-                        cut="beat",
-                        level="tight",
-                        crop=Crop(zoom=1.6, x=0.5, y=0.5),
-                    ),
-                ],
-            )
-        ],
-    )
-    icon = dict(type="icon", asset="red.svg", width=0.3, dur=1.5)
-    meme = dict(type="meme", asset="red.png", dur=1)
-    entries = [
-        icon | dict(at=10, side="left"),
-        icon | dict(at=10.2, position="tracking", enter="fade-in", exit_dur=0.3),
-        icon | dict(at=11.4, side="top", offset=[0.1, 0.1]),
-        icon | dict(at=10, side="bottom", path=[[10, 0.2, 0.2], [11, 0.8, 0.4]]),
-        meme | dict(at=12, layout="top-half"),
-        meme | dict(at=13, layout="top-half", exit_dur=0.2),
-        meme | dict(at=10.5, layout="centred", side="right"),
-        meme | dict(at=11, layout="full-screen", enter="fade-in"),
-    ]
-    with tempfile.TemporaryDirectory() as d:
-        (Path(d) / "red.svg").write_text(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" '
-            'height="20" fill="red"/></svg>'
-        )
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-f",
-                "lavfi",
-                "-i",
-                "color=red:s=40x30",
-                "-frames:v",
-                "1",
-                f"{d}/red.png",
-            ],
-            check=True,
-        )
-        draw = overlays.Drawer(
-            render.timeline(cut),
-            Overlays.model_validate({"overlays": entries}),
-            Faces(faces=[(9 + k / 5, 0.35 + 0.01 * k, 0.5, 0.2, 0.2) for k in range(31)]),
-            Path(d),
-        )
-    want = []
-    for i, p in enumerate(draw.shown):
-        for t in (p.start, p.start + 0.12, (p.start + p.end) / 2, p.end - 0.04):
-            (x, y, _, a), (w, h), moved = draw.pose(p, t), draw._rest(p, t)[2:4], 0.0
-            if getattr(p.o, "layout", "") == "top-half":
-                u, e = draw._motion(p, t)
-                moved = (1 - (1 - u) ** 3) * e
-            want.append(
-                [i, t, x, y, w, h, a, moved and moved * draw._room(p, t), moved * overlays.SEAM]
-            )
-    shown = [
-        {
-            "entry": p.o.model_dump(mode="json"),
-            "at": {"key": "", "start": p.start, "end": p.end, "track": draw.track(p)},
-        }
-        for p in draw.shown
-    ]
-    run = f"""import({json.dumps((EXACT / "overlays.ts").as_uri())}).then(({{poseAt}}) => {{ const [all, at] = JSON.parse(require("fs").readFileSync(0, "utf8"));
-process.stdout.write(JSON.stringify(at.map(([i, t]) => {{ const p = poseAt(all[i], all, t); return p && [p.x, p.y, p.w, p.h, p.opacity, p.down, p.up]; }}))); }});"""  # noqa: E501
-    got = json.loads(
-        subprocess.run(
-            [NODE, "-e", run],
-            input=json.dumps([shown, [w[:2] for w in want]]),
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    )
-    assert len(got) == 4 * len(entries) and any(w[7] for w in want), want
-    for g, (i, t, *w) in zip(got, want):
-        assert g and max(abs(a - b) for a, b in zip(g, w)) < 2e-3, (entries[i], t, g, w)

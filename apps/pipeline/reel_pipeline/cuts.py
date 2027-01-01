@@ -35,6 +35,7 @@ import numpy as np
 from reel_ir import Analysis, Word
 
 from . import audio, language
+from .align import SAID
 from .script import normalize
 
 MIN_PAUSE_S = 0.3  # shorter silences are part of the delivery
@@ -94,7 +95,7 @@ def marks(a: Analysis) -> dict[int, Mark]:
             re.sub(r"[\W\d_]", "", a.transcript.words[t.word].text),
         )
         for t in a.alignment
-        if t.op in ("match", "near", "sub") and t.script_token is not None
+        if t.op in SAID and t.script_token is not None
     ]
     # an acronym is in capitals in the transcript too ("AI"); a stressed word is not ("NOT" ->
     # "not"). Heard so once, it is an acronym wherever the script has it: the transcript also

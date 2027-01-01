@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from reel_ir import Cover, CoverItem, Cut, Faces, Icon, Source, house_look, save
 from reel_pipeline import cover
 from reel_pipeline.__main__ import main
-from test_creative import put, studio
+from test_creative import put, reel_of, studio
 
 GRID = (240, 1680)  # what a profile shows of 1920
 
@@ -123,7 +123,6 @@ def test_low() -> None:
                     None,
                     faces,
                     None,
-                    None,
                 )[0].astype(int)
 
         whole = drawn("STOP\nTHIS", cutout=False)
@@ -206,7 +205,7 @@ def test_stickers() -> None:
         (p / "analysis/visual.json").write_text(
             json.dumps({"data": {"faces": [{"t": 0.2, "found": True, "sharpness": 1, "yaw": 0}]}})
         )
-        item = Cover.model_validate_json(cover.plain(p)[0].model_dump_json()).items[0]
+        item = Cover.model_validate_json(cover.plain(reel_of(p))[0].model_dump_json()).items[0]
         assert item == item.model_copy(update=cover.SPOTS[0]), item
 
 

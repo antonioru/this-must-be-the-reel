@@ -100,13 +100,12 @@ def _open_items(place: Place, now: review.Edited) -> list[dict]:
     lost = {x.key for x in check.left_out} if check else set()
     broken = {x.key for x in check.refused} if check else set()
     for e in entries:
+        name = e.text if isinstance(e, Text) else Path(e.asset).name
         if entry_key(e) in broken:  # the render stops on it: said before minutes are spent
             out.append(
                 item(
                     "refused",
-                    "The export will stop on "
-                    f'"{e.text if isinstance(e, Text) else Path(e.asset).name}": mend it, or '
-                    "remove it",
+                    f'The export will stop on "{name}": mend it, or remove it',
                     "creative",
                 )
             )
@@ -115,8 +114,7 @@ def _open_items(place: Place, now: review.Edited) -> list[dict]:
             out.append(
                 item(
                     "left_out",
-                    f"1 {kind} lost its moment: "
-                    f'"{e.text if isinstance(e, Text) else Path(e.asset).name}"',
+                    f'1 {kind} lost its moment: "{name}"',
                     "creative",
                 )
             )
@@ -128,7 +126,7 @@ def _made_here(place: Place, name: str) -> bool:
 
     A run's report, or a script that such a run kept, names it.
     """
-    here = place.home / "creative"
+    here = place.creative
     # a later run puts away the report, and a script of the same name
     folders = [here, *here.glob("history/*")]
     if any(
@@ -146,10 +144,7 @@ def _made_here(place: Place, name: str) -> bool:
 
 def _credits(place: Place, effects: list[SoundEffect]) -> list[dict]:
     """The licence of each sound of the reel (C9), the first that applies."""
-    sounds = (
-        place.analysis / "sounds.json" if place.root else place.analysis.parent / "sounds.json"
-    )
-    stock = {s.get("file"): str(s.get("credit") or "") for s in files.rows(sounds, "sounds")}
+    stock = {s.get("file"): str(s.get("credit") or "") for s in files.rows(place.sounds, "sounds")}
     said, kept, out = library.licences().root, library.listed("sfx"), []
     for name in dict.fromkeys(Path(e.asset).name for e in effects):
         src = library.source_of(name)  # one that has left the library is known by its analysis
@@ -178,8 +173,8 @@ def delete(video: Path) -> None:
 
 def listing(place: Place) -> dict:
     """What the page shows in the step Export (Exports of C10)."""
-    now, uses = review.current(place), library.uses(place.edit)
-    preview = (place.root / "exports" if place.root else place.edit.parent) / "reel.mp4"
+    now, uses = review.current(place), library.uses(place)
+    preview = place.exports / "reel.mp4"
     return {
         "open": _open_items(place, now),
         "exports": [_shown(place, f) for f in projects.exports(place) if not f.is_symlink()],

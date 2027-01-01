@@ -17,9 +17,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from reel_ir import Cover, Cut, iso, put, save
+from reel_ir import Cover, Cut, iso, load, save, writing
 
-from . import jobs, projects
+from . import files, jobs, projects
 from .base import Place, RequestError
 
 log = logging.getLogger(__name__)
@@ -30,17 +30,12 @@ DRAW_S = 180  # how long a drawing may take: seconds, but a 4K export may run be
 _drawing = threading.Lock()  # one at a time: the last one asked for is the one that stays
 
 
-def folder(place: Place) -> Path:
-    """Where the cover, its settings and its own pictures are."""
-    return place.home / "cover"
-
-
 def sticker_folder(place: Place, area: str) -> Path:
     """Where the pictures that a cover can show are.
 
     `area` is "cover" for its own, "overlays" for the edit's.
     """
-    return folder(place) if area == "cover" else place.edit / "overlays"
+    return place.cover if area == "cover" else place.edit / "overlays"
 
 
 def _stickers(place: Place) -> list[str]:
@@ -58,10 +53,9 @@ def _stickers(place: Place) -> list[str]:
 
 
 def _cut(place: Place) -> Cut:
-    f = place.edit / "cut.json"
-    if not f.exists():
+    if not place.cut.exists():
         raise RequestError(409, "not_analysed")
-    return Cut.model_validate_json(f.read_text())
+    return load(place.cut, Cut)
 
 
 def read(place: Place, heights: Sequence[float] = ()) -> dict:
@@ -69,18 +63,13 @@ def read(place: Place, heights: Sequence[float] = ()) -> dict:
 
     That is a moment of the reel's first scene, and no words yet.
     """
-    cut, own, picture = _cut(place), folder(place) / "cover.json", folder(place) / "cover.jpg"
-    if own.exists():
-        try:
-            cover = Cover.model_validate_json(own.read_text())
-        except ValueError as e:
-            raise RequestError(500, "invalid", f"{own}: {e}") from None
-    else:
-        cover = Cover(
-            at=round((cut.scenes[0].start + cut.scenes[0].end) / 2, 2) if cut.scenes else 0
-        )
-    made = picture.stat().st_mtime if own.exists() and picture.is_file() else None
-    look = place.edit / "color.json"
+    cut = _cut(place)
+    saved = files.saved(place.cover_settings, Cover)
+    cover = saved or Cover(
+        at=round((cut.scenes[0].start + cut.scenes[0].end) / 2, 2) if cut.scenes else 0
+    )
+    picture, look = place.cover_picture, place.color
+    made = picture.stat().st_mtime if saved and picture.is_file() else None
     return {
         "cover": cover.model_dump(mode="json"),
         "made_at": made and iso(made),
@@ -98,34 +87,27 @@ def write(place: Place, cover: Cover) -> dict:
     """
     _cut(place)
     projects.ready_for(place, "cover")
-    to = folder(place)
     with _drawing, tempfile.TemporaryDirectory() as d:
         settings, picture = Path(d) / "cover.json", Path(d) / "cover.jpg"
         save(settings, cover)
         of = ["--project", str(place.root)] if place.root else ["--edit", str(place.edit)]
         try:
-            r = subprocess.run(
-                [*jobs.PIPELINE, "cover", *of, "--from", str(settings), "--out", str(picture)],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=DRAW_S,
-            )
+            of += ["--from", str(settings), "--out", str(picture)]
+            heights = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["heights"]
         except subprocess.TimeoutExpired:
             raise RequestError(
                 500,
                 "invalid",
                 "Not saved: drawing the cover took too long. Try again when nothing else runs.",
             ) from None
-        if r.returncode:
-            why = jobs.said(r.stderr)["error"].rstrip(".")
-            raise RequestError(400, "invalid", f"Not saved. {why[0].upper()}{why[1:]}.")
-        heights, data = json.loads(r.stdout)["heights"], picture.read_bytes()
-        to.mkdir(exist_ok=True)
-        save(to / "cover.json", cover)
-        part = to / ".cover.jpg"  # whole, or not there
-        part.write_bytes(data)
-        put(part, to / "cover.jpg")
+        except RequestError as e:
+            why = e.error.rstrip(".")
+            raise RequestError(400, "invalid", f"Not saved. {why[0].upper()}{why[1:]}.") from None
+        data = picture.read_bytes()
+        place.cover.mkdir(exist_ok=True)
+        save(place.cover_settings, cover)
+        with writing(place.cover_picture) as part:
+            part.write_bytes(data)
     return read(place, heights)
 
 
@@ -140,7 +122,7 @@ wanted: dict[str, Wanted] = {}  # by the reel's slug
 
 
 def _ideas(place: Place) -> Path:
-    return folder(place) / "ideas.json"
+    return place.cover / "ideas.json"
 
 
 def give(place: Place, covers: list[dict]) -> None:
@@ -148,7 +130,7 @@ def give(place: Place, covers: list[dict]) -> None:
 
     The request that waits for it does so, if there is one. The others wait for the button.
     """
-    folder(place).mkdir(exist_ok=True)
+    place.cover.mkdir(exist_ok=True)
     _ideas(place).write_text(json.dumps(covers))
     if w := wanted.pop(place.slug, None):
         w.there.set()
@@ -179,15 +161,8 @@ def auto(place: Place, listening: Callable[[], bool]) -> dict:
         first = ideas[0]
         kept.write_text(json.dumps(ideas[1:]))
     else:
-        r = subprocess.run(
-            [*jobs.PIPELINE, "cover", "--auto", "--project", str(place.root)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode:
-            raise RequestError(500, "invalid", jobs.said(r.stderr)["error"])
-        plain, now = json.loads(r.stdout)["covers"], read(place)["cover"]["at"]
+        plain = json.loads(jobs.ask("cover", "--auto", "--project", str(place.root)))["covers"]
+        now = read(place)["cover"]["at"]
         # another one each time
         first = plain[next((i + 1 for i, c in enumerate(plain) if c["at"] == now), 0) % len(plain)]
     cover = Cover.model_validate(first)

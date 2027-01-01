@@ -5,7 +5,7 @@ apps/pipeline and apps/ui share this package.
 Each module has one file format, or a few that belong together:
 
 base        what all formats share: the strict model, and how a file is read and written
-paths       where the user's folders and the models are
+paths       where the user's folders, the files of a reel (Reel) and the models are
 project     projects/<slug>/project.json: a reel made in the page
 analysis    analysis/analysis.json: what the analysis found
 scenes      analysis/scenes.json: the takes that the page offers
@@ -52,7 +52,7 @@ from .analysis import (
     VisualAnalysis,
     Word,
 )
-from .base import Model, iso, now, put, read, save, set_aside
+from .base import Model, iso, load, now, put, read, save, save_text, set_aside, writing
 from .color import (
     LUMA,
     SKIN_BLUR,
@@ -81,12 +81,14 @@ from .creative import (
     Warned,
     entry_key,
     memes_used,
+    name_of,
 )
 from .cut import Cut, CutScene, LeftOut, Played, Shots, Smoothness, Spelled, select
 from .overlays import Faces, Icon, Meme, Overlay, Overlays, Text
 from .own_shots import respelled, with_own_shots
 from .paths import (
     ROOT,
+    Reel,
     desk_dir,
     input_dir,
     library_dir,
@@ -95,7 +97,15 @@ from .paths import (
     speech_model,
     understands,
 )
-from .project import SLUG, Language, Project, Recording
+from .project import (
+    PROBLEMS,
+    SCRIPT_ENDINGS,
+    SLUG,
+    VIDEO_ENDINGS,
+    Language,
+    Project,
+    Recording,
+)
 from .scenes import (
     CaptionWord,
     Crop,

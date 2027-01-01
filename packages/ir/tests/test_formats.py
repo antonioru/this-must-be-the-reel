@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
+import pytest
 import reel_ir
 from reel_ir import (
     Icon,
@@ -28,6 +29,7 @@ from reel_ir import (
     put,
     save,
     system,
+    writing,
 )
 
 
@@ -132,6 +134,21 @@ def test_put() -> None:
         finally:
             time.sleep = sleep
         assert len(waits) == 3 and (home / "model").exists() and not new.exists(), waits
+
+
+def test_writing(tmp_path) -> None:
+    """A file is whole, or as it was. What was written of it stays nowhere."""
+    to = tmp_path / "cover.jpg"
+    to.write_text("old")
+    with pytest.raises(ValueError, match="stopped"), writing(to) as part:
+        part.write_text("half")
+        raise ValueError("stopped")
+    assert [f.name for f in tmp_path.iterdir()] == ["cover.jpg"] and to.read_text() == "old"
+    with writing(to) as part:
+        assert part.suffix == ".jpg"  # ffmpeg goes by it
+        part.write_text("new")
+        assert to.read_text() == "old"
+    assert [f.name for f in tmp_path.iterdir()] == ["cover.jpg"] and to.read_text() == "new"
 
 
 def test_flush() -> None:

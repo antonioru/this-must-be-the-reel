@@ -1198,7 +1198,7 @@ reel_pipeline/
   config.py     settings (Pydantic, TOML) and input discovery
   project.py    projects: making one (`reel new`), checking a recording, finding the one `--project` names
   pipeline.py   stages, caching, starting the edit
-  media.py      ffprobe / ffmpeg: probe, audio extraction, frame reading
+  media.py      ffprobe / ffmpeg: how they are run, probe, audio extraction, frame reading
   ordinary.py   an ordinary copy of a recording that is on its side, in HDR, in HEVC or of an uneven frame rate
   audio.py      envelope, levels, silences, edge refinement
   models.py     the models that the analysis and the cover need: whether they are here and whole, and fetching them

@@ -14,7 +14,7 @@ from statistics import median
 from reel_ir import Candidate, Take, TakeGroup
 
 from .config import ScoringWeights
-from .takes import clamp
+from .takes import COMPLETE, clamp
 
 INCOMPLETE_FACTOR = 0.6  # an incomplete candidate only wins when nothing complete exists
 CLOSE_CALL = 0.02
@@ -92,7 +92,7 @@ def rank(groups: list[TakeGroup], takes: list[Take], weights: ScoringWeights) ->
             t = by_id[c.take]
             c.criteria = {name: round(fn(c, t, peers), 3) for name, fn in CRITERIA.items()}
             score = sum(w[name] * v for name, v in c.criteria.items()) / total
-            c.score = round(score * (INCOMPLETE_FACTOR if c.coverage < 0.85 else 1.0), 3)
+            c.score = round(score * (INCOMPLETE_FACTOR if c.coverage < COMPLETE else 1.0), 3)
         ranked = sorted(g.candidates, key=lambda c: -c.score)
         for r, c in enumerate(ranked, start=1):
             c.rank = r

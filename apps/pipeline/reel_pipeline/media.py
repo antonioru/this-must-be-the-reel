@@ -18,9 +18,19 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from reel_ir import Source, put
+from reel_ir import (
+    Source,
+    writing,
+)
 
 log = logging.getLogger(__name__)
+
+# what ffmpeg reads or writes as frames of OpenCV, without a file around them
+FRAMES = ("-f", "rawvideo", "-pix_fmt", "bgr24")
+# the last filters of a video that we make: 8 bits, and tagged as the usual colours.
+# ponytail: ffmpeg 8 tags the file from the frames and ignores -color_trc and the like, so
+# setparams tags the frames (without it: transfer and primaries "unknown")
+USUAL = "format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 
 
 def require_ffmpeg() -> None:
@@ -33,13 +43,15 @@ def require_ffmpeg() -> None:
         )
 
 
-def _run(cmd: list[str]) -> subprocess.CompletedProcess[bytes]:
-    proc = subprocess.run(cmd, capture_output=True)
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"{cmd[0]} failed ({proc.returncode}): {proc.stderr.decode(errors='replace')[-2000:]}"
-        )
-    return proc
+def run(
+    *command: str, given: bytes | None = None, check: bool = True
+) -> subprocess.CompletedProcess[bytes]:
+    """Run a command of ffmpeg or ffprobe to its end. `given` is what it reads from "-".
+
+    When it fails, a CalledProcessError, which main() in __main__.py puts into the words that the
+    page looks for.
+    """
+    return subprocess.run(command, input=given, capture_output=True, check=check)
 
 
 def streams(video: Path) -> dict:
@@ -47,9 +59,7 @@ def streams(video: Path) -> dict:
 
     None for a stream that it does not have.
     """
-    out = _run(
-        ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(video)]
-    )
+    out = run("ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(video))
     info = json.loads(out.stdout)
     first = {
         kind: next((s for s in info.get("streams", []) if s.get("codec_type") == kind), None)
@@ -118,29 +128,11 @@ def probe(video: Path) -> Source:
 
 def extract_audio(video: Path, wav: Path, sample_rate: int = 16000) -> None:
     """Mono 16-bit PCM for analysis (channels are averaged)."""
-    tmp = wav.with_suffix(".tmp.wav")
-    try:
-        _run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                str(video),
-                "-vn",
-                "-ac",
-                "1",
-                "-ar",
-                str(sample_rate),
-                "-c:a",
-                "pcm_s16le",
-                str(tmp),
-            ]
+    with writing(wav) as part:
+        run(
+            *("ffmpeg", "-v", "error", "-y", "-i", str(video)),
+            *("-vn", "-ac", "1", "-ar", str(sample_rate), "-c:a", "pcm_s16le", str(part)),
         )
-        put(tmp, wav)
-    finally:
-        tmp.unlink(missing_ok=True)  # stopped halfway
 
 
 def read_wav(path: Path) -> tuple[np.ndarray, int]:
@@ -162,20 +154,8 @@ def iter_frames(video: Path, size: tuple[int, int]) -> Generator[np.ndarray]:
     """Every source frame, downscaled to `size`, as BGR uint8 arrays (frame i is at i / fps)."""
     w, h = size
     cmd = [
-        "ffmpeg",
-        "-v",
-        "error",
-        "-i",
-        str(video),
-        "-map",
-        "0:v:0",
-        "-vf",
-        f"scale={w}:{h}:flags=area",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "bgr24",
-        "-",
+        *("ffmpeg", "-v", "error", "-i", str(video), "-map", "0:v:0"),
+        *("-vf", f"scale={w}:{h}:flags=area", *FRAMES, "-"),
     ]
     frame_bytes = w * h * 3
     finished = False
@@ -204,28 +184,13 @@ def iter_frames(video: Path, size: tuple[int, int]) -> Generator[np.ndarray]:
 
 def grab_frame(video: Path, t: float, width: int) -> np.ndarray:
     """One frame at time t (accurate seek), scaled to `width`."""
-    proc = _run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-ss",
-            f"{max(0.0, t):.3f}",
-            "-i",
-            str(video),
-            "-frames:v",
-            "1",
-            "-vf",
-            f"scale={width}:-2",
-            "-f",
-            "image2pipe",
-            "-vcodec",
-            "png",
-            "-",
-        ]
-    )
+    png = run(
+        *("ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", str(video)),
+        *("-frames:v", "1", "-vf", f"scale={width}:-2"),
+        *("-f", "image2pipe", "-vcodec", "png", "-"),
+    ).stdout
     try:
-        return decoded(proc.stdout, cv2.IMREAD_COLOR)
+        return decoded(png, cv2.IMREAD_COLOR)
     except ValueError:
         raise RuntimeError(f"could not decode frame at {t:.3f}s") from None
 

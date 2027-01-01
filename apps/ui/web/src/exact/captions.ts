@@ -1,5 +1,5 @@
 // The captions, as the render puts them on the reel: reel_pipeline's render.placed and captions.pages, ported, and
-// Painter's look (captions.py). apps/ui/tests/test_server.py runs the port in node as it is
+// Painter's look (captions.py). apps/ui/tests/test_preview.py runs the port in node as it is
 // (so: types only, nothing that needs building) and checks it and these numbers against the pipeline's.
 export const CAPTION = {words: 3, chars: 16, gap: 0.35, page: 2.2, lead: 0.05, bridge: 0.6, tail: 0.04, min: 0.35,  // pages
                  cap: 29 / 1280, baseline: 920 / 1280, outline: 5 / 720, capEm: 0.705, grow: 1.25, wide: 0.5,  // Painter

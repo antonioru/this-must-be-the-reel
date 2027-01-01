@@ -1,4 +1,4 @@
-"""Where things are: the user's folders, the models, and the desk.
+"""Where things are: the user's folders, the files of a reel, the models, and the desk.
 
 The desk is the folder that Claude and the page share.
 """
@@ -41,6 +41,54 @@ def input_dir() -> Path:
     return _place("input")
 
 
+class Reel:
+    """Where each file of a reel is. docs/contracts.md (C2) says what is in them.
+
+    A project has them all in its own folder, `root`. Without a project that is None: the edit and
+    the analysis are where the user says, and the rest is beside the edit.
+    """
+
+    def __init__(self, root: Path | None, edit: Path, analysis: Path) -> None:
+        self.root = root
+        self.home = root or edit.parent
+        self.script = self.home / "script.md"
+
+        self.edit = edit  # the render reads nothing else
+        self.cut = edit / "cut.json"
+        self.shots = edit / "shots.json"
+        self.color = edit / "color.json"
+        self.sound = edit / "sound.json"
+        self.overlays = edit / "overlays.json"
+        self.sfx = edit / "sfx.json"
+        self.faces = edit / "faces.json"
+
+        self.analysis = analysis
+        self.result = analysis / "analysis.json"
+        self.scenes = analysis / "scenes.json"
+        self.transcript = analysis / "transcript.json"
+        self.visual = analysis / "visual.json"
+        self.voice = analysis / "voice.wav"
+        self.made_script = analysis / "script.generated.md"
+        self.copy = analysis / "recording.mp4"  # the ordinary one, of a phone's recording
+        self.copy_of = analysis / "recording.json"  # and what it was made from
+        self.sounds = (analysis if root else analysis.parent) / "sounds.json"
+
+        self.creative = self.home / "creative"
+        self.brief = self.creative / "brief.md"
+        self.check = self.creative / "check.json"
+        self.check_files = self.creative / "check"  # its pictures and sounds
+        self.report = self.creative / "report.json"
+        self.removed = self.creative / "removed.json"
+        self.asks = self.creative / "asks.json"
+        self.links = self.creative / "links.json"
+
+        self.cover = self.home / "cover"
+        self.cover_settings = self.cover / "cover.json"
+        self.cover_picture = self.cover / "cover.jpg"
+
+        self.exports = root / "exports" if root else edit.parent
+
+
 def models_dir() -> Path:
     """Where downloaded models live (apps/pipeline/models).
 
@@ -74,3 +122,14 @@ def desk_dir() -> Path:
     computer.
     """
     return Path(os.environ.get("REEL_DESK") or Path.home() / ".this-must-be-the-reel").absolute()
+
+
+# A work folder of the desk, where a helper of Claude makes the ideas of a reel. `reel creative
+# run` lays it out, holds it (system.making) and answers; the server writes there what the helper
+# asks and hands in.
+WORK = "work-"  # its name begins so
+BEGIN = "begin.md"  # what to do: it is there once the folder is laid out
+SIGN = "sign"  # what the last request was about
+SIGNS = (SIGN, "output/edit/overlays.json", "output/edit/sfx.json")  # what changes as it works
+HANDED_IN = "in-{}.json"  # what it hands in for the n-th time, from 0 on
+ANSWER = "back-{}.json"  # what the check said of that

@@ -110,8 +110,8 @@ Sources: [PEP 257](https://peps.python.org/pep-0257/), [PEP 8](https://peps.pyth
 
 - Describe each file that the apps exchange as a Pydantic model in `reel_ir`. Do not read a value from a plain `dict` when a model exists.
 - Models refuse unknown fields. This finds a spelling error in a file that a person or Claude wrote.
-- Write a file with `reel_ir.save`. It writes a complete new file, then replaces the old one. Read a file that can be missing with
-  `reel_ir.read`.
+- Write a file with `reel_ir.save`. It writes a complete new file, then replaces the old one. Read a file with `reel_ir.load`, or with
+  `reel_ir.read` when it can be missing. For a text use `reel_ir.save_text`, and for what a program or a library writes `reel_ir.writing`.
 - Put the settings of the analysis in `reel_pipeline/config.py`. Do not put a number in the middle of a function. Give it a name, a unit and a
   reason. A name that ends with `_S` is in seconds:
 
@@ -120,6 +120,7 @@ MIN_SAVE_S = 0.12  # a cut must save at least this much time
 ```
 
 - Read a folder from the functions in `reel_ir.paths`. They know the environment variables, such as `REEL_HOME`.
+  Get the files of one reel from `reel_ir.Reel`.
 - Do not write a password, a key or a personal path in the code.
 
 Source: [Pydantic models](https://pydantic.dev/docs/validation/latest/concepts/models/).
@@ -173,6 +174,16 @@ subprocess.run(["ffprobe", "-v", "error", str(video)], check=True, capture_outpu
 ```
 
 - Set `check=True`, or examine `returncode` yourself.
+- **Project rule:** in the pipeline, run FFmpeg and ffprobe with `media.run`. It gives the output, or the error that `__main__.py` puts into words.
+  Write the options that belong together in one line, as a group:
+
+```python
+data = media.run(
+    *("ffmpeg", "-v", "error", "-i", str(video), "-map", "0:a:0"),
+    *("-af", "atempo=1.1", "-f", "f32le", "-"),
+).stdout
+```
+
 - **Project rule:** the code must operate on macOS, Windows and Linux. Put a difference between the systems in `reel_ir/system.py`.
 
 Sources: [pathlib](https://docs.python.org/3/library/pathlib.html), [subprocess](https://docs.python.org/3/library/subprocess.html).

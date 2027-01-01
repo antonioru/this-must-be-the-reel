@@ -20,7 +20,6 @@ proposals (write, for `reel sfx`)
 
 from __future__ import annotations
 
-import json
 import logging
 import plistlib
 import re
@@ -38,18 +37,22 @@ from reel_ir import (
     Meme,
     Model,
     Overlays,
+    Reel,
     SoundEffect,
     SoundEffects,
     Text,
+    load,
+    name_of,
     read,
     save,
     set_aside,
     with_own_shots,
 )
-from reel_ir.library import SOUND_ENDINGS
+from reel_ir.library import SOUND_TYPES
 
+from . import media
 from .overlays import LANDED, file_of, span
-from .render import RATE, Timeline, reel_time, spoken, timeline
+from .render import RATE, STEREO, Timeline, reel_time, spoken, timeline
 from .script import normalize
 
 log = logging.getLogger(__name__)
@@ -64,10 +67,6 @@ APART_S = 4.0  # between two effects, when they are proposed
 # ---------- when ----------
 
 
-def _name(o: Icon | Text | Meme) -> str:
-    return o.text if isinstance(o, Text) else o.asset
-
-
 def when(e: SoundEffect, tl: Timeline, ov: Overlays) -> float | None:
     """The reel second `e` is heard from; None when its moment is not in the reel."""
     t = None
@@ -75,7 +74,7 @@ def when(e: SoundEffect, tl: Timeline, ov: Overlays) -> float | None:
         t = reel_time(tl, e.at)
     elif e.overlay is not None:
         # counted in the file, not in the reel: one the cut leaves out keeps its number
-        same = [o for o in ov.overlays if _name(o) == e.overlay][e.nth - 1 :]
+        same = [o for o in ov.overlays if name_of(o) == e.overlay][e.nth - 1 :]
         if same and (on := span(tl, same[0])):
             t = {"start": on[0], "landed": on[0] + LANDED * same[0].enter_dur, "end": on[1]}[
                 e.event
@@ -99,24 +98,8 @@ def when(e: SoundEffect, tl: Timeline, ov: Overlays) -> float | None:
 
 def _played(e: SoundEffect, file: Path) -> np.ndarray:
     """What `e` plays of its file, at the file's own level (48 kHz, stereo)."""
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            str(file),
-            "-map",
-            "0:a:0",
-            "-ac",
-            "2",
-            "-ar",
-            str(RATE),
-            "-f",
-            "f32le",
-            "-",
-        ],
-        capture_output=True,
+    r = media.run(
+        *("ffmpeg", "-v", "error", "-i", str(file), "-map", "0:a:0", *STEREO, "-"), check=False
     )
     x = np.frombuffer(r.stdout, np.float32).reshape(-1, 2)
     if r.returncode or not len(x):
@@ -142,27 +125,9 @@ def _loudest(x: np.ndarray) -> float:
     It is its maximum momentary loudness (LUFS, EBU R128).
     """
     pad = np.zeros((round(0.4 * RATE), 2), np.float32)  # so that a shorter sound is measured whole
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-nostats",
-            "-f",
-            "f32le",
-            "-ar",
-            str(RATE),
-            "-ac",
-            "2",
-            "-i",
-            "-",
-            "-af",
-            "ebur128",
-            "-f",
-            "null",
-            "-",
-        ],
-        input=np.concatenate([pad, x, pad]).tobytes(),
-        capture_output=True,
-        check=True,
+    r = media.run(
+        *("ffmpeg", "-nostats", *STEREO, "-i", "-", "-af", "ebur128", "-f", "null", "-"),
+        given=np.concatenate([pad, x, pad]).tobytes(),
     )
     return max(float(m) for m in re.findall(rb"M:\s*(-?[\d.]+)", r.stderr))
 
@@ -235,9 +200,6 @@ class Mixer:
 
 
 # ---------- the library ----------
-
-# from the root of the repository
-LIBRARY, SOUNDS = Path("library/sfx"), Path("output/sounds.json")
 
 # What a sound can go with, besides emoji and words. Of an overlay: its confetti; a meme, a picture
 # over the face while nothing is said (a joke or a reaction); any graphic that fades in ("reveal"),
@@ -315,12 +277,7 @@ def _credit(file: Path) -> str:
 
     In its tags, and in where it was downloaded from, which macOS notes in the file.
     """
-    r = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(file)],
-        capture_output=True,
-        check=True,
-    )
-    tags = {k.lower(): v for k, v in json.loads(r.stdout)["format"].get("tags", {}).items()}
+    tags = {k.lower(): v for k, v in media.streams(file)["format"].get("tags", {}).items()}
     try:
         noted = subprocess.run(
             ["xattr", "-px", "com.apple.metadata:kMDItemWhereFroms", str(file)],
@@ -349,7 +306,7 @@ def _credit(file: Path) -> str:
     )
 
 
-def analyse(folder: Path = LIBRARY, out: Path = SOUNDS) -> Library:
+def analyse(folder: Path, out: Path) -> Library:
     """Work out what each sound of the library `folder` goes with, into `out`.
 
     And how loud to play it, and where it is from. The entries you changed there (by: user) stay.
@@ -362,7 +319,7 @@ def analyse(folder: Path = LIBRARY, out: Path = SOUNDS) -> Library:
     yours, found = {s.file: s for s in old if s.by == "user"}, []
     # Windows compares paths without regard to capital letters
     for f in sorted(folder.iterdir(), key=lambda f: f.name):
-        if f.suffix.lower() not in SOUND_ENDINGS:
+        if f.suffix.lower() not in SOUND_TYPES:
             continue
         words = {w.lower().removesuffix("s") for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+", f.stem)}
         rank, on = next(
@@ -408,7 +365,7 @@ def _moments(cue: str, tl: Timeline, ov: Overlays) -> list[dict]:
     want = f" {' '.join(normalize(cue))} "
     nth: Counter[str] = Counter()
     for o in ov.overlays:
-        name = _name(o)
+        name = name_of(o)
         nth[name] += 1
         if on := span(tl, o):
             quiet = not any(
@@ -483,28 +440,27 @@ def propose(
     return [e for _, e in sorted(kept, key=lambda k: k[0])]
 
 
-def write(edit: Path, folder: Path = LIBRARY, sounds: Path = SOUNDS) -> None:
+def write(reel: Reel, folder: Path) -> None:
     """Propose sound effects for the edit, into its sfx.json.
 
-    Their sounds are from the library `folder`, analysed anew into `sounds`. They replace the ones
-    proposed before (by: auto); yours (by: user) stay.
+    Their sounds are from the library `folder`, analysed anew. They replace the ones proposed
+    before (by: auto); yours (by: user) stay.
     """
     log.info("step sfx 1/1")
-    # as the render shows it
-    cut = with_own_shots(Cut.model_validate_json((edit / "cut.json").read_text()), edit)
-    mine = [e for e in read(edit / "sfx.json", SoundEffects).effects if e.by == "user"]
+    cut = with_own_shots(load(reel.cut, Cut), reel.shots)  # as the render shows it
+    mine = [e for e in read(reel.sfx, SoundEffects).effects if e.by == "user"]
     effects = propose(
-        timeline(cut), read(edit / "overlays.json", Overlays), analyse(folder, sounds), mine
+        timeline(cut), read(reel.overlays, Overlays), analyse(folder, reel.sounds), mine
     )
-    (edit / "sfx").mkdir(exist_ok=True)
+    (reel.edit / "sfx").mkdir(exist_ok=True)
     for name in {Path(e.asset).name for e in effects if e.by == "auto"}:
-        shutil.copy2(folder / name, edit / "sfx" / name)
-    save(edit / "sfx.json", SoundEffects(effects=effects), exclude_none=True)
+        shutil.copy2(folder / name, reel.edit / "sfx" / name)
+    save(reel.sfx, SoundEffects(effects=effects), exclude_none=True)
     for e in effects:
         log.info("%s%s", "" if e.by == "auto" else "yours: ", f"{e.asset}: {e.note}")
     log.info(
         "%d sound effects proposed, %d of yours kept, in %s",
         sum(e.by == "auto" for e in effects),
         sum(e.by == "user" for e in effects),
-        edit / "sfx.json",
+        reel.sfx,
     )

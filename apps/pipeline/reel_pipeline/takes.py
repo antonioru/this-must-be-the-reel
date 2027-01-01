@@ -40,12 +40,12 @@ from reel_ir import (
 )
 
 from . import audio
+from .align import SAID
 from .config import Settings
 from .language import filler, minor
 
 log = logging.getLogger(__name__)
 
-SAID = ("match", "near", "sub")
 # ponytail: fixed constants tuned on two recordings of one presenter; learn them per recording
 # like the take gap (learn_gap) if they misfire on other speakers.
 CONTINUOUS_S = 0.3  # word gaps below this are not pauses
@@ -60,6 +60,7 @@ RETAKE_ALWAYS_BACK = 15
 # ponytail: one share for every case, so a recording of under half of its script is stopped too
 # (cut the script down to what was recorded); make it a setting if that comes up.
 MIN_SCRIPT_SAID = 0.5
+COMPLETE = 0.85  # the share of a passage that is said in an attempt that counts as a whole one
 
 
 @dataclass
@@ -766,7 +767,7 @@ class _Builder:
             lo, hi = take.script_tokens
             m = take.metrics
             after = takes[i + 1] if i + 1 < len(takes) else None
-            if m.coverage >= 0.85 and lo <= a + 2 and hi >= b - 2:
+            if m.coverage >= COMPLETE and lo <= a + 2 and hi >= b - 2:
                 take.kind = "complete"
             elif m.coverage < 0.5 and after and set(after.groups) & set(take.groups):
                 take.kind = "false_start"
@@ -1137,7 +1138,7 @@ class _Builder:
                     )
                 )
         for g in groups:
-            complete = [c for c in g.candidates if c.coverage >= 0.85]
+            complete = [c for c in g.candidates if c.coverage >= COMPLETE]
             if not complete:
                 items.append(
                     ReviewItem(

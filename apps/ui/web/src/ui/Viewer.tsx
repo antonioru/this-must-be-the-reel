@@ -1,9 +1,10 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, at } from "../api";
+import { isArticle } from "../creative/doc";
 import { captionPages, CAPTION, drawCaption, type Page } from "../exact/captions";
 import { setBlur, setGrade } from "../exact/grade";
 import { confetti, poseAt, type Shown } from "../exact/overlays";
-import { length, out, placeAt, Player, windowOf, type Clip } from "../exact/player";
+import { delays, length, out, placeAt, Player, windowOf, type Clip } from "../exact/player";
 import { SoundPreview } from "../exact/sound";
 import { useReel } from "../reel";
 import { Grade } from "../scenes/Grade";
@@ -51,8 +52,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
       const { laid, heard } = latest.current, i = Math.min(p.qi, p.queue.length - 1), reel = p.mode === "edit";
       if (queue !== p.queue) {
         queue = p.queue; pages = captionPages(queue); total = length(queue);
-        let exact = 0, frames = 0; // the export has whole frames in every clip: what lies on it goes by those
-        late = queue.map(c => { const d = frames / 25 - exact; exact += out(c); frames += Math.max(1, Math.round(out(c) * 25)); return d; });
+        late = delays(queue); // what lies on the picture goes by the export's frames
         bars = [];
         let t = 0;
         for (const c of queue) { const b = bars.at(-1); b?.[0] === c.scene ? b[2] += out(c) : bars.push([c.scene, t, t + out(c)]); t += out(c); }
@@ -64,7 +64,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
         const s = laid[k], pose = s && reel ? poseAt(s, laid, t) : null, img = el as HTMLImageElement;
         img.style.visibility = pose ? "visible" : "hidden";
         if (!pose) return void visible.delete(img);
-        if (visible.get(img) !== s.src) { visible.set(img, s.src); if (/\.gif|\/article-/.test(s.src)) restart(img, s.src); }
+        if (visible.get(img) !== s.src) { visible.set(img, s.src); if (isArticle(s.entry) || /\.gif/.test(s.src)) restart(img, s.src); }
         img.style.cssText = `visibility: visible; left: ${100 * pose.x}%; top: ${100 * pose.y}%; width: ${100 * pose.w}%; height: ${100 * pose.h}%; opacity: ${pose.opacity}`;
         down = Math.max(down, pose.down); up = Math.max(up, pose.up);
       });

@@ -133,6 +133,9 @@ def _family(pid: int) -> list[int]:
     return found[1:]
 
 
+IN_USE = "in-use"  # the file by which whoever makes something in a folder holds it
+
+
 @contextmanager
 def making(beside: Path, name: str = ".making-") -> Iterator[str]:
     """A folder to make something in, on the disk where it goes.
@@ -146,14 +149,14 @@ def making(beside: Path, name: str = ".making-") -> Iterator[str]:
             # who begins has the folder, then the lock, then a file in it: for a minute, an empty
             # one is not even looked at (macOS can add `._in-use`)
             if (
-                any(not f.endswith("in-use") for f in os.listdir(left))
+                any(not f.endswith(IN_USE) for f in os.listdir(left))
                 or time.time() - left.stat().st_mtime > 60
-            ) and not held(left / "in-use"):
+            ) and not held(left / IN_USE):
                 shutil.rmtree(left)
     # what cannot be deleted now (on Windows a virus scanner still looks at it) goes the next time:
     # what was made is good
     with tempfile.TemporaryDirectory(prefix=name, dir=beside, ignore_cleanup_errors=True) as d:
-        lock = take(Path(d) / "in-use")
+        lock = take(Path(d) / IN_USE)
         assert lock is not None  # the folder is new: nobody else has it
         with open(lock, "rb"):
             yield d

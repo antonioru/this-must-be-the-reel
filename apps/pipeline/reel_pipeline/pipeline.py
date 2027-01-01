@@ -29,6 +29,7 @@ from reel_ir import (
     Cut,
     Faces,
     Overlays,
+    Reel,
     Shots,
     Sound,
     SoundEffects,
@@ -36,11 +37,14 @@ from reel_ir import (
     Transcript,
     VisualAnalysis,
     house_look,
+    load,
     models_dir,
     now,
     put,
     save,
+    save_text,
     speech_model,
+    writing,
 )
 
 from . import __version__, asr, audio, language, media, ordinary
@@ -59,9 +63,7 @@ def _fingerprint(src: Source, **settings: object) -> str:
 
 
 def _save(path: Path, key: str, model: BaseModel) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"key": key, "data": model.model_dump(mode="json")}, indent=1))
-    put(tmp, path)
+    save_text(path, json.dumps({"key": key, "data": model.model_dump(mode="json")}, indent=1))
 
 
 def _load[M: BaseModel](path: Path, key: str, cls: type[M], fresh: bool = False) -> M | None:
@@ -92,7 +94,7 @@ def same_file(a: Source, b: Source) -> bool:
 
 
 def start_edit(
-    src: Source, edit: Path, same: Callable[[Source, Source], bool] = same_file
+    src: Source, reel: Reel, same: Callable[[Source, Source], bool] = same_file
 ) -> None:
     """The edit folder holds the edit of one recording.
 
@@ -101,9 +103,9 @@ def start_edit(
     missing shots.json, overlays.json or sfx.json empty; cut.json, sound.json and faces.json come
     from the stages that make them.
     """
-    cut = edit / "cut.json"
+    edit = reel.edit
     try:
-        old = Cut.model_validate_json(cut.read_text()).source if cut.exists() else None
+        old = load(reel.cut, Cut).source if reel.cut.exists() else None
     except ValueError:
         old = None  # unreadable: scenes.write keeps it aside
     if old is not None and not same(old, src):
@@ -116,37 +118,32 @@ def start_edit(
             aside,
         )
     edit.mkdir(parents=True, exist_ok=True)
-    if not (edit / "color.json").exists():
-        save(edit / "color.json", house_look())
-        log.info(
-            "colour: the house look (packages/defaults/color.json) in %s", edit / "color.json"
-        )
-    for name, empty in (
-        ("shots.json", Shots()),
-        ("overlays.json", Overlays()),
-        ("sfx.json", SoundEffects()),
+    if not reel.color.exists():
+        save(reel.color, house_look())
+        log.info("colour: the house look (packages/defaults/color.json) in %s", reel.color)
+    for f, empty in (
+        (reel.shots, Shots()),
+        (reel.overlays, Overlays()),
+        (reel.sfx, SoundEffects()),
     ):
-        if not (edit / name).exists():
-            save(edit / name, empty)
+        if not f.exists():
+            save(f, empty)
 
 
 class StageRunner:
     """The stages of one analysis, each with its files in the analysis folder."""
 
-    def __init__(
-        self, inputs: Inputs, analysis: Path, edit: Path, settings: Settings, force: set[str]
-    ) -> None:
-        analysis.mkdir(parents=True, exist_ok=True)
-        # the folder's real path, as the recording has too (find_inputs)
+    def __init__(self, inputs: Inputs, reel: Reel, settings: Settings, force: set[str]) -> None:
+        reel.analysis.mkdir(parents=True, exist_ok=True)
         self.inputs = inputs
-        self.analysis = analysis.resolve()
-        self.edit = edit
+        # the folder's real path, as the recording has too (find_inputs)
+        self.reel = Reel(reel.root, reel.edit, reel.analysis.resolve())
         self.settings = settings
         self.force = force
 
     def path(self, name: str) -> Path:
-        """Where a file of the analysis is."""
-        return self.analysis / name
+        """Where a file of the analysis is that only these stages use."""
+        return self.reel.analysis / name
 
     # ---- the recording ----
 
@@ -156,15 +153,14 @@ class StageRunner:
         And what is to be made ordinary first (`copy`), most often nothing.
         """
         own = media.probe(self.inputs.video)
-        out = self.path("recording.json")
-        copy = self.path("recording.mp4")
+        copy = self.reel.copy
         # it would be deleted, or replaced by its own copy
         if copy.is_file() and copy.samefile(self.inputs.video):
             raise ValueError(
                 f"{copy} is the name of the analysis's own copy: rename the recording, or give "
                 "the analysis another folder"
             )
-        made = _load(out, _fingerprint(own, copy=1), Source, not copy.is_file())
+        made = _load(self.reel.copy_of, _fingerprint(own, copy=1), Source, not copy.is_file())
         if made is not None:
             return made, []
         why = ordinary.needs_copy(media.streams(self.inputs.video)["video"])
@@ -175,12 +171,13 @@ class StageRunner:
     def copy(self, own: Source, why: list[str]) -> Source:
         """Make the ordinary copy of the user's recording. `why`: what is not ordinary in it."""
         log.info("an ordinary copy of the recording, to work on: %s", ", ".join(why))
-        to = self.path("recording.mp4")
-        ordinary.make(self.inputs.video, to)
+        ordinary.make(self.inputs.video, self.reel.copy)
         # the size and time stay the user's file's: they say whose copy it is, so one that is made
         # again is no other recording (start_edit)
-        src = media.probe(to).model_copy(update={"size_bytes": own.size_bytes, "mtime": own.mtime})
-        _save(self.path("recording.json"), _fingerprint(own, copy=1), src)
+        src = media.probe(self.reel.copy).model_copy(
+            update={"size_bytes": own.size_bytes, "mtime": own.mtime}
+        )
+        _save(self.reel.copy_of, _fingerprint(own, copy=1), src)
         return src
 
     # ---- stages ----
@@ -218,9 +215,8 @@ class StageRunner:
             media.extract_audio(Path(src.path), wav)
             samples, sr = media.read_wav(wav)
             # never half of it, which the next run would take for all
-            tmp = env_path.with_suffix(".tmp.npy")
-            np.save(tmp, audio.envelope_db(samples, sr))
-            put(tmp, env_path)
+            with writing(env_path) as part:
+                np.save(part, audio.envelope_db(samples, sr))
         samples, sr = media.read_wav(wav)
         env = np.load(env_path)
         if result is None:
@@ -239,21 +235,21 @@ class StageRunner:
         """The proposal for the sound of the voice, which a new edit starts with."""
         from . import sound
 
-        out, wav = self.path("voice.json"), self.path("voice.wav")
+        out, wav = self.path("voice.json"), self.reel.voice
         key = _fingerprint(src, min_pause_s=self.settings.min_pause_s, sound="gate")
         proposal = _load(out, key, Sound, "sound" in self.force or not wav.is_file())
         if proposal is None:
             log.info("fitting the sound to the references")
             proposal = sound.propose(Path(src.path), aud.voiced, wav)
             _save(out, key, proposal)
-        sound.write(proposal, self.edit)
+        sound.write(proposal, self.reel.sound)
         return proposal
 
     def asr(
         self, src: Source, samples: np.ndarray, sr: int, env: np.ndarray, aud: AudioAnalysis
     ) -> Transcript:
         """What is said in the recording."""
-        out = self.path("transcript.json")
+        out = self.reel.transcript
         model = self.settings.asr_model or speech_model(language.current)
         key = _fingerprint(src, model=model, max_chunk=self.settings.asr_max_chunk_s)
         cached = _load(out, key, Transcript, "asr" in self.force)
@@ -274,7 +270,7 @@ class StageRunner:
         """What is to be seen in the recording: camera cuts, faces and motion."""
         from . import visual  # OpenCV / PySceneDetect only when needed
 
-        out = self.path("visual.json")
+        out = self.reel.visual
         key = _fingerprint(
             src, width=self.settings.analysis_width, face_fps=self.settings.face_fps, faces="eyes"
         )
@@ -301,7 +297,7 @@ class StageRunner:
 
         given = self.inputs.script
         if given is None:
-            given = self.path("script.generated.md")
+            given = self.reel.made_script
             words = transcript.words
             # its speech model ends a word late and starts the next one early: 0.9 s of silence are
             # 0.45 s
@@ -356,13 +352,11 @@ class StageRunner:
             sum(b.kind == "take" for b in det.boundaries),
             len(det.review),
         )
-        save(self.path("analysis.json"), result)
-        log.info("analysis written to %s", self.path("analysis.json"))
-        scenes.write(
-            result, vis.faces, env, self.settings.framing, self.analysis, self.edit, proposal
-        )
+        save(self.reel.result, result)
+        log.info("analysis written to %s", self.reel.result)
+        scenes.write(result, vis.faces, env, self.settings.framing, self.reel, proposal)
         save(
-            self.edit / "faces.json",
+            self.reel.faces,
             Faces(faces=[(f.t, f.cx, f.cy, f.w, f.h) for f in vis.faces if f.found]),
         )
         return result
@@ -376,22 +370,19 @@ class StageRunner:
 
 def run(
     inputs: Inputs,
-    analysis: Path,
-    edit: Path,
+    reel: Reel,
     settings: Settings,
+    library: Path,
     until: str = "report",
     force: frozenset[str] = frozenset(),
-    sounds: Path | None = None,
-    library: Path | None = None,
     same: Callable[[Source, Source], bool] = same_file,
 ) -> None:
     """Run the stages in order up to `until`; cached artifacts are reused unless forced.
 
-    sounds, library: where the sounds of `library` are described, and the folder they are in (None:
-    sfx.SOUNDS and sfx.LIBRARY). same: see start_edit.
+    library: the folder of the sounds, which are described in reel.sounds. same: see start_edit.
     """
     media.require_ffmpeg()
-    p = StageRunner(inputs, analysis, edit, settings, set(force))
+    p = StageRunner(inputs, reel, settings, set(force))
     src, why = p.look()
     # the page tells by their number that one is made: it takes longer than all the rest
     steps = ("copy", *STAGES) if why else STAGES
@@ -405,12 +396,11 @@ def run(
         src = p.copy(src, why)
     step("probe")
     p.probe(src)
-    start_edit(src, edit, same)
+    start_edit(src, reel, same)
     from . import sfx
 
-    library = library or sfx.LIBRARY
     if library.is_dir():
-        sfx.analyse(library, sounds or sfx.SOUNDS)
+        sfx.analyse(library, reel.sounds)
     if last < 1:
         return
     step("audio")

@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from reel_ir import AudioAnalysis, Shot, Sound, Source, Transcript, VisualAnalysis, Word
+from reel_ir import AudioAnalysis, Reel, Shot, Sound, Source, Transcript, VisualAnalysis, Word
 from reel_pipeline import pipeline, script, selfscript
 from reel_pipeline.config import Inputs, Settings
 from reel_pipeline.evaluate import evaluate
@@ -276,8 +276,7 @@ def test_analysis() -> None:
         def detect(given: Path | None):
             p = pipeline.StageRunner(
                 Inputs(video=d / "x.mov", script=given),
-                d / "analysis",
-                d / "edit",
+                Reel(None, d / "edit", d / "analysis"),
                 Settings(),
                 set(),
             )
@@ -343,8 +342,7 @@ def test_another_recording() -> None:
         def heard(name: str) -> int:
             p = pipeline.StageRunner(
                 Inputs(video=d / f"{name}.mov", script=None),
-                d / "analysis",
-                d / "edit",
+                Reel(None, d / "edit", d / "analysis"),
                 Settings(),
                 set(),
             )

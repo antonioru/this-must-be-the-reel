@@ -15,15 +15,19 @@ import unicodedata
 from functools import cache
 from html import escape
 from pathlib import Path
+from typing import TypeGuard
 
 import cv2
 import numpy as np
 from pydantic import Field
-from reel_ir import Model, system
+from reel_ir import Meme, Model, Overlay, system
 
 from . import captions
 from .overlays import cover_area, draw_svg
 
+# the name of every article's file begins so: is_article goes by it, and the page (doc.ts)
+PREFIX = "article-"
+READ_S = 3.0  # it is on screen this long at least
 W, H = 1080, 960  # the top half of a frame 1080 px wide; all sizes below are of this page
 # the caption lies on the lower edge: the card ends above it
 CARD, PAD, TALLEST, MIDDLE = 972, 54, 840, 470
@@ -59,6 +63,16 @@ class Article(Model):
     headline: str = Field(pattern=r"\w", max_length=180)
     excerpt: str = Field("", max_length=220)  # none: the headline carries the marker
     highlight: str = Field(pattern=r"\w")  # words of the excerpt, or of the headline without one
+
+
+def is_article(o: Overlay) -> TypeGuard[Meme]:
+    """Whether an overlay is a news article."""
+    return isinstance(o, Meme) and Path(o.asset).name.startswith(PREFIX)
+
+
+def too_short(start: float, end: float) -> bool:
+    """Whether nobody can read it in that time, which are seconds of the reel."""
+    return end - start < READ_S - 0.05
 
 
 def _plain(text: str) -> str:

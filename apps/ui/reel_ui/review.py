@@ -34,12 +34,13 @@ from reel_ir import (
     SoundEffects,
     Text,
     entry_key,
+    name_of,
     save,
 )
 from reel_ir.library import copy_as, folders_for, pick
 
 from . import files, jobs, library
-from .base import Place, RequestError
+from .base import TEXT, Place, RequestError
 from .jobs import BusyError
 
 log = logging.getLogger(__name__)
@@ -60,35 +61,30 @@ class Edited(Model):
 
 def require_open(place: Place) -> None:
     """Fail while Creative and Export are blocked (C11)."""
-    if place.root and not (place.edit / "cut.json").exists():
+    if place.root and not place.cut.exists():
         raise RequestError(409, "not_analysed")
     if place.root and not Project.load(place.root).scenes_saved_at:
         raise RequestError(409, "scenes_first")
 
 
-def _files(place: Place) -> tuple[Path, Path, Path]:
-    return (
-        place.edit / "overlays.json",
-        place.edit / "sfx.json",
-        place.home / "creative" / "removed.json",
-    )
-
-
 def current(place: Place) -> Edited:
     """The three files as they are, and `rev`, which names their bytes."""
-    raw = [f.read_bytes() if f.exists() else b"" for f in _files(place)]
+    raw = {
+        f: f.read_bytes() if f.exists() else b""
+        for f in (place.overlays, place.sfx, place.removed)
+    }
 
-    def checked[M: Model](i: int, kind: type[M]) -> M:
+    def checked[M: Model](f: Path, kind: type[M]) -> M:
         try:
-            return kind.model_validate_json(raw[i]) if raw[i] else kind()
+            return kind.model_validate_json(raw[f]) if raw[f] else kind()
         except ValueError as e:
-            raise RequestError(500, "invalid", f"{_files(place)[i]}: {e}") from None
+            raise RequestError(500, "invalid", f"{f}: {e}") from None
 
     return Edited(
-        rev=hashlib.sha1(b"".join(raw)).hexdigest()[:12],
-        overlays=checked(0, Overlays).overlays,
-        effects=checked(1, SoundEffects).effects,
-        removed=checked(2, Removed),
+        rev=hashlib.sha1(b"".join(raw.values())).hexdigest()[:12],
+        overlays=checked(place.overlays, Overlays).overlays,
+        effects=checked(place.sfx, SoundEffects).effects,
+        removed=checked(place.removed, Removed),
     )
 
 
@@ -97,7 +93,7 @@ def last_check(place: Place, now: Edited) -> tuple[Check | None, bool]:
 
     It is with another cut, framing or colour, or an entry that it says nothing of.
     """
-    check = files.made(place.home / "creative" / "check.json", Check)
+    check = files.made(place.check, Check)
     if not check:
         return None, True
     told = {
@@ -105,12 +101,9 @@ def last_check(place: Place, now: Edited) -> tuple[Check | None, bool]:
         for part in (check.overlays, check.sounds, check.left_out, check.refused)
         for x in part
     }
-    cut = files.load(place.edit / "cut.json", Cut)
-    made = (place.home / "creative" / "check.json").stat().st_mtime
-    moved = any(
-        f.exists() and f.stat().st_mtime > made
-        for f in (place.edit / "shots.json", place.edit / "color.json")
-    )
+    cut = files.saved(place.cut, Cut)
+    made = place.check.stat().st_mtime
+    moved = any(f.exists() and f.stat().st_mtime > made for f in (place.shots, place.color))
     same = cut is not None and check.cut_saved_at == cut.saved_at
     return check, moved or not same or any(
         entry_key(e) not in told for e in (*now.overlays, *now.effects)
@@ -121,7 +114,7 @@ def creative(place: Place) -> dict:
     """The review as the page shows it (Creative of C10)."""
     now = current(place)
     check, stale = last_check(place, now)
-    report = files.made(place.home / "creative" / "report.json", Report)
+    report = files.made(place.report, Report)
 
     def items(entries: list) -> list[dict]:
         return [{"key": entry_key(e), "entry": e.model_dump(mode="json")} for e in entries]
@@ -139,10 +132,6 @@ def creative(place: Place) -> dict:
         "report": report and report.model_dump(mode="json"),
         "seconds": check.amount.seconds if check else 0,
     }
-
-
-def _name(e: Overlay | SoundEffect) -> str:
-    return e.text if isinstance(e, Text) else e.asset
 
 
 def _refuse(entries: list[Refused]) -> RequestError:
@@ -254,7 +243,7 @@ def save_creative(place: Place, body: bytes) -> dict:
         ):
             # a changed one has another key, but it is there: so they are counted
             if len(now) < len(old):
-                names = {entry_key(e): _name(e) for e in old}
+                names = {entry_key(e): name_of(e) for e in old}
                 gone = Counter(map(entry_key, old)) - Counter(map(entry_key, now))
                 raise RequestError(
                     400,
@@ -286,13 +275,11 @@ def save_creative(place: Place, body: bytes) -> dict:
                 _fetch(place, e)
             _write(place, was, new)
             if check:
-                save(place.home / "creative" / "check.json", check)
+                save(place.check, check)
                 # a frame it does not name shows something else than now: the next check draws it
                 for x in check.overlays:
                     for which in ("",) * (x.frame is None) + ("-end",) * (x.frame_end is None):
-                        (place.home / "creative" / "check" / f"{x.key}{which}.jpg").unlink(
-                            missing_ok=True
-                        )
+                        (place.check_files / f"{x.key}{which}.jpg").unlink(missing_ok=True)
         log.info(
             "%s: %d overlays, %d sounds, %d removed",
             place.edit,
@@ -308,7 +295,6 @@ def _write(place: Place, was: Edited, new: Edited) -> None:
 
     What is put back leaves removed.json last: cut short, an entry is in two files, never in none.
     """
-    overlays, effects, removed = _files(place)
 
     def with_old(now: list, old: list) -> list:
         return now + [e for e in old if e not in now]
@@ -318,13 +304,13 @@ def _write(place: Place, was: Edited, new: Edited) -> None:
         effects=with_old(new.removed.effects, was.removed.effects),
     )
     if both != was.removed:
-        save(removed, both)
+        save(place.removed, both)
     if new.effects != was.effects:
-        save(effects, SoundEffects(effects=new.effects), exclude_none=True)
+        save(place.sfx, SoundEffects(effects=new.effects), exclude_none=True)
     if new.overlays != was.overlays:
-        save(overlays, Overlays(overlays=new.overlays), exclude_none=True)
-    if new.removed != both or not removed.exists():
-        save(removed, new.removed)
+        save(place.overlays, Overlays(overlays=new.overlays), exclude_none=True)
+    if new.removed != both or not place.removed.exists():
+        save(place.removed, new.removed)
 
 
 def _candidate(place: Place, new: Edited) -> Check:
@@ -339,39 +325,21 @@ def _candidate(place: Place, new: Edited) -> Check:
                 }
             )
         )
+        of = ("--project", str(place.root), "--candidate", str(f), "--json", "--frames", "none")
         try:
-            r = subprocess.run(
-                [
-                    *jobs.PIPELINE,
-                    "creative",
-                    "check",
-                    "--project",
-                    str(place.root),
-                    "--candidate",
-                    str(f),
-                    "--json",
-                    "--frames",
-                    "none",
-                ],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=CHECK_S,
-            )
+            return Check.model_validate_json(jobs.ask("creative", "check", *of, seconds=CHECK_S))
         except subprocess.TimeoutExpired:
             raise RequestError(
                 500,
                 "invalid",
                 "Not saved: the check took too long. Try again when nothing else runs.",
             ) from None
-    try:
-        if r.returncode == 0:
-            return Check.model_validate_json(r.stdout)
-    except ValueError as e:
-        log.error("the check's answer: %s", e)
-    raise RequestError(
-        500, "invalid", f"Not saved: the check failed. {jobs.said(r.stderr)['error']}"
-    )
+        except RequestError as e:
+            why = e.error
+        except ValueError as e:  # of a pipeline that was replaced by another version meanwhile
+            log.error("the check's answer: %s", e)
+            why = TEXT["cut_off"]
+    raise RequestError(500, "invalid", f"Not saved: the check failed. {why}")
 
 
 def _fetch(place: Place, e: Overlay | SoundEffect) -> None:

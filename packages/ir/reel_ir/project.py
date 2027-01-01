@@ -9,6 +9,31 @@ from pydantic import Field
 
 from .base import SCHEMA_VERSION, Model, save
 
+VIDEO_ENDINGS = (".mov", ".mp4", ".m4v", ".mkv")
+SCRIPT_ENDINGS = (".md", ".markdown", ".txt", ".srt", ".vtt")
+# What can be wrong with a recording or a script, by code: the sentences of docs/ux.md ("Errors")
+PROBLEMS = {
+    "no_file": "There is no file at {path}.",
+    "not_video": "{name} is not a video that can be opened here. A MOV or MP4 file works best.",
+    "no_picture": "{name} has no picture, only sound.",
+    "no_sound": "{name} has no sound. The takes are found by what you say, so it needs one.",
+    "no_ffmpeg": (
+        "The tool that reads videos is missing. Ask Claude to open the editor again: that "
+        "fetches it."
+    ),
+    "no_room": "Not enough room on the disk: {free} free, about {needed} needed.",
+    "not_readable": (
+        "This computer did not let the app open {name}. Ask Claude to help you allow it."
+    ),
+    "bad_script": "There are no spoken words in {name}.",
+    "script_type": "{name} is not a .md, .txt, .srt or .vtt file.",
+    "recording_moved": "The recording is not where it was: {path}. Put it back there to go on.",
+    "recording_changed": (
+        "The recording at {path} is not the one this video was made from. Put the original back, "
+        "or start again with this one."
+    ),
+}
+
 # a project's folder name, of at most 60 characters: any other folder is not a reel
 SLUG = "[a-z0-9]+(-[a-z0-9]+)*"
 # The languages that a video can be in, as ISO 639-1 has them: those of the second speech model
@@ -100,14 +125,9 @@ class Project(Model):
         """
         f = Path(self.recording.path)
         if not f.is_file():
-            return (
-                "recording_moved",
-                f"The recording is not where it was: {f}. Put it back there to go on.",
-            )
-        if f.stat().st_size != self.recording.size_bytes:
-            return "recording_changed", (
-                f"The recording at {f} is not the one this video was made from. Put the original "
-                "back, or "
-                "start again with this one."
-            )
-        return None
+            code = "recording_moved"
+        elif f.stat().st_size != self.recording.size_bytes:
+            code = "recording_changed"
+        else:
+            return None
+        return code, PROBLEMS[code].format(path=f)

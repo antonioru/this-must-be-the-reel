@@ -6,9 +6,9 @@ import tomllib
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
+from reel_ir import VIDEO_ENDINGS
 
-VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".mkv")
-SCRIPT_EXTS = (".md", ".markdown")
+SCRIPTS = (".md", ".markdown")  # those that are looked for in input/
 
 
 class _Strict(BaseModel):
@@ -98,11 +98,11 @@ def find_inputs(
         raise ValueError(f"Input directory not found: {input_dir}")
     files = sorted(p for p in input_dir.iterdir() if p.is_file()) if input_dir.is_dir() else []
     video = video or _only(
-        [p for p in files if p.suffix.lower() in VIDEO_EXTS], "video", input_dir
+        [p for p in files if p.suffix.lower() in VIDEO_ENDINGS], "video", input_dir
     )
     if not no_script:
         script = script or _only(
-            [p for p in files if p.suffix.lower() in SCRIPT_EXTS], "Markdown script", input_dir
+            [p for p in files if p.suffix.lower() in SCRIPTS], "Markdown script", input_dir
         )
     for p in filter(None, (video, script)):
         if not p.is_file():

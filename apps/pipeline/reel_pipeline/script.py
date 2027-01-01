@@ -15,11 +15,10 @@ import html
 import re
 from pathlib import Path
 
-from reel_ir import Script, ScriptParagraph, ScriptSentence
+from reel_ir import PROBLEMS, SCRIPT_ENDINGS, Script, ScriptParagraph, ScriptSentence
 
 from . import language
 
-FORMATS = (".md", ".markdown", ".txt", ".srt", ".vtt")
 NEW_PASSAGE_S = 2.0  # a gap this long between two subtitles starts a new passage
 
 BREAK_NONE, BREAK_PHRASE, BREAK_SENTENCE, BREAK_PARAGRAPH = 0, 1, 2, 3
@@ -171,8 +170,8 @@ def to_markdown(path: Path) -> str:
     times belong to one cut of the recording, and the analysis times the words on the voice itself.
     """
     ext = path.suffix.lower()
-    if ext not in FORMATS:
-        raise ValueError(f"{path.name} is not a .md, .txt, .srt or .vtt file.")
+    if ext not in SCRIPT_ENDINGS:
+        raise ValueError(PROBLEMS["script_type"].format(name=path.name))
     data = path.read_bytes()
     try:
         text = data.decode("utf-8-sig")

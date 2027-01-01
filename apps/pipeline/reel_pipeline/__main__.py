@@ -53,10 +53,12 @@ from reel_ir import (
     Model,
     Overlays,
     Project,
+    Reel,
     Sound,
     SoundEffects,
     Source,
     library_dir,
+    load,
     models_dir,
     read,
     speech_model,
@@ -317,13 +319,10 @@ def fill_in(args: argparse.Namespace) -> None:
     at = p or Path("output")
     size = {None: "", 2160: "-4k", 1080: "-1080"}[getattr(args, "short", None)]
     defaults: dict[str, Path | None] = {
-        "analysis": at / "analysis",
-        "edit": at / "edit",
         "library": Path("library/sfx"),
         "input_dir": Path("input"),
         "out": (p / "exports" if p else at) / f"reel{size}.mp4",
     }
-    args.sounds = p / "analysis/sounds.json" if p else Path("output/sounds.json")
     if args.cmd == "analyze":
         args.library = None
     if p:
@@ -339,33 +338,37 @@ def fill_in(args: argparse.Namespace) -> None:
             args.no_script = not script
             defaults["script"] = p / script if script else None
     args.project = p
+    args.reel = reel = Reel(
+        p,
+        getattr(args, "edit", None) or at / "edit",
+        getattr(args, "analysis", None) or at / "analysis",
+    )
+    # also when --analysis is another folder
+    reel.sounds = at / ("analysis/sounds.json" if p else "sounds.json")
     if args.cmd == "cover":
-        defaults["out"] = (p or (args.edit or at / "edit").parent) / "cover/cover.jpg"
+        defaults["out"] = reel.cover_picture
     for name, value in defaults.items():
         if getattr(args, name, ...) is None:
             setattr(args, name, value)
 
 
-def _part[M: Model](edit: Path, name: str, model: type[M]) -> M:
+def _part[M: Model](f: Path, model: type[M]) -> M:
     """A file of the edit. Every part of it is needed: none is made up here."""
-    f = edit / name
     if not f.exists():
         raise FileNotFoundError(
             f"{f} not found: `reel analyze` starts the edit, the page saves it"
         )
-    return model.model_validate_json(f.read_text())
+    return load(f, model)
 
 
-def _draw_cover(edit: Path, folder: Path, settings: Path) -> tuple[np.ndarray, list[float]]:
+def _draw_cover(reel: Reel, settings: Path) -> tuple[np.ndarray, list[float]]:
     from . import cover
 
-    cut = _part(edit, "cut.json", Cut)
-    color = _part(edit, "color.json", Color)
-    faces = _part(edit, "faces.json", Faces)
+    cut = _part(reel.cut, Cut)
+    color = _part(reel.color, Color)
+    faces = _part(reel.faces, Faces)
     try:
-        return cover.draw(
-            Cover.model_validate_json(settings.read_text()), cut, color, faces, edit, folder
-        )
+        return cover.draw(load(settings, Cover), cut, color, faces, reel)
     except ValueError as e:
         raise ValueError(f"the cover: {e}") from None
 
@@ -411,13 +414,11 @@ def _analyze(args: argparse.Namespace) -> int:
 
     run(
         find_inputs(args.input_dir, args.video, args.script, args.no_script),
-        args.analysis,
-        args.edit,
+        args.reel,
         load_settings(args.config),
+        args.library,
         args.until,
         args.force,
-        args.sounds,
-        args.library,
         _same_recording if args.project else same_file,
     )
     return 0
@@ -426,14 +427,14 @@ def _analyze(args: argparse.Namespace) -> int:
 def _evaluate(args: argparse.Namespace) -> int:
     from .evaluate import evaluate
 
-    print(evaluate(args.analysis / "analysis.json", args.truth, args.tolerance))
+    print(evaluate(args.reel.result, args.truth, args.tolerance))
     return 0
 
 
 def _sfx(args: argparse.Namespace) -> int:
     from .sfx import write
 
-    write(args.edit, args.library, args.sounds)
+    write(args.reel, args.library)
     return 0
 
 
@@ -443,23 +444,23 @@ def _render(args: argparse.Namespace) -> int:
     from .render import render, timeline
     from .sfx import Mixer
 
-    edit = args.edit
-    ovl, sfx = read(edit / "overlays.json", Overlays), read(edit / "sfx.json", SoundEffects)
-    cut = with_own_shots(_part(edit, "cut.json", Cut), edit)
+    reel: Reel = args.reel
+    ovl, sfx = read(reel.overlays, Overlays), read(reel.sfx, SoundEffects)
+    cut = with_own_shots(_part(reel.cut, Cut), reel.shots)
     if args.short:  # the same edit, every frame drawn at that many px on its short side
         cut.output = tuple(round(x * args.short / min(cut.output) / 2) * 2 for x in cut.output)
-    tl = timeline(cut, _part(edit, "color.json", Color), _part(edit, "sound.json", Sound))
+    tl = timeline(cut, _part(reel.color, Color), _part(reel.sound, Sound))
     render(
         tl,
         args.out,
-        Drawer(tl, ovl, _part(edit, "faces.json", Faces), edit) if ovl.overlays else None,
-        Mixer(tl, sfx, ovl, edit) if sfx.effects else None,
+        Drawer(tl, ovl, _part(reel.faces, Faces), reel.edit) if ovl.overlays else None,
+        Mixer(tl, sfx, ovl, reel.edit) if sfx.effects else None,
     )
-    own = cover.files(edit, args.project) / "cover.json"
+    own = reel.cover_settings
     try:  # its cover comes last: whatever is wrong with that, the video is there
         # not beside a preview
-        if args.short and own.exists() and Cover.model_validate_json(own.read_text()).with_video:
-            cover.write(_draw_cover(edit, own.parent, own)[0], args.out.with_suffix(".jpg"))
+        if args.short and own.exists() and load(own, Cover).with_video:
+            cover.write(_draw_cover(reel, own)[0], args.out.with_suffix(".jpg"))
             log.info("its cover is in %s", args.out.with_suffix(".jpg"))
     except Exception as e:
         log.warning("%s. The video is made without its cover", e)
@@ -472,12 +473,9 @@ def _cover(args: argparse.Namespace) -> int:
     if args.auto:
         if not args.project:
             raise ValueError("say which project: --project")
-        print(
-            json.dumps({"covers": [c.model_dump(mode="json") for c in cover.plain(args.project)]})
-        )
+        print(json.dumps({"covers": [c.model_dump(mode="json") for c in cover.plain(args.reel)]}))
         return 0
-    folder = cover.files(args.edit, args.project)
-    img, heights = _draw_cover(args.edit, folder, args.settings or folder / "cover.json")
+    img, heights = _draw_cover(args.reel, args.settings or args.reel.cover_settings)
     cover.write(img, args.out)
     print(json.dumps({"heights": heights}))
     return 0
@@ -489,27 +487,20 @@ def _ask(args: argparse.Namespace) -> int:
     if not args.project:
         raise ValueError("say which project: --project")
     print(
-        json.dumps(
-            ask.answers(
-                args.project, library_dir(), args.sounds, json.loads(sys.stdin.read()), args.work
-            )
-        )
+        json.dumps(ask.answers(args.reel, library_dir(), json.loads(sys.stdin.read()), args.work))
     )
     return 0
 
 
-def _creative_folders(args: argparse.Namespace) -> tuple[Path, Path]:
-    """Where the creative analysis writes, and the library it takes from."""
-    return (
-        args.project or args.edit.parent
-    ) / "creative", library_dir() if args.project else Path("library")
+def _library(args: argparse.Namespace) -> Path:
+    """The library that the creative analysis takes from."""
+    return library_dir() if args.project else Path("library")
 
 
 def _creative_brief(args: argparse.Namespace) -> int:
     from . import creative
 
-    out, library = _creative_folders(args)
-    creative.brief(args.edit, out, library, args.sounds, args.project)
+    creative.brief(args.reel, _library(args))
     return 0
 
 
@@ -519,12 +510,9 @@ def _creative_check(args: argparse.Namespace) -> int:
     if args.candidate and not (args.json and args.frames == "none"):
         args.misused("--candidate needs --json --frames none")
     log.info("step check 1/1")
-    out, library = _creative_folders(args)
     found = creative.check(
-        args.edit,
-        out,
-        library,
-        args.project,
+        args.reel,
+        _library(args),
         args.frames == "auto",
         args.candidate,
         (lambda _: None) if args.json else print,
@@ -540,7 +528,7 @@ def _creative_run(args: argparse.Namespace) -> int:
 
     if not args.project:
         args.misused("it needs --project")
-    creative_run.run(args.project, args.sounds, args.icons)
+    creative_run.run(args.reel, args.icons)
     return 0
 
 

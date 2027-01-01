@@ -7,29 +7,17 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import NamedTuple
+
+from reel_ir import PROBLEMS, Reel
 
 # A full disk: in the words of Python and ffmpeg; by the numbers of Windows, whose words are in the
 # user's language; and by ffmpeg's exit status, -28, where nobody kept its words
 FULL = re.compile(r"No space left on device|\[WinError (39|112)\]|exit status (228|4294967268)\.")
 
-# The sentences of docs/ux.md ("Errors"), by code: those that the server says itself (the rest
-# come from the pipeline).
-TEXT = {
-    "no_file": "There is no file at {path}.",
-    "not_video": "{name} is not a video that can be opened here. A MOV or MP4 file works best.",
-    "no_ffmpeg": (
-        "The tool that reads videos is missing. Ask Claude to open the editor again: that "
-        "fetches it."
-    ),
-    "no_room": "Not enough room on the disk: {free} free, about {needed} needed.",
+# The sentences of docs/ux.md ("Errors"), by code: those of both apps, and those that only the
+# server says
+TEXT = PROBLEMS | {
     "disk_full": "The disk is full. Make room on it, then try again.",
-    "not_readable": (
-        "This computer did not let the app open {name}. Ask Claude to help you allow it."
-    ),
-    "bad_script": "There are no spoken words in {name}.",
-    "script_type": "{name} is not a .md, .txt, .srt or .vtt file.",
-    "recording_moved": "The recording is not where it was: {path}. Put it back there to go on.",
     "busy": '{job} of "{project}" is running. One job at a time: wait for it, or stop it.',
     "interrupted": "It was cut off when the app closed. Start it again.",
     "cut_off": "It was cut off before the end. Close other programs, then start it again.",
@@ -80,20 +68,16 @@ class RequestError(Exception):
         super().__init__(self.error)
 
 
-class Place(NamedTuple):
-    """Where a reel is.
+class Place(Reel):
+    """A reel as the server knows it: where its files are, what it is called, and its jobs.
 
     In single mode (`reel-ui --analysis A --edit E`) there is no project: `root` is None.
     """
 
-    slug: str
-    name: str
-    jobs: Path  # state and logs of its jobs
-    root: Path | None
-    edit: Path
-    analysis: Path  # read only
-
-    @property
-    def home(self) -> Path:
-        """The folder of the reel; in single mode, the one that the edit is in."""
-        return self.root or self.edit.parent
+    def __init__(
+        self, slug: str, name: str, jobs: Path, root: Path | None, edit: Path, analysis: Path
+    ) -> None:
+        super().__init__(root, edit, analysis)
+        self.slug = slug
+        self.name = name
+        self.jobs = jobs  # state and logs of its jobs

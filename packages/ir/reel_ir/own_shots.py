@@ -260,16 +260,16 @@ def respelled(words: list[CaptionWord], how: list[Spelled]) -> list[CaptionWord]
     return words
 
 
-def with_own_shots[P: Cut | Scenes](plan: P, edit: Path) -> P:
+def with_own_shots[P: Cut | Scenes](plan: P, shots: Path) -> P:
     """The cut (or every take of the analysis) as it plays with the edit's own shots.
 
-    Those are in shots.json, if there is one. It is as smooth as the file says, each take from
+    Those are in `shots`, if there is such a file. It is as smooth as that says, each take from
     where to where it says and with the pauses that it keeps, without the stretches that it cuts
     out, and what is said in them. Then its shots take the place of what is planned for their
     stretch of the recording, and its captions are spelled as it says (respelled). A crop is kept
     inside the recording's frame.
     """
-    yours, (w, h), src = read(edit / "shots.json", Shots), plan.output, plan.source
+    yours, (w, h), src = read(shots, Shots), plan.output, plan.source
     takes: Sequence[CutScene | SceneTake] = (
         plan.scenes
         if isinstance(plan, Cut)

@@ -49,15 +49,17 @@ from typing import TYPE_CHECKING, Any
 
 from reel_ir import (
     MOST_LINKS,
+    SCRIPT_ENDINGS,
     About,
     Link,
     Links,
     Model,
     Overlays,
     desk_dir,
-    put,
+    paths,
     read,
     save,
+    save_text,
     system,
 )
 
@@ -184,7 +186,7 @@ def open_desk(port: int, shown: bool = False) -> None:
         (desk / f).unlink(missing_ok=True)
     # what nobody holds goes. A job can outlive the editor that began it, and be another
     # installation's
-    with system.making(desk, "work-"):
+    with system.making(desk, paths.WORK):
         pass
     opened(port)
 
@@ -291,8 +293,10 @@ def _work() -> tuple[Path | None, dict]:
     A folder that nobody holds is of a run that was stopped.
     """
     held = jobs.running() or {}
-    begins = desk_dir().glob("work-*/begin.md") if held.get("kind") == "creative" else []
-    return next((f for f in begins if system.held(f.with_name("in-use"))), None), held
+    begins = (
+        desk_dir().glob(f"{paths.WORK}*/{paths.BEGIN}") if held.get("kind") == "creative" else []
+    )
+    return next((f for f in begins if system.held(f.with_name(system.IN_USE))), None), held
 
 
 def _quiet(begin: Path) -> float:
@@ -300,9 +304,7 @@ def _quiet(begin: Path) -> float:
 
     A sign is a request, or what it wrote.
     """
-    sign, *wrote = (
-        begin.parent / f for f in ("sign", "output/edit/overlays.json", "output/edit/sfx.json")
-    )
+    sign, *wrote = (begin.parent / f for f in paths.SIGNS)
     return (
         time.time() - max(f.stat().st_mtime for f in (sign, *wrote) if f.exists())
         if sign.exists()
@@ -374,7 +376,7 @@ def _wait(request: Handler, since: float, early: bool) -> str:
 def _links_file(place: Place) -> Path:
     if place.root is None:
         raise RequestError(409, "invalid", projects.SINGLE)
-    return place.root / "creative/links.json"
+    return place.links
 
 
 def links(place: Place) -> Links:
@@ -387,12 +389,7 @@ def open_links(place: Place) -> list[Link]:
 
     The note of the overlay that shows one has its address.
     """
-    f = place.edit / "overlays.json"
-    notes = (
-        [o.note for o in Overlays.model_validate_json(f.read_text()).overlays]
-        if f.exists()
-        else []
-    )
+    notes = [o.note for o in read(place.overlays, Overlays).overlays]
     return [
         x for x in links(place).links if not x.why and not any(x.url in note for note in notes)
     ]
@@ -489,24 +486,11 @@ def tell(request: Handler, word: str) -> None:
 
 def _ask(place: Place, asked: list[dict], work: Path | None = None) -> list[dict]:
     """The pipeline's answers (reel_pipeline/ask.py)."""
+    of = ("--project", str(place.root), *(("--work", str(work)) if work else ()))
     try:
-        r = subprocess.run(
-            [
-                *jobs.PIPELINE,
-                "ask",
-                "--project",
-                str(place.root),
-                *(["--work", str(work)] if work else []),
-            ],
-            input=json.dumps(asked).encode(),
-            capture_output=True,
-            timeout=ASK_S,
-        )
+        return json.loads(jobs.ask("ask", *of, seconds=ASK_S, sent=json.dumps(asked)))
     except subprocess.TimeoutExpired:
         raise RequestError(504, "invalid", "That took too long, and was ended.") from None
-    if r.returncode:
-        raise RequestError(500, "invalid", jobs.said(r.stderr.decode(errors="replace"))["error"])
-    return json.loads(r.stdout)
 
 
 def _where(at: dict) -> tuple[Place | None, str]:
@@ -542,7 +526,7 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
             'ask you for these: {"do": "start", "job": "creative", "icons": "hand"}, or "8-bit" '
             "for the other style."
         )
-    if step in ("scenes", "creative") and (place.edit / "cut.json").exists():
+    if step in ("scenes", "creative") and place.cut.exists():
         got = _ask(
             place,
             [
@@ -687,7 +671,7 @@ def _one(place: Place | None, where: str, at: dict, asked: list[dict]) -> list[s
 def _video(file: str, script: str | None = None) -> str:
     """A video that the user named: what the page does with one that is dropped in."""
     f, text = Path(file).expanduser(), script and Path(script).expanduser()
-    if text and text.suffix.lower() not in projects.SCRIPT_EXTS:
+    if text and text.suffix.lower() not in SCRIPT_ENDINGS:
         raise RequestError(400, "script_type", name=text.name)
     # before some GB are copied for nothing
     words = {"name": text.name, "text": projects.decoded(text.read_bytes())} if text else None
@@ -718,7 +702,7 @@ def _keep(place: Place, asset: str, data: bytes) -> None:
     """The pipeline drew it, from numbers alone (ask.py): what Claude wrote is in no file."""
     if not re.fullmatch(r"overlays/[a-z0-9-]+\.(svg|png)", asset):
         raise RequestError(502, "invalid", "The drawing could not be used.")
-    f = Path(place.edit) / asset
+    f = place.edit / asset
     f.parent.mkdir(exist_ok=True)
     with f.open("xb") as out:  # a new one: never over another
         out.write(data)
@@ -772,9 +756,9 @@ def _ideas(sent: dict | list) -> str:
 
 
 def _idea(work: Path, place: Place, q: dict) -> list[str]:
-    (work / "sign").write_text(_about(q))
+    (work / paths.SIGN).write_text(_about(q))
     if q["do"] == "begin":
-        return [(work / "begin.md").read_text()]
+        return [(work / paths.BEGIN).read_text()]
     if q["do"] == "done":
         return [_done(work, place, str(q.get("summary") or ""))]
     if q["do"] in ("article", "quote", "leave") and all(
@@ -791,10 +775,9 @@ def _idea(work: Path, place: Place, q: dict) -> list[str]:
 
 def _done(work: Path, place: Place, summary: str) -> str:
     """Hands in, and waits for what the check says of it."""
-    n = len(list(work.glob("in-*.json")))
-    (part := work / ".in.json").write_text(json.dumps({"summary": summary}))
-    put(part, work / f"in-{n}.json")
-    back, until = work / f"back-{n}.json", time.monotonic() + CHECK_S
+    n = len(list(work.glob(paths.HANDED_IN.format("*"))))
+    save_text(work / paths.HANDED_IN.format(n), json.dumps({"summary": summary}))
+    back, until = work / paths.ANSWER.format(n), time.monotonic() + CHECK_S
     while time.monotonic() < until:
         with suppress(OSError, ValueError):
             return json.loads(back.read_text())["text"]

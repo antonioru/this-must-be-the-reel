@@ -575,7 +575,7 @@ def test_without_project() -> None:
     def given(*argv: str) -> dict:
         args = parser().parse_args(argv)
         fill_in(args)
-        return vars(args)
+        return vars(args) | {k: getattr(args.reel, k) for k in ("analysis", "edit", "sounds")}
 
     out, truth = Path("output"), ("--truth", "t.json")
     for argv, want in {

@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+from reel_ir import Reel
 from reel_pipeline import media, ordinary
 from reel_pipeline.config import Inputs, load_settings
 from reel_pipeline.pipeline import StageRunner, start_edit
@@ -143,7 +144,10 @@ def test_copy() -> None:
 
         def project(video: Path, analysis: Path = d / "analysis") -> StageRunner:
             return StageRunner(
-                Inputs(video=video, script=None), analysis, d / "edit", load_settings(None), set()
+                Inputs(video=video, script=None),
+                Reel(None, d / "edit", analysis),
+                load_settings(None),
+                set(),
             )
 
         src, why = project(plain).look()
@@ -187,7 +191,7 @@ def test_copy() -> None:
         top, bottom = picture[40, 90], picture[280, 90]  # BGR: what was left is now on top
         assert top[2] > 120 > top[0] and bottom[0] > 120 > bottom[2], (top, bottom)
 
-        start_edit(src, d / "edit")
+        start_edit(src, here := Reel(None, d / "edit", d / "analysis"))
         # the user's
         (d / "edit/color.json").write_text(
             (d / "edit/color.json").read_text().replace("\n", "\n ")
@@ -197,7 +201,7 @@ def test_copy() -> None:
         again = project(phone)
         src, why = again.look()
         assert why, "gone, so needed"
-        start_edit(again.copy(src, why), d / "edit")
+        start_edit(again.copy(src, why), here)
         assert [f.name for f in d.glob("edit*")] == ["edit"]
 
         table, ordinary.table = ordinary.table, lambda transfer: "no table"

@@ -24,9 +24,12 @@ from typing import Annotated, Any, Literal, Self
 import cv2
 import numpy as np
 from pydantic import AllowInfNan, Field, TypeAdapter, ValidationError, model_validator
-from reel_ir import Model, put
+from reel_ir import (
+    Model,
+    writing,
+)
 
-from . import creative
+from . import creative, media
 from .overlays import draw_svg
 
 FPS, RATE = 25, 48000
@@ -317,30 +320,14 @@ def scene(style: str, name: str, to: Path, what: dict) -> list[tuple[float, np.n
     picture: np.ndarray  # that frame
     shown: list[tuple[float, np.ndarray]] = []
     some = {round(i * (count - 1) / 7) for i in range(8)}
-    part = to.with_name(f".{to.name}")
     until = time.monotonic() + LONG
-    try:
+    with writing(to) as part:
         ff = subprocess.Popen(
             [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "bgr24",
-                "-s",
-                f"{size[0]}x{size[1]}",
-                "-r",
-                str(FPS),
-                "-i",
-                "-",
-                "-vf",
-                "split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none",
-                "-f",
-                "gif",
-                str(part),
+                *("ffmpeg", "-v", "error", "-y", *media.FRAMES),
+                *("-s", f"{size[0]}x{size[1]}", "-r", str(FPS), "-i", "-"),
+                *("-vf", "split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none"),
+                *("-f", "gif", str(part)),
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
@@ -367,11 +354,6 @@ def scene(style: str, name: str, to: Path, what: dict) -> list[tuple[float, np.n
                     shown.append((t, picture))
         if ff.returncode:
             raise RuntimeError("ffmpeg could not write the scene")
-        put(part, to)
-    finally:
-        # it became the scene. Or Windows still holds it: that must not hide why there is none
-        with suppress(OSError):
-            part.unlink()
     return shown
 
 

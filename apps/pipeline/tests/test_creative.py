@@ -35,6 +35,7 @@ from reel_ir import (
     Overlays,
     PlannedShot,
     Project,
+    Reel,
     Removed,
     Shots,
     Sound,
@@ -54,6 +55,11 @@ SVG = (
     'r="45" fill="{}"/></svg>'
 )
 SAID = "one two three four five six seven eight".split()  # a word each half second, from 0.05 s on
+
+
+def reel_of(p: Path) -> Reel:
+    """Where the files of the project `p` are."""
+    return Reel(p, p / "edit", p / "analysis")
 
 
 @contextmanager
@@ -820,7 +826,7 @@ def test_nobody_comes() -> None:
             """What the log says when the run ends for want of a sign."""
             with TestCase().assertLogs("reel_pipeline.creative_run", "INFO") as log:
                 try:
-                    creative_run.run(p, d / "none.json")
+                    creative_run.run(reel_of(p))
                 except RuntimeError as e:
                     assert want and want in str(e), e
                 else:

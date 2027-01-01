@@ -66,7 +66,7 @@ from reel_ir import (
     zoom_at,
 )
 
-from . import captions
+from . import captions, media
 from .framing import base_window
 from .script import normalize
 
@@ -74,6 +74,7 @@ log = logging.getLogger(__name__)
 
 FPS = 25.0  # the references' frame rate
 RATE = 48000
+STEREO = ("-f", "f32le", "-ar", str(RATE), "-ac", "2")  # its sound, as ffmpeg and numpy swap it
 FADE_S = 0.005
 LIMIT_DB = -1.5  # dBFS the limiter keeps the peaks under
 MIX = "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"  # the voice on both channels
@@ -326,22 +327,8 @@ def read_frames(path: str, start: float, count: int, w: int, h: int) -> Generato
     """Read `count` frames of a video from second `start` on, each as w x h BGR."""
     proc = subprocess.Popen(
         [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-ss",
-            f"{start:.4f}",
-            "-i",
-            path,
-            "-map",
-            "0:v:0",
-            "-frames:v",
-            str(count),
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "bgr24",
-            "-",
+            *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path),
+            *("-map", "0:v:0", "-frames:v", str(count), *media.FRAMES, "-"),
         ],
         stdout=subprocess.PIPE,
     )
@@ -369,38 +356,12 @@ def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Pope
     """
     enc = subprocess.Popen(
         [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "bgr24",
-            "-s",
-            f"{tl.width}x{tl.height}",
-            "-r",
-            str(tl.fps),
-            "-i",
-            "-",
-            # ponytail: ffmpeg 8 tags the file from the frames and ignores
-            # -color_trc and the like, so setparams tags the frames (without it:
-            # transfer and primaries "unknown")
-            "-vf",
-            "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams="
-            "color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
-            "-c:v",
-            "libx264",
-            "-preset",
-            preset,
-            "-crf",
-            "17",
+            *("ffmpeg", "-v", "error", "-y"),
+            *(*media.FRAMES, "-s", f"{tl.width}x{tl.height}", "-r", str(tl.fps), "-i", "-"),
+            *("-vf", f"scale=out_color_matrix=bt709:out_range=tv,{media.USUAL}"),
+            *("-c:v", "libx264", "-preset", preset, "-crf", "17"),
             # Instagram's maximum (its API's reel specs)
-            "-maxrate",
-            "25M",
-            "-bufsize",
-            "50M",
-            str(video),
+            *("-maxrate", "25M", "-bufsize", "50M", str(video)),
         ],
         stdin=subprocess.PIPE,
     )
@@ -415,33 +376,11 @@ def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Pope
 
 
 def _sound(path: str, start: float, dur: float, speed: float, samples: int) -> np.ndarray:
-    proc = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-ss",
-            f"{start:.4f}",
-            "-i",
-            path,
-            "-t",
-            f"{dur + 0.2:.4f}",
-            "-map",
-            "0:a:0",
-            "-af",
-            f"atempo={speed}",
-            "-ac",
-            "2",
-            "-ar",
-            str(RATE),
-            "-f",
-            "f32le",
-            "-",
-        ],
-        capture_output=True,
-        check=True,
-    )
-    x = np.frombuffer(proc.stdout, np.float32).reshape(-1, 2)[:samples]
+    data = media.run(
+        *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path, "-t", f"{dur + 0.2:.4f}"),
+        *("-map", "0:a:0", "-af", f"atempo={speed}", *STEREO, "-"),
+    ).stdout
+    x = np.frombuffer(data, np.float32).reshape(-1, 2)[:samples]
     x = np.pad(x, ((0, samples - len(x)), (0, 0)))
     n = min(int(FADE_S * RATE), samples // 2)
     ramp = np.linspace(0, 1, n, dtype=np.float32)[:, None]
@@ -455,29 +394,11 @@ def loudness(raw: Path, af: str) -> float:
 
     `raw` is a file of 48 kHz stereo floats.
     """
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-nostats",
-            "-f",
-            "f32le",
-            "-ar",
-            str(RATE),
-            "-ac",
-            "2",
-            "-i",
-            str(raw),
-            "-af",
-            f"{af},ebur128=framelog=quiet",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
+    r = media.run(
+        *("ffmpeg", "-nostats", *STEREO, "-i", str(raw)),
+        *("-af", f"{af},ebur128=framelog=quiet", "-f", "null", "-"),
     )
-    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
+    found = re.findall(rb"I:\s+(-?[\d.]+) LUFS", r.stderr)
     if not found:
         raise RuntimeError("ffmpeg measured no loudness")
     return float(found[-1])
@@ -598,66 +519,17 @@ def render(
             f"alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:latency=1"
         )
         if effects:  # over the finished voice, which stays what it is without them
-            voice = subprocess.run(
-                [
-                    "ffmpeg",
-                    "-v",
-                    "error",
-                    "-f",
-                    "f32le",
-                    "-ar",
-                    str(RATE),
-                    "-ac",
-                    "2",
-                    "-i",
-                    str(sound),
-                    "-af",
-                    af,
-                    "-f",
-                    "f32le",
-                    "-",
-                ],
-                capture_output=True,
-                check=True,
+            voice = media.run(
+                *("ffmpeg", "-v", "error", *STEREO, "-i", str(sound)),
+                *("-af", af, "-f", "f32le", "-"),
             ).stdout
             sound.write_bytes(effects(np.frombuffer(voice, np.float32).reshape(-1, 2)).tobytes())
             af = "anull"
         tmp = Path(d) / "whole.mp4"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                str(video),
-                "-f",
-                "f32le",
-                "-ar",
-                str(RATE),
-                "-ac",
-                "2",
-                "-i",
-                str(sound),
-                "-map",
-                "0:v",
-                "-map",
-                "1:a",
-                "-c:v",
-                "copy",
-                "-af",
-                af,
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-movflags",
-                "+faststart",
-                "-shortest",
-                str(tmp),
-            ],
-            check=True,
-            capture_output=True,
+        media.run(
+            *("ffmpeg", "-v", "error", "-y", "-i", str(video), *STEREO, "-i", str(sound)),
+            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af),
+            *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(tmp)),
         )
         put(tmp, out)
     out.with_suffix(".srt").write_text(captions.srt(tl.pages))

@@ -51,6 +51,8 @@ BREAK_BONUS = (0.0, 0.5, 1.0, 1.5)  # …is cheaper at a phrase / sentence / par
 PAUSE_BONUS, PAUSE_S = 1.0, 0.3  # …and after a pause
 RESUME = -1.0  # continuing at the next script token after off-script words
 DISTANCE = 1.0  # extra cost for a jump across the whole script (tie-breaker only)
+# from this likeness on (similarity), a word can be the other one, misheard
+MISHEARD = 0.55
 # from this likeness of their consonants on, words between two stretches of a run are the script's,
 # misheard
 BRIDGE = 0.7
@@ -79,15 +81,19 @@ def emission(script_tok: str, spoken_tok: str, weight: float) -> float:
         return MATCH * weight
     if s >= 0.8:
         return NEAR * weight
-    if s >= 0.55:
+    if s >= MISHEARD:
         return WEAK  # mangled name ("entrophic" for "anthropics"): neutral, context decides
     return SUB
+
+
+# the pairings of a word that was said, as `op_name` calls them
+SAID = ("match", "near", "sub")
 
 
 def op_name(script_tok: str, spoken_tok: str) -> str:
     """How the pairing of two words is called in an AlignedToken (`op`)."""
     s = similarity(script_tok, spoken_tok)
-    return "match" if s == 1.0 else "near" if s >= 0.55 else "sub"
+    return "match" if s == 1.0 else "near" if s >= MISHEARD else "sub"
 
 
 _VOICELESS = str.maketrans("bdgvzcq", "ptkfskk")

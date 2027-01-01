@@ -10,13 +10,24 @@ from __future__ import annotations
 import errno
 import re
 import shutil
+import subprocess
 import tempfile
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
 import cv2
-from reel_ir import SLUG, Project, Recording, models_dir, now, projects_dir, put
+from reel_ir import (
+    PROBLEMS,
+    SCRIPT_ENDINGS,
+    SLUG,
+    Project,
+    Recording,
+    models_dir,
+    now,
+    projects_dir,
+    put,
+)
 
 from . import media, script
 from .config import load_settings
@@ -64,21 +75,17 @@ def check_recording(video: Path, script_file: Path | None = None) -> dict:
         models=models_present(models_dir()),
     )
 
-    def bad(code: str, text: str) -> None:
-        problems.append({"code": code, "text": text})
+    def bad(code: str, **words: object) -> None:
+        problems.append({"code": code, "text": PROBLEMS[code].format(**words)})
 
     def readable(f: Path) -> bool:
         try:
             if not f.is_file():
-                bad("no_file", f"There is no file at {f}.")
+                bad("no_file", path=f)
                 return False
             f.open("rb").close()
         except PermissionError:
-            bad(
-                "not_readable",
-                f"This computer did not let the app open {f.name}. Ask Claude to help you allow "
-                "it.",
-            )
+            bad("not_readable", name=f.name)
             return False
         return True
 
@@ -87,60 +94,46 @@ def check_recording(video: Path, script_file: Path | None = None) -> dict:
         try:
             media.require_ffmpeg()
         except RuntimeError:
-            bad(
-                "no_ffmpeg",
-                "The tool that reads videos is missing. Ask Claude to open the editor again: "
-                "that fetches it.",
-            )
+            bad("no_ffmpeg")
         else:
             _look(video, out, bad)
     if script_file is not None and readable(script_file := script_file.expanduser().resolve()):
-        if script_file.suffix.lower() not in script.FORMATS:
-            bad("script_type", f"{script_file.name} is not a .md, .txt, .srt or .vtt file.")
+        if script_file.suffix.lower() not in SCRIPT_ENDINGS:
+            bad("script_type", name=script_file.name)
         else:
             try:
                 script.load(script_file, load_settings(None).non_spoken_headings)
             except ValueError:  # no words, or no text at all
-                bad("bad_script", f"There are no spoken words in {script_file.name}.")
+                bad("bad_script", name=script_file.name)
     at = projects_dir()
     while not at.exists():
         at = at.parent
     free = shutil.disk_usage(at).free
     if free < NEEDED:
-        bad(
-            "no_room",
-            f"Not enough room on the disk: {_gb(free)} free, about {_gb(NEEDED)} needed.",
-        )
+        bad("no_room", free=_gb(free), needed=_gb(NEEDED))
     return out | dict(ok=not problems, free_bytes=free, needed_bytes=NEEDED)
 
 
-def _look(video: Path, out: dict, bad: Callable[[str, str], None]) -> None:
+def _look(video: Path, out: dict, bad: Callable[..., None]) -> None:
     """The recording's length and picture into `out`, or what is wrong with its streams."""
-    unreadable = (
-        "not_video",
-        f"{video.name} is not a video that can be opened here. A MOV or MP4 file works best.",
-    )
     try:
         found = media.streams(video)
-    except RuntimeError:
-        return bad(*unreadable)
+    except subprocess.CalledProcessError:
+        return bad("not_video", name=video.name)
     picture, sound = found["video"], found["audio"]
     if picture and picture.get("disposition", {}).get("attached_pic"):  # a song's cover
         picture = None
     if not picture and not sound:
-        bad(*unreadable)
+        bad("not_video", name=video.name)
     elif not picture:
-        bad("no_picture", f"{video.name} has no picture, only sound.")
+        bad("no_picture", name=video.name)
     elif not sound:
-        bad(
-            "no_sound",
-            f"{video.name} has no sound. The takes are found by what you say, so it needs one.",
-        )
+        bad("no_sound", name=video.name)
     else:
         try:
             src = media.probe(video)
         except (ValueError, KeyError, ZeroDivisionError):  # no length, no size or no frame rate
-            return bad(*unreadable)
+            return bad("not_video", name=video.name)
         out.update(duration_s=src.duration_s, width=src.width, height=src.height, fps=src.fps)
 
 

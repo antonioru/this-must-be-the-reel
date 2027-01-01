@@ -51,6 +51,7 @@ from reel_ir import (
     Overlay,
     Overlays,
     Project,
+    Reel,
     Refused,
     Removed,
     ShownEntry,
@@ -60,14 +61,16 @@ from reel_ir import (
     Text,
     Warned,
     entry_key,
+    load,
     memes_used,
+    name_of,
     now,
-    put,
     read,
     save,
     with_own_shots,
+    writing,
 )
-from reel_ir.library import comes_from, copy_as, folders_for, pick
+from reel_ir.library import asset_of, comes_from, copy_as, folders_for, pick
 
 from . import captions, language
 from .config import find_inputs
@@ -83,21 +86,14 @@ ALONE_S = 4  # a stretch this long with the presenter alone is told
 JPEG = [cv2.IMWRITE_JPEG_QUALITY, 88]
 
 
-def load(edit: Path) -> tuple[Timeline, Cut]:
+def played(reel: Reel) -> tuple[Timeline, Cut]:
     """The reel as the render plays it, and its cut."""
-    if not (edit / "cut.json").exists():
-        raise ValueError(f"{edit / 'cut.json'} not found. The analysis has not run yet.")
-    cut = Cut.model_validate_json((edit / "cut.json").read_text())
+    if not reel.cut.exists():
+        raise ValueError(f"{reel.cut} not found. The analysis has not run yet.")
+    cut = load(reel.cut, Cut)
     return timeline(
-        with_own_shots(cut, edit),
-        read(edit / "color.json", Color),
-        read(edit / "sound.json", Sound),
+        with_own_shots(cut, reel.shots), read(reel.color, Color), read(reel.sound, Sound)
     ), cut
-
-
-def name_of(e: Overlay | SoundEffect) -> str:
-    """What an entry is called in what we say of it: a text's words, or its file."""
-    return e.text if isinstance(e, Text) else e.asset
 
 
 @cache
@@ -247,10 +243,8 @@ def _logos(library: Path, out: Path) -> list[str]:
             continue
         h, w = img.shape[:2]
         _write(out / f"logo-{f.stem}.png", on_grey(img))
-        name = f.name if f.suffix.lower() in (".svg", ".png") else f"{f.stem}.png"
         rows.append(
-            f"| `overlays/{name}` | {w / h:.2f} times as wide as high | "
-            f"`memes/logo-{f.stem}.png` |"
+            f"| `{asset_of(f)}` | {w / h:.2f} times as wide as high | `memes/logo-{f.stem}.png` |"
         )
     return rows
 
@@ -268,26 +262,27 @@ def _told(e: Overlay | SoundEffect) -> str:
     )
 
 
-def _script(project: Path | None) -> Path:
+def _script(reel: Reel) -> Path:
     """The script the reel was recorded from: the project's, or the one that its analysis wrote.
 
     Without a project, that of input/.
     """
-    if project is None:
+    if reel.root is None:
         f = find_inputs(Path("input")).script
     else:
-        f = project / (Project.load(project).script or "analysis/script.generated.md")
+        f = reel.script if Project.load(reel.root).script else reel.made_script
     if f is None or not f.exists():
         raise ValueError(f"no {f.name if f else 'script'}")
     return f
 
 
-def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | None = None) -> None:
-    """Writes the brief for `edit` into `out`."""
+def brief(reel: Reel, library: Path) -> None:
+    """Writes the brief for the reel's edit, with its pictures."""
+    out = reel.creative
     for d in ("storyboard", "memes"):
         shutil.rmtree(out / d, ignore_errors=True)
         (out / d).mkdir(parents=True)
-    tl, _ = load(edit)
+    tl, _ = played(reel)
     stills = Stills(tl)
     total = stills.starts[-1] / tl.fps
     said = lines(tl)
@@ -323,8 +318,8 @@ def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | No
     heads = Drawer(
         tl,
         Overlays(),
-        read_faces(edit) if (edit / "faces.json").exists() else Faces(faces=[]),
-        edit,
+        load(reel.faces, Faces) if reel.faces.exists() else Faces(faces=[]),
+        reel.edit,
     )
     for scene in dict.fromkeys(x["scene"] for x in said):
         mine = [x for x in said if x["scene"] == scene]
@@ -382,10 +377,10 @@ def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | No
         "",
     ]
     try:
-        script = _script(project)
+        script = _script(reel)
         md += [
             f"`{script.name}`, made from the recording: names are as they were heard."
-            if script.name == "script.generated.md"
+            if script.name == reel.made_script.name
             else (
                 f"`{script.name}`, as it was written before the recording. The presenter may "
                 "have said it differently: "
@@ -430,14 +425,14 @@ def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | No
         "| name it | lasts | volume | made for | from |",
         "|---|---|---|---|---|",
     ]
-    stock = json.loads(sounds.read_text())["sounds"] if sounds.exists() else []
+    stock = json.loads(reel.sounds.read_text())["sounds"] if reel.sounds.exists() else []
     md += [
         f"| `sfx/{s['file']}` | {s['seconds']} s | {s['volume']:g} | "
         f"{', '.join(s['on']) or 'nothing by its name'} | {s['credit']} |"
         for s in stock
     ] or ["| (none: run `reel sfx` or `reel analyze` first) | | | | |"]
-    ovl = read(edit / "overlays.json", Overlays).overlays
-    sfx = read(edit / "sfx.json", SoundEffects).effects
+    ovl = read(reel.overlays, Overlays).overlays
+    sfx = read(reel.sfx, SoundEffects).effects
     kept = [e for e in (*ovl, *sfx) if e.by == "user"]
     md += [
         "",
@@ -453,7 +448,7 @@ def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | No
             *map(_told, kept),
             "",
         ]
-    no = read(out / "removed.json", Removed)
+    no = read(reel.removed, Removed)
     if gone := [*no.overlays, *no.effects]:
         md += [
             "## Turned down",
@@ -463,10 +458,10 @@ def brief(edit: Path, out: Path, library: Path, sounds: Path, project: Path | No
             *map(_told, gone),
             "",
         ]
-    (out / "brief.md").write_text("\n".join(md))
+    reel.brief.write_text("\n".join(md))
     log.info(
         "%s: %d lines in %d scenes, %.2f s",
-        out / "brief.md",
+        reel.brief,
         len(said),
         len({x["scene"] for x in said}),
         total,
@@ -601,19 +596,18 @@ def _wav(x: np.ndarray, to: Path) -> None:
 
 
 def examine(
-    edit: Path,
+    reel: Reel,
     tl: Timeline,
     cut: Cut,
     ovl: Overlays,
     sfx: SoundEffects,
     library: Path,
-    project: Path | None,
     pictures: Path | None = None,
     say: Callable[[str], None] = lambda _: None,
     heard: Path | None = None,
     only: str | None = None,
 ) -> tuple[Check, list[Shown]]:
-    """What the render would say of `ovl` and `sfx` in the reel of `edit`, each entry by itself.
+    """What the render would say of `ovl` and `sfx` in the reel, each entry by itself.
 
     By itself, to name every one it would stop on and not the first: the check, without its frames,
     and the overlays that show. Their files are taken from the folder `pictures`, which gets those
@@ -622,7 +616,7 @@ def examine(
     fades. `only`: the key of the one entry to look at, the others being there for what it says of
     them.
     """
-    at, faces = pictures or edit, read_faces(edit)
+    at, faces = pictures or reel.edit, load(reel.faces, Faces)
     refused: list[Refused] = []
     left_out: list[LeftOutEntry] = []
     warnings: list[Warned] = []
@@ -636,7 +630,7 @@ def examine(
             drawn: list[Shown] = []
             played: list[tuple[float, np.ndarray]] = []
             try:
-                fetch(e, library, at, edit if pictures else None)
+                fetch(e, library, at, reel.edit if pictures else None)
                 with _heard() as said:
                     if isinstance(e, SoundEffect):
                         played = Mixer(tl, SoundEffects(effects=[e]), ovl, at).played
@@ -665,7 +659,7 @@ def examine(
                 )
                 if heard:
                     _wav(x, heard / f"{key}.wav")
-    used = {Path(f).stem: where for f, where in memes_used(project or edit).items()}
+    used = {Path(f).stem: where for f, where in memes_used(reel.root or reel.edit).items()}
     for e in ovl.overlays:
         stem = "" if isinstance(e, Text) else Path(e.asset).stem
         if where := next((w for meme, w in used.items() if comes_from(stem, meme)), None):
@@ -696,21 +690,14 @@ def examine(
     ), shown
 
 
-def read_faces(edit: Path) -> Faces:
-    """Where the presenter's face is in the recording of this edit."""
-    return Faces.model_validate_json((edit / "faces.json").read_text())
-
-
-def _last(edit: Path, out: Path, cut: Cut) -> Check | None:
+def _last(reel: Reel, cut: Cut) -> Check | None:
     """The last check, when its frames still show the reel as it is cut, framed and coloured."""
     try:
-        last = Check.model_validate_json((out / "check.json").read_text())
-        made = (out / "check.json").stat().st_mtime
+        last, made = load(reel.check, Check), reel.check.stat().st_mtime
     except (OSError, ValueError):
         return None
     newer = any(
-        f.exists() and f.stat().st_mtime > made
-        for f in (edit / n for n in ("shots.json", "color.json", "faces.json"))
+        f.exists() and f.stat().st_mtime > made for f in (reel.shots, reel.color, reel.faces)
     )
     return None if newer or last.cut_saved_at != cut.saved_at else last
 
@@ -720,7 +707,7 @@ def _frames_of(
     ovl: Overlays,
     drawer: Drawer,
     last: Check | None,
-    out: Path,
+    to: Path,
     at: Path,
     draw_them: bool | None,
     say: Callable[[str], None],
@@ -744,7 +731,7 @@ def _frames_of(
         if p.o.type == "meme" and p.end - p.start > 1:
             times["-end"] = p.end - p.o.exit_dur - 0.08
         for which, t in times.items():
-            f = out / "check" / f"{x.key}{which}.jpg"
+            f = to / f"{x.key}{which}.jpg"
             good = (
                 last is not None
                 and f.exists()
@@ -756,8 +743,8 @@ def _frames_of(
             if not good and draw_them:
                 stills = stills or Stills(drawer.tl)
                 f.parent.mkdir(parents=True, exist_ok=True)
-                _write(part := f.with_name(f".{f.name}"), stills(t, drawer), JPEG)
-                put(part, f)
+                with writing(f) as part:
+                    _write(part, stills(t, drawer), JPEG)
                 good = True
             elif not good and draw_them is False:
                 f.unlink(missing_ok=True)
@@ -767,15 +754,13 @@ def _frames_of(
 
 
 def check(
-    edit: Path,
-    out: Path,
+    reel: Reel,
     library: Path,
-    project: Path | None = None,
     frames: bool = True,
     candidate: Path | None = None,
     say: Callable[[str], None] = lambda _: None,
 ) -> Check:
-    """Checks the edit's overlays and sounds into out/check.json, its frames into out/check/.
+    """Checks the edit's overlays and sounds into check.json, its frames into check/.
 
     A candidate, a file with both lists, is checked in their place, and nothing is written. `say`
     gets the lines a person reads.
@@ -787,9 +772,9 @@ def check(
         ovl = Overlays(overlays=both.get("overlays", []))
         sfx = SoundEffects(effects=both.get("effects", []))
     else:
-        ovl, sfx = read(edit / "overlays.json", Overlays), read(edit / "sfx.json", SoundEffects)
-    tl, cut = load(edit)
-    last = _last(edit, out, cut)
+        ovl, sfx = read(reel.overlays, Overlays), read(reel.sfx, SoundEffects)
+    tl, cut = played(reel)
+    last = _last(reel, cut)
     with tempfile.TemporaryDirectory() as d:
         pictures = Path(d) if candidate else None
         # without frames to draw, the pictures are only tried out: at half their size, in a third
@@ -800,18 +785,17 @@ def check(
             else tl.model_copy(update=dict(width=tl.width // 2, height=tl.height // 2))
         )
         found, shown = examine(
-            edit,
+            reel,
             small,
             cut,
             ovl,
             sfx,
             library,
-            project,
             pictures,
             say,
-            None if candidate else out / "check",
+            None if candidate else reel.check_files,
         )
-        drawer = Drawer(small, Overlays(), read_faces(edit), edit)
+        drawer = Drawer(small, Overlays(), load(reel.faces, Faces), reel.edit)
         drawer.shown = shown  # made one by one above: not twice
         for x, p in zip(found.overlays, shown):
             x.track = drawer.track(p)
@@ -819,9 +803,9 @@ def check(
             if not candidate and not isinstance(p.o, Meme):
                 pic = p.pics[0]
                 a = pic[..., 3:]
-                (out / "check").mkdir(parents=True, exist_ok=True)
+                reel.check_files.mkdir(parents=True, exist_ok=True)
                 _write(
-                    out / "check" / f"{x.key}.png",
+                    reel.check_files / f"{x.key}.png",
                     np.concatenate([pic[..., :3] / np.maximum(a, 1e-3), a * 255], 2).round(),
                 )
         for x in (*found.overlays, *found.sounds):
@@ -829,15 +813,22 @@ def check(
                 (
                     f"check/{x.key}{ext}"
                     for ext in (".png", ".wav")
-                    if (out / "check" / f"{x.key}{ext}").exists()
+                    if (reel.check_files / f"{x.key}{ext}").exists()
                 ),
                 None,
             )
         _frames_of(
-            found, ovl, drawer, last, out, pictures or edit, None if candidate else frames, say
+            found,
+            ovl,
+            drawer,
+            last,
+            reel.check_files,
+            pictures or reel.edit,
+            None if candidate else frames,
+            say,
         )
     if not candidate:
-        save(out / "check.json", found)
+        save(reel.check, found)
         # all was drawn again. What nothing names any more goes only now: the page showed it
         # meanwhile
         if last is None:
@@ -846,7 +837,7 @@ def check(
                 for x in (*found.overlays, *found.sounds)
                 for f in (x.media, x.frame, x.frame_end)
             }
-            for f in (out / "check").glob("*"):
+            for f in reel.check_files.glob("*"):
                 if f"check/{f.name}" not in named:
                     f.unlink()
     if shown:

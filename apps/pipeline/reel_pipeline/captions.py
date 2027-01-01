@@ -69,7 +69,7 @@ from reel_ir import (
 )
 
 from . import language
-from .align import similarity
+from .align import MISHEARD, SAID, similarity
 from .audio import HOP_S, LATE_S
 from .language import filler, minor
 from .script import amounts, ends_sentence, normalize
@@ -217,11 +217,11 @@ def words(a: Analysis, w0: int, w1: int, env: np.ndarray) -> list[CaptionWord]:
         rest = next((r for r in (left, whole) if len(r) == len(tail)), [])
         for i, q in zip(tail, rest):
             al[i] = al[i].model_copy(update={"op": "sub", "script_token": q, "run": al[k].run})
-    scripted = {i for t in al if t.op in ("match", "near", "sub") for i in span(t)}
+    scripted = {i for t in al if t.op in SAID for i in span(t)}
     rows: list[_Row] = []
     for t in al:
         ws, last = span(t), rows[-1] if rows else None
-        if t.op in ("match", "near", "sub") and t.script_token is not None:
+        if t.op in SAID and t.script_token is not None:
             w, want = head[t.script_token], toks[t.script_token]
             if (
                 last
@@ -486,7 +486,10 @@ def _in_place(
     """
     it = iter(got)
     return all(
-        any(similarity(c, g) >= 0.55 and t0 - TOL_S <= (a + b) / 2 <= t1 + TOL_S for g, a, b in it)
+        any(
+            similarity(c, g) >= MISHEARD and t0 - TOL_S <= (a + b) / 2 <= t1 + TOL_S
+            for g, a, b in it
+        )
         for c, _ in want
     )
 
@@ -526,7 +529,7 @@ def compare(
         if op == "equal" or (
             op == "replace"
             and i1 - i0 == j1 - j0
-            and all(similarity(c, g) >= 0.55 for (c, _), (g, _) in pairs)
+            and all(similarity(c, g) >= MISHEARD for (c, _), (g, _) in pairs)
         ):
             for k, ((c, i), (g, w)) in enumerate(pairs, i0):
                 p = pages[page_of[i]]

@@ -33,11 +33,13 @@ from reel_ir import (
     Icon,
     Model,
     Overlays,
+    Reel,
+    load,
     models_dir,
-    put,
     read,
     system,
     with_own_shots,
+    writing,
 )
 
 from . import creative
@@ -64,11 +66,6 @@ PAPER = 11  # px of paper round the presenter
 # %, a lamp 2 %
 PERSON = 0.04
 MASK = Path(__file__).with_name("assets") / "person_mask.js"
-
-
-def files(edit: Path, project: Path | None) -> Path:
-    """The folder of a reel's cover."""
-    return (project or edit.parent) / "cover"
 
 
 # ---------- the photo ----------
@@ -294,18 +291,18 @@ def _tag(h: Pen, lines: list[str]) -> None:
         y += size + 26
 
 
-def file_of(asset: str, edit: Path, folder: Path) -> Path:
+def file_of(asset: str, reel: Reel) -> Path:
     """A sticker's file: "overlays/x.svg" is the edit's, "cover/x.svg" the cover's own."""
     home, _, name = asset.partition("/")
-    f = (edit / "overlays" if home == "overlays" else folder) / name
+    f = (reel.edit / "overlays" if home == "overlays" else reel.cover) / name
     if not f.is_file():
         raise ValueError(f"there is no file {asset} in this reel")
     return f
 
 
-def _item(item: CoverItem, px: int, i: int, edit: Path, folder: Path) -> np.ndarray:
+def _item(item: CoverItem, px: int, i: int, reel: Reel) -> np.ndarray:
     if item.asset and item.kind == "sticker":
-        img = draw_icon(file_of(item.asset, edit, folder), px)
+        img = draw_icon(file_of(item.asset, reel), px)
     else:
         img = trim(draw_svg(quick_edges(_lettered(item, f"{item.kind}{i}")), width=px))
     if img.shape[1] != px:
@@ -338,7 +335,7 @@ def _over(img: np.ndarray, pic: np.ndarray, x: float, y: float, turn: float = 0)
 
 
 def draw(
-    cover: Cover, cut: Cut, color: Color, faces: Faces, edit: Path, folder: Path
+    cover: Cover, cut: Cut, color: Color, faces: Faces, reel: Reel
 ) -> tuple[np.ndarray, list[float]]:
     """The cover (BGR), and how high each item came out, as a share of the cover's height."""
     photo = _photo(cut, color, cover.at)
@@ -368,7 +365,7 @@ def draw(
         )
         for o in cover.items
     ]
-    pics = [_item(o, max(2, round(o.width * W)), i, edit, folder) for i, o in enumerate(shown)]
+    pics = [_item(o, max(2, round(o.width * W)), i, reel) for i, o in enumerate(shown)]
     img = lies.astype(np.float32)
 
     def items(behind: bool) -> None:
@@ -394,10 +391,8 @@ def draw(
 def write(img: np.ndarray, out: Path) -> None:
     """Write the picture as a JPEG."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    part = out.with_name(f".{out.name}")
-    # whole, or not there
-    part.write_bytes(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes())
-    put(part, out)
+    with writing(out) as part:
+        part.write_bytes(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes())
 
 
 # ---------- a cover by itself ----------
@@ -442,12 +437,12 @@ class Idea(Model):
     bubble: str = ""
 
 
-def _moments(p: Path, cut: Cut) -> list[float]:
+def _moments(reel: Reel, cut: Cut) -> list[float]:
     """Seconds of the recording to take the photo at, all over the reel.
 
     Each is the sharpest around with the face to the camera.
     """
-    faces = json.loads((p / "analysis/visual.json").read_text())["data"]["faces"]
+    faces = json.loads(reel.visual.read_text())["data"]["faces"]
     # nobody is seen in the whole video: any moment then, and the photo stays whole
     faces = [f for f in faces if f["found"]] or faces
     plays = [(s.start, s.end) for c in cut.scenes for s in c.shots]
@@ -457,22 +452,19 @@ def _moments(p: Path, cut: Cut) -> list[float]:
     return [max(part, key=lambda f: f["sharpness"] * (1 - abs(f["yaw"])))["t"] for part in parts]
 
 
-def _parts(p: Path) -> tuple[Cut, Faces, list[float], str, dict[str, str]]:
+def _parts(reel: Reel) -> tuple[Cut, Faces, list[float], str, dict[str, str]]:
     """What a cover is made of.
 
     The cut, the faces, the photos' seconds, what is said, and the icons with what each is for.
     """
-    edit = p / "edit"
-    tl, cut = creative.load(edit)
+    tl, cut = creative.played(reel)
     icons = {
-        o.asset: o.note
-        for o in read(edit / "overlays.json", Overlays).overlays
-        if isinstance(o, Icon)
+        o.asset: o.note for o in read(reel.overlays, Overlays).overlays if isinstance(o, Icon)
     }
     return (
-        with_own_shots(cut, edit),
-        creative.read_faces(edit),
-        _moments(p, cut),
+        with_own_shots(cut, reel.shots),
+        load(reel.faces, Faces),
+        _moments(reel, cut),
         " ".join(w.text for w, *_ in tl.words),
         icons,
     )
@@ -512,9 +504,9 @@ def _made(
     )
 
 
-def plain(p: Path) -> list[Cover]:
+def plain(reel: Reel) -> list[Cover]:
     """Covers without Claude: of what the reel starts with."""
-    _, faces, at, said, icons = _parts(p)
+    _, faces, at, said, icons = _parts(reel)
     return [
         _made(
             t,
@@ -528,12 +520,12 @@ def plain(p: Path) -> list[Cover]:
     ]
 
 
-def brief(p: Path) -> tuple[str, np.ndarray]:
+def brief(reel: Reel) -> tuple[str, np.ndarray]:
     """What Claude needs to design covers.
 
     The rules, what the reel says and has, and its photos, numbered.
     """
-    cut, faces, at, said, icons = _parts(p)
+    cut, faces, at, said, icons = _parts(reel)
     pics = []
     for i, t in enumerate(at, 1):
         photo = next(read_frames(cut.source.path, t, 1, cut.source.width, cut.source.height))
@@ -560,11 +552,11 @@ def brief(p: Path) -> tuple[str, np.ndarray]:
     )
 
 
-def made(p: Path, covers: list[dict]) -> list[Cover]:
+def made(reel: Reel, covers: list[dict]) -> list[Cover]:
     """The covers that Claude gave."""
     if not covers:
         raise ValueError("give one cover at least")
-    some, (_, faces, at, _, icons) = [Idea.model_validate(c) for c in covers], _parts(p)
+    some, (_, faces, at, _, icons) = [Idea.model_validate(c) for c in covers], _parts(reel)
     return [
         _made(at[min(c.photo, len(at)) - 1], c.headline, c.stickers, c.bubble, icons, faces)
         for c in some

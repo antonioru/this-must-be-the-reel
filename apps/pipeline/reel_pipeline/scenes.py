@@ -22,7 +22,6 @@ does, the old cut is kept as a backup.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 import numpy as np
 from reel_ir import (
@@ -30,10 +29,12 @@ from reel_ir import (
     Cut,
     CutScene,
     FaceSample,
+    Reel,
     Scene,
     Scenes,
     SceneTake,
     Sound,
+    load,
     now,
     put,
     save,
@@ -42,11 +43,10 @@ from reel_ir import (
 
 from . import captions, cuts, framing, language
 from .config import FramingSettings
+from .takes import COMPLETE
 
 log = logging.getLogger(__name__)
 
-# share of the scene said for a take to count as complete (as in reel_pipeline/takes.py)
-COMPLETE = 0.85
 MAX_SPEED = 1.2  # inclusive: 1.2 is allowed, 1.21 is not
 
 
@@ -154,8 +154,7 @@ def write(
     faces: list[FaceSample],
     env: np.ndarray,
     fs: FramingSettings,
-    analysis: Path,
-    edit: Path,
+    reel: Reel,
     sound: Sound | None = None,
 ) -> Scenes:
     """Write scenes.json, and the edit's cut.json.
@@ -163,14 +162,14 @@ def write(
     The user's own picks stay in it where they still fit.
     """
     sc = build(a, faces, env, fs, sound)
-    save(analysis / "scenes.json", sc)
-    path = edit / "cut.json"
+    save(reel.scenes, sc)
+    path = reel.cut
     picks = {s.id: s.auto for s in sc.scenes}
     speeds: dict[str, float] = {}
     if path.exists():
         mine: dict[tuple, CutScene | None]
         try:
-            old = Cut.model_validate_json(path.read_text())
+            old = load(path, Cut)
             mine = {_key(c): c for c in old.scenes if c.by == "user" or c.speed_by == "user"}
         except ValueError:
             mine = {("unreadable",): None}  # nothing can be kept: back it up below
@@ -204,7 +203,7 @@ def write(
     log.info(
         "%d scenes written to %s and %s (pace target %.1f syllables/s)",
         len(sc.scenes),
-        analysis / "scenes.json",
+        reel.scenes,
         path,
         sc.pace_target,
     )

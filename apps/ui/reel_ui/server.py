@@ -49,6 +49,7 @@ from reel_ir import (
     Cover,
     Cut,
     Language,
+    Model,
     Scenes,
     Shots,
     Sound,
@@ -56,6 +57,7 @@ from reel_ir import (
     house_look,
     input_dir,
     library_dir,
+    load,
     projects_dir,
     save,
     select,
@@ -84,7 +86,7 @@ TYPES = {
 # the folder each area is in, and what it serves
 MEDIA = {
     "overlays": ("edit", {".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif"}),
-    "sfx": ("edit", library.SOUNDS),
+    "sfx": ("edit", library.KINDS["sfx"]),
     "check": ("creative", {".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav"}),
 }
 # files from Claude or the web: a picture opened by itself runs nothing. A frame keeps its name
@@ -148,15 +150,8 @@ def level(wav: Path, af: str) -> float:
     """
     r = subprocess.run(
         [
-            "ffmpeg",
-            "-nostats",
-            "-i",
-            str(wav),
-            "-af",
-            f"pan=stereo|c0=c0|c1=c0,{af},ebur128=framelog=quiet",
-            "-f",
-            "null",
-            "-",
+            *("ffmpeg", "-nostats", "-i", str(wav)),
+            *("-af", f"pan=stereo|c0=c0|c1=c0,{af},ebur128=framelog=quiet", "-f", "null", "-"),
         ],
         capture_output=True,
         text=True,
@@ -447,37 +442,35 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- the scenes: what the analysis offers, and the edit ----------
 
     def _scenes(self) -> Scenes:
-        f = self.place.analysis / "scenes.json"
-        if not f.exists():
+        if not self.place.scenes.exists():
             raise RequestError(409, "not_analysed")
-        return Scenes.model_validate_json(f.read_text())
+        return load(self.place.scenes, Scenes)
 
     def get_scenes(self) -> None:
         """Every scene with its takes, with the user's own shots in them."""
         sc = self._scenes()
-        if (self.place.edit / "shots.json").exists():
-            return self.json(with_own_shots(sc, self.place.edit))
-        self.json((self.place.analysis / "scenes.json").read_bytes())
+        if self.place.shots.exists():
+            return self.json(with_own_shots(sc, self.place.shots))
+        self.json(self.place.scenes.read_bytes())
 
     def get_cut(self) -> None:
         """The cut as saved."""
-        f = self.place.edit / "cut.json"
-        if not f.exists():
+        if not self.place.cut.exists():
             raise RequestError(404, "not_analysed")
-        self.json(f.read_bytes())
+        self.json(self.place.cut.read_bytes())
 
     def put_cut(self) -> None:
         """Save which take of each scene plays, and how fast."""
         req = self.model(SaveRequest)
-        cut, f = select(self._scenes(), req.picks, req.speeds), self.place.edit / "cut.json"
+        cut = select(self._scenes(), req.picks, req.speeds)
         try:
-            was = Cut.model_validate_json(f.read_text())
+            was = load(self.place.cut, Cut)
         except (FileNotFoundError, ValueError):  # none yet, or one of another version
             was = None
         if was and was.model_copy(update={"saved_at": cut.saved_at}) == cut:
             cut = was  # the same cut stays as it was saved: what was checked on it still holds
         else:
-            save(f, cut)
+            save(self.place.cut, cut)
             log.info(
                 "cut saved: %s", ", ".join(f"{c.scene}={c.take}@{c.speed}x" for c in cut.scenes)
             )
@@ -487,14 +480,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_shots(self) -> None:
         """What the user cut and framed themself, as saved."""
-        self.json(self._saved("shots.json", Shots) or Shots())
+        self.json(self._saved(self.place.shots, Shots) or Shots())
 
     def put_shots(self) -> None:
         """What the user cut, put back and framed.
 
         What is said in the time that it adds is filled in here, from the transcript.
         """
-        new, sc, f = self.model(Shots), self._scenes(), self.place.analysis / "transcript.json"
+        new, sc, f = self.model(Shots), self._scenes(), self.place.transcript
         said = json.loads(f.read_text())["data"]["words"] if f.exists() else []
         for p in new.edges:
             p.words = [
@@ -502,23 +495,21 @@ class Handler(BaseHTTPRequestHandler):
                 for w in said
                 if p.start <= (w["start"] + w["end"]) / 2 < p.end
             ]
-        plans = [sc] + (
-            [Cut.model_validate_json(c.read_text())]
-            if (c := self.place.edit / "cut.json").exists()
-            else []
-        )
+        plans: list[Scenes | Cut] = [sc]
+        if self.place.cut.exists():
+            plans.append(load(self.place.cut, Cut))
         with tempfile.TemporaryDirectory() as d:  # a mistake is found before it is saved
-            save(Path(d) / "shots.json", new)
+            save(tried := Path(d) / "shots.json", new)
             for plan in plans:
                 try:
-                    plan = with_own_shots(plan, Path(d))
+                    plan = with_own_shots(plan, tried)
                 except ValueError as e:
                     raise RequestError(
                         400,
                         "nothing_left" if "leave nothing" in str(e) else "invalid",
                         None if "leave nothing" in str(e) else str(e),
                     ) from None
-        self._put("shots.json", new)
+        self._put(self.place.shots, new)
 
     def get_frame(self) -> None:
         """?at=12.4: a small picture of the recording at that second."""
@@ -533,37 +524,36 @@ class Handler(BaseHTTPRequestHandler):
             Cache_Control="max-age=86400",
         )
 
-    def _saved[M: BaseModel](self, name: str, kind: type[M]) -> M | None:
-        f = self.place.edit / name
+    def _saved[M: Model](self, f: Path, kind: type[M]) -> M | None:
         try:
-            return kind.model_validate_json(f.read_text()) if f.exists() else None
+            return load(f, kind) if f.exists() else None
         except ValueError as e:
             raise ValueError(f"{f}: {e}") from None
 
     def get_color(self) -> None:
         """The colour as saved. None yet: the house look."""
-        self.json(self._saved("color.json", Color) or house_look())
+        self.json(self._saved(self.place.color, Color) or house_look())
 
     def put_color(self) -> None:
         """Save the colour."""
-        self._put("color.json", self.model(Color))
+        self._put(self.place.color, self.model(Color))
 
     def get_sound(self) -> None:
         """The sound as saved. None yet: the analysis's proposal (scenes.json)."""
-        self.json(self._saved("sound.json", Sound) or self._scenes().sound)
+        self.json(self._saved(self.place.sound, Sound) or self._scenes().sound)
 
     def put_sound(self) -> None:
         """Save the sound."""
-        self._put("sound.json", self.model(Sound))
+        self._put(self.place.sound, self.model(Sound))
 
-    def _put(self, name: str, what: Color | Sound | Shots) -> None:
-        save(self.place.edit / name, what)
-        log.info("%s saved: %s", self.place.edit / name, what.model_dump())
+    def _put(self, f: Path, what: Color | Sound | Shots) -> None:
+        save(f, what)
+        log.info("%s saved: %s", f, what.model_dump())
         self.json(what)
 
     def get_sound_level(self) -> None:
         """?highpass=91&...: the gains (dB) that bring the preview to its loudness."""
-        wav = self.place.analysis / "voice.wav"
+        wav = self.place.voice
         if not wav.exists():
             raise RequestError(404, "not_analysed")
         try:
@@ -733,14 +723,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_cover_picture(self) -> None:
         """The cover's picture, to show or to keep."""
-        self._give(
-            files.inside(cover.folder(self.place), "cover.jpg"), f"{self.place.slug}-cover.jpg"
-        )
+        self._give(self._picture(), f"{self.place.slug}-cover.jpg")
 
     def reveal_cover(self) -> None:
         """Show the cover's file in the system's file manager."""
         self.body()
-        self._reveal(files.inside(cover.folder(self.place), "cover.jpg"))
+        self._reveal(self._picture())
+
+    def _picture(self) -> Path:
+        return files.inside(self.place.cover, self.place.cover_picture.name)
 
     def get_sticker(self, area: str, name: str) -> None:
         """A picture that a cover can show."""

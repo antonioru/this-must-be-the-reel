@@ -32,6 +32,14 @@ def entry_key(e: Icon | Text | Meme | SoundEffect) -> str:
     ).hexdigest()[:12]
 
 
+def name_of(e: Icon | Text | Meme | SoundEffect) -> str:
+    """What an entry is called in what we say of it: a text's words, or its file.
+
+    A sound names its overlay so too (SoundEffect.overlay).
+    """
+    return e.text if isinstance(e, Text) else e.asset
+
+
 class Refused(Model):
     """An entry the render would stop on."""
 

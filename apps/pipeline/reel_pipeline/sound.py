@@ -20,12 +20,13 @@ sound.json (output/edit)
 from __future__ import annotations
 
 import logging
-import subprocess
 import wave
 from pathlib import Path
 
 import numpy as np
-from reel_ir import Sound, Span, save, set_aside, sound_filters
+from reel_ir import Sound, Span, load, save, set_aside, sound_filters
+
+from . import media
 
 log = logging.getLogger(__name__)
 
@@ -117,28 +118,10 @@ _NORM = (_F >= 200) & (_F < 5000)
 
 def ffmpeg(af: str, x: np.ndarray) -> np.ndarray:
     """A mono 48 kHz signal through the ffmpeg filters `af`."""
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-f",
-            "f32le",
-            "-ar",
-            str(SR),
-            "-ac",
-            "1",
-            "-i",
-            "-",
-            "-af",
-            af,
-            "-f",
-            "f32le",
-            "-",
-        ],
-        input=x.astype(np.float32).tobytes(),
-        capture_output=True,
-        check=True,
+    r = media.run(
+        *("ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-"),
+        *("-af", af, "-f", "f32le", "-"),
+        given=x.astype(np.float32).tobytes(),
     )
     return np.frombuffer(r.stdout, np.float32).astype(np.float64)
 
@@ -147,25 +130,10 @@ def decode(video: Path) -> np.ndarray:
     """The recording's sound as the render mixes it, (left + right) / 2, at 48 kHz."""
     # ponytail: not -ac 1, which ffmpeg 8 mixes 3 dB hotter, and the compressor's threshold is in
     # dBFS
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            str(video),
-            "-map",
-            "0:a:0",
-            "-af",
-            "aformat=channel_layouts=stereo,pan=mono|c0=0.5*c0+0.5*c1",
-            "-ar",
-            str(SR),
-            "-f",
-            "f32le",
-            "-",
-        ],
-        capture_output=True,
-        check=True,
+    r = media.run(
+        *("ffmpeg", "-v", "error", "-i", str(video), "-map", "0:a:0"),
+        *("-af", "aformat=channel_layouts=stereo,pan=mono|c0=0.5*c0+0.5*c1"),
+        *("-ar", str(SR), "-f", "f32le", "-"),
     )
     return np.frombuffer(r.stdout, np.float32).astype(np.float64)
 
@@ -383,15 +351,14 @@ def propose(video: Path, voiced: list[Span], wav: Path) -> Sound:
     return s
 
 
-def write(proposal: Sound, edit: Path) -> None:
-    """Write the proposal into the edit's sound.json.
+def write(proposal: Sound, path: Path) -> None:
+    """Write the proposal into the edit's sound.json, `path`.
 
     A file with settings saved in the page (by: user) stays as it is.
     """
-    path = edit / "sound.json"
     if path.exists():
         try:
-            mine = Sound.model_validate_json(path.read_text())
+            mine = load(path, Sound)
         except ValueError:
             set_aside(path)
         else:

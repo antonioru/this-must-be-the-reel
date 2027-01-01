@@ -112,7 +112,7 @@ its `start` and `end`, that the reel leaves out. `Shots.shots` is a list of shot
 `scenes.json`; each shows from its `start` to its `end` in place of what is planned there. `Shots.edges` says from where to where a
 take plays, `Shots.keeps` which parts of its shortened pauses play after all, `Shots.smoothness` how calm the whole reel is, and
 `Shots.spelled` how captions read that were heard wrong and that the script has no word for (`respelled`). The page
-writes them; a new analysis or another take never changes them. `with_own_shots(cut, edit)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
+writes them; a new analysis or another take never changes them. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
 either through it to get what the reel plays. The rules, with examples, are in the pipeline README:
 [cuts](../../apps/pipeline/README.md#your-own-cuts), [shots](../../apps/pipeline/README.md#your-own-shots),
 [captions](../../apps/pipeline/README.md#captions).
@@ -180,6 +180,8 @@ A reel made in the page, in `projects/<slug>/`: its `name`, its `recording` (`Re
 its `script`, and when the page last saved the cut (`scenes_saved_at`). `script` is `script.md`, or null while nobody
 has given or confirmed one. `Project.load(folder)` and `save(folder)` read and write it. `problem()` says what is
 wrong with the recording, as a code and a sentence: `recording_moved`, or `recording_changed` when its size differs.
+`PROBLEMS` has the sentences for everything that can be wrong with a recording or a script, by code, as [ux.md](../../docs/ux.md) lists them.
+`VIDEO_ENDINGS` and `SCRIPT_ENDINGS` are the files that can be one.
 
 `projects_dir()` is `projects/` in the repository, `library_dir()` is `library/` and `input_dir()` is `input/`. With `$REEL_HOME` they are in
 that folder. `$REEL_PROJECTS_DIR`, `$REEL_LIBRARY_DIR` and `$REEL_INPUT_DIR` win over both. A folder whose name is not a slug (`SLUG`, at most 60
@@ -222,7 +224,11 @@ save(edit / "cut.json", cut)
 
 `save(path, model)` writes a model as JSON through a temporary file, so a crash never leaves a
 half-written one. It makes the folder if needed. `exclude_none=True` leaves out the fields that say nothing.
-`read(path, Model)` reads such a file again, and gives an empty model when there is none.
+`load(path, Model)` reads such a file again, and fails when there is none; `read(path, Model)` gives an empty model then.
+
+`save_text(path, text)` does the same with a text. For any other file, such as a picture or what ffmpeg makes,
+`with writing(path) as part:` gives a hidden file beside it to write: it becomes the file at the end of the block, and
+goes when something in it fails.
 
 ## Changing a format
 

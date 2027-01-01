@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import logging
 import re
-import subprocess
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import cached_property
@@ -43,11 +42,10 @@ from xml.sax.saxutils import escape
 import cv2
 import numpy as np
 import resvg_py
-from reel_ir import Faces, Icon, Meme, Overlays, SoundEffect, Text
+from reel_ir import Faces, Icon, Meme, Overlays, SoundEffect, Text, name_of
 
-from . import captions
+from . import captions, media
 from .framing import base_window
-from .media import decoded
 from .render import Timeline, TimelineShot, crop_at, reel_time, spoken
 
 log = logging.getLogger(__name__)
@@ -117,7 +115,7 @@ def draw_svg(svg: str, **how: Any) -> np.ndarray:
         png = bytes(resvg_py.svg_to_bytes(svg_string=svg, dpi=96, **how))
     except ValueError:  # its own words are about XML
         raise ValueError("it is not a picture that can be drawn") from None
-    return decoded(png)
+    return media.decoded(png)
 
 
 def file_of(e: Icon | Meme | SoundEffect, edit: Path) -> Path:
@@ -319,24 +317,10 @@ def _meme(file: Path, fps: float, n: int) -> list[np.ndarray]:
     w, h = int.from_bytes(head[6:8], "little"), int.from_bytes(head[8:], "little")
     # ponytail: what moves in it is all in memory, 2.8 MB for a frame of 720 x 1280; read it as it
     # plays if they get large
-    r = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            str(file),
-            "-vf",
-            f"fps={fps}",
-            "-frames:v",
-            str(n),
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "bgr24",
-            "-",
-        ],
-        capture_output=True,
+    r = media.run(
+        *("ffmpeg", "-v", "error", "-i", str(file), "-vf", f"fps={fps}"),
+        *("-frames:v", str(n), *media.FRAMES, "-"),
+        check=False,
     )
     if not r.stdout:
         raise ValueError("it is not a GIF that ffmpeg can read")
@@ -445,7 +429,7 @@ class Drawer:
         self.shown: list[Shown] = []
         for i, o in enumerate(overlays.overlays):
             # as the format's own errors count
-            name = f"overlays.{i} ({o.text if isinstance(o, Text) else o.asset})"
+            name = f"overlays.{i} ({name_of(o)})"
             on = span(tl, o)
             if on is None:
                 log.warning(

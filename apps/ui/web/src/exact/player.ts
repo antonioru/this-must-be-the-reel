@@ -1,11 +1,16 @@
 import type { CaptionWord, PlannedShot } from "../types";
-import { cropAt } from "./zoom";
+import { cropAt } from "./zoom.ts"; // with its ending: a check runs this file in node as it is
 
 /** A stretch of the recording that plays, with the shots framed in it and the words of its take. */
 export type Clip = { scene: string; take: string; start: number; end: number; speed: number; words: CaptionWord[]; shots: PlannedShot[] };
 export const span = (c: Clip) => c.end - c.start; // seconds of the recording
 export const out = (c: Clip) => (c.end - c.start) / c.speed; // seconds of the edit
 export const length = (clips: Clip[]) => clips.reduce((a, c) => a + out(c), 0);
+/** How much later than here each clip starts in the export, in seconds of the edit: the export has whole frames in every clip. */
+export function delays(clips: Clip[]): number[] {
+  let exact = 0, frames = 0;
+  return clips.map(c => { const late = frames / 25 - exact; exact += out(c); frames += Math.max(1, Math.round(out(c) * 25)); return late; });
+}
 /** How much of the recording's width and height a reel of `output` shows at zoom 1: all of a 9:16 one, the middle of a wide one. */
 export function windowOf({ width, height }: { width: number; height: number }, [w, h]: [number, number]): [number, number] {
   const wide = Math.min(1, (height * w) / h / width);

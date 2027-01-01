@@ -34,7 +34,6 @@ from collections.abc import Callable, Sequence
 from contextlib import suppress
 from itertools import count
 from pathlib import Path
-from typing import TypeGuard
 
 import cv2
 import numpy as np
@@ -52,6 +51,7 @@ from reel_ir import (
     Model,
     Overlay,
     Overlays,
+    Reel,
     Removed,
     Report,
     Scenes,
@@ -63,14 +63,17 @@ from reel_ir import (
     Word,
     desk_dir,
     entry_key,
+    load,
     memes_used,
+    name_of,
     read,
     respelled,
     with_own_shots,
 )
+from reel_ir.library import asset_of
 
 from . import article, cover, creative, web
-from .creative import JPEG, name_of
+from .creative import JPEG
 from .cuts import HOLD_S
 from .drawing import drawing
 from .overlays import span
@@ -79,7 +82,6 @@ from .render import Timeline, reel_time, timeline
 log = logging.getLogger(__name__)
 
 ZOOM = 2.5  # as close as a picture may come
-READ_S = 3.0  # an article is on screen this long at least
 # letters of an article that Claude reads. What it quotes is looked for in the whole of it
 MOST = 16_000
 # letters: no article, but what a page shows where it lets nobody read, or builds itself in the
@@ -161,11 +163,6 @@ says there: where no moment of the video is about it, leave it out.
 """
 
 
-def is_article(o: Overlay) -> TypeGuard[Meme]:
-    """Whether an overlay is a news article (web.Maker.quote gives them all such a name)."""
-    return isinstance(o, Meme) and Path(o.asset).name.startswith("article-")
-
-
 def covered(tl: Timeline, overlays: list[Overlay]) -> list[tuple[Overlay, Meme, str]]:
     """What shows while an article does, and lies over its words.
 
@@ -180,7 +177,7 @@ def covered(tl: Timeline, overlays: list[Overlay]) -> list[tuple[Overlay, Meme, 
             f"from {c:.1f} to {d:.1f} s",
         )
         for page, c, d in on
-        if is_article(page)
+        if article.is_article(page)
         for o, a, b in on
         if o is not page and a < d - 1e-6 and c < b - 1e-6
     ]
@@ -362,19 +359,17 @@ def _formed(step: str, c: dict) -> dict:
 # ---------- the scenes ----------
 
 
-def scenes(p: Path, about: About) -> tuple[str, Callable[[dict], dict]]:
+def scenes(reel: Reel, about: About) -> tuple[str, Callable[[dict], dict]]:
     """How the scenes stand, for Claude to read, and what tells whether a change can be done.
 
     For one that cannot, a ValueError says why.
     """
-    edit = p / "edit"
-    sc = Scenes.model_validate_json((p / "analysis/scenes.json").read_text())
+    sc = load(reel.scenes, Scenes)
     planned = {t.take: (t.start, t.end) for s in sc.scenes for t in s.takes + s.excluded}
-    cut = with_own_shots(Cut.model_validate_json((edit / "cut.json").read_text()), edit)
-    own = read(edit / "shots.json", Shots)
+    cut = with_own_shots(load(reel.cut, Cut), reel.shots)
+    own = read(reel.shots, Shots)
     heard = [
-        Word.model_validate(w)
-        for w in json.loads((p / "analysis/transcript.json").read_text())["data"]["words"]
+        Word.model_validate(w) for w in json.loads(reel.transcript.read_text())["data"]["words"]
     ]
     tl, takes = timeline(cut), {s.id: s for s in sc.scenes}
     called = {s.scene: f"scene {n} ({s.scene})" for n, s in enumerate(cut.scenes, 1)}
@@ -427,8 +422,8 @@ def scenes(p: Path, about: About) -> tuple[str, Callable[[dict], dict]]:
                     f"s{f' ({t.reason})' if t.reason else ''}: {t.text[:240]}"
                 )
     out.append(f"\nsmoothness:\n{_settings(own.smoothness)}")
-    out.append(f"\ncolor:\n{_settings(read(edit / 'color.json', Color))}")
-    out.append(f"\nsound:\n{_settings(read(edit / 'sound.json', Sound))}")
+    out.append(f"\ncolor:\n{_settings(read(reel.color, Color))}")
+    out.append(f"\nsound:\n{_settings(read(reel.sound, Sound))}")
     if about.at is not None and (looks := reel_time(tl, about.at)) is not None:
         cuts, n = [], 0
         for old, new in zip(tl.shots, tl.shots[1:]):
@@ -550,23 +545,22 @@ def scenes(p: Path, about: About) -> tuple[str, Callable[[dict], dict]]:
 _OVERLAY, _SOUND = TypeAdapter(Overlay), TypeAdapter(SoundEffect)
 
 
-def _style(p: Path) -> str:
+def _style(reel: Reel) -> str:
     """The style of the reel's icons, as its last ideas had it."""
     try:
-        return read(p / "creative/report.json", Report).icons
+        return read(reel.report, Report).icons
     except ValueError:  # of an older version
         return "hand"
 
 
-def links_of(p: Path) -> list[Link]:
+def links_of(reel: Reel) -> list[Link]:
     """The news articles that the user linked for this reel."""
-    return read(p / "creative/links.json", Links).links
+    return read(reel.links, Links).links
 
 
 def creation(
-    p: Path,
+    reel: Reel,
     library: Path,
-    sounds: Path,
     about: About,
     new: Path,
     own: str = "",
@@ -578,17 +572,15 @@ def creation(
     library. own: what the user wrote of an article; pages: the text of each article that is quoted
     now. And, of all changes together, what of them lies over one.
     """
-    edit, out = p / "edit", []
-    tl, cut = creative.load(edit)
-    ovl = read(edit / "overlays.json", Overlays).overlays
-    sfx = read(edit / "sfx.json", SoundEffects).effects
-    gone = read(p / "creative/removed.json", Removed)
+    edit, out = reel.edit, []
+    tl, cut = creative.played(reel)
+    ovl = read(reel.overlays, Overlays).overlays
+    sfx = read(reel.sfx, SoundEffects).effects
+    gone = read(reel.removed, Removed)
     here = {entry_key(e): e for e in (*ovl, *sfx)}
     away = {entry_key(e): e for e in (*gone.overlays, *gone.effects)}
-    checked = (
-        read(p / "creative/check.json", Check) if (p / "creative/check.json").exists() else None
-    )
-    style = _style(p)
+    checked = load(reel.check, Check) if reel.check.exists() else None
+    style = _style(reel)
     when = (
         {x.key: (x.start, x.end) for x in (*checked.overlays, *checked.sounds)} if checked else {}
     )
@@ -630,25 +622,22 @@ def creation(
         "in it. The user can have them all in the other one "
         "(hand-drawn or 8-bit) with More ideas, where they pick it: you cannot change it."
     )
-    used = memes_used(p)
+    used = memes_used(reel.root)
 
     def meme(f: Path) -> str:
-        name = f"overlays/{f.stem}{'.gif' if f.suffix.lower() == '.gif' else '.png'}"
-        return f"{name} (used in an earlier video)" if f.name in used else name
+        return asset_of(f) + " (used in an earlier video)" * (f.name in used)
 
     out += [
         "\nPICTURES TO USE:",
         "  this video's own: "
         + ", ".join(sorted(f"overlays/{f.name}" for f in creative.files_in(edit / "overlays"))),
-        "  logos: "
-        + ", ".join(
-            f"overlays/{f.stem}{f.suffix if f.suffix.lower() in ('.svg', '.png') else '.png'}"
-            for f in creative.files_in(library / "logos")
-        ),
+        "  logos: " + ", ".join(map(asset_of, creative.files_in(library / "logos"))),
         "  memes, only by name: " + ", ".join(map(meme, creative.files_in(library / "memes"))),
     ]
     stock = (
-        {s["file"]: s for s in json.loads(sounds.read_text())["sounds"]} if sounds.exists() else {}
+        {s["file"]: s for s in json.loads(reel.sounds.read_text())["sounds"]}
+        if reel.sounds.exists()
+        else {}
     )
     # the library's: any other was made for this video
     kept = {f.name for f in creative.files_in(library / "sfx")}
@@ -677,7 +666,7 @@ def creation(
             for n in sorted(names, key=lambda n: (n in kept, n))
         ),
     ]
-    if links := links_of(p):
+    if links := links_of(reel):
         shown = {x.url: next((entry_key(o) for o in ovl if x.url in o.note), None) for x in links}
         out += [
             "\nTHE NEWS LINKS that the user pasted:",
@@ -703,7 +692,7 @@ def creation(
 
     # each article on the next one
     behind = creative.files_in(library / "patterns")
-    turn = count(len(list(edit.glob("overlays/article-*.png"))))
+    turn = count(len(list(edit.glob(f"overlays/{article.PREFIX}*.png"))))
 
     def fit(c: dict) -> dict:
         do, shapes, quoted, data = c["do"], c.get("draw"), c.get("article"), b""
@@ -740,7 +729,7 @@ def creation(
                 url: text for url, text in (pages or {}).items() if url == quoted.get("link")
             }
             url = article.source(page, its_own, own)
-            stem = f"article-{web.plain_name(page.highlight)}"
+            stem = article.PREFIX + web.plain_name(page.highlight)
             end = ".png"
             data = article.draw(page, behind[next(turn) % len(behind)] if behind else None)
             raw = (
@@ -770,10 +759,10 @@ def creation(
         on = None  # when an article shows, or a picture that is still to come
         if (quoted is not None or do == "picture") and not isinstance(e, SoundEffect):
             on = span(tl, e)
-        if quoted is not None and on and on[1] - on[0] < READ_S - 0.05:
+        if quoted is not None and on and article.too_short(*on):
             raise ValueError(
                 f"the article would show for {on[1] - on[0]:.1f} s, and nobody reads it in less "
-                f"than {READ_S:g}: it comes earlier, or stays longer"
+                f"than {article.READ_S:g}: it comes earlier, or stays longer"
             )
         its = None
         # what it comes in with: an entry of its own, on this one as it is named in the end
@@ -820,13 +809,12 @@ def creation(
             small = tl.model_copy(update=dict(width=tl.width // 2, height=tl.height // 2))
             for entry in filter(None, (e, its)):
                 found, _ = creative.examine(
-                    edit,
+                    reel,
                     small,
                     cut,
                     Overlays(overlays=[x for x in after if not isinstance(x, SoundEffect)]),
                     SoundEffects(effects=[x for x in after if isinstance(x, SoundEffect)]),
                     library,
-                    p,
                     Path(d),
                     only=entry_key(entry),
                 )
@@ -890,7 +878,7 @@ def page_of(link: str, more: str = "") -> str:
     return text
 
 
-def _pages(p: Path, quoted: list) -> dict[str, str]:
+def _pages(reel: Reel, quoted: list) -> dict[str, str]:
     """The text of each article that is quoted now.
 
     Only the user's links are opened: an address of Claude's own could carry something out.
@@ -900,7 +888,7 @@ def _pages(p: Path, quoted: list) -> dict[str, str]:
         for x in quoted
         if isinstance(x, dict) and isinstance(x.get("link"), str) and x["link"]
     }
-    if other := links - {x.url for x in links_of(p)}:
+    if other := links - {x.url for x in links_of(reel)}:
         raise ValueError(
             f'{min(other)} is not among their news links. Ask for it first: {{"do": "article", '
             f'"link": …}} puts it there'
@@ -919,13 +907,11 @@ def _shown(name: str, text: str, picture: np.ndarray | None) -> dict:
 
 
 def _look(
-    p: Path, library: Path, sounds: Path, step: str, about: dict | None = None, rules: bool = True
+    reel: Reel, library: Path, step: str, about: dict | None = None, rules: bool = True
 ) -> dict:
     at = About.model_validate(about or {})
     text = (
-        scenes(p, at)
-        if step == "scenes"
-        else creation(p, library, sounds, at, desk_dir() / "found")
+        scenes(reel, at) if step == "scenes" else creation(reel, library, at, desk_dir() / "found")
     )[0]
     return {
         "text": f"{(SCENES if step == 'scenes' else CREATIVE) + chr(10) if rules else ''}{text}"
@@ -933,9 +919,8 @@ def _look(
 
 
 def _change(
-    p: Path,
+    reel: Reel,
     library: Path,
-    sounds: Path,
     step: str,
     changes: list,
     about: dict | None = None,
@@ -947,16 +932,15 @@ def _change(
         raise ValueError('a change has a "step", scenes or creative, and a list of "changes"')
     at, new = About.model_validate(about or {}), desk_dir() / "found"
     _, fit, *lies = (
-        scenes(p, at)
+        scenes(reel, at)
         if step == "scenes"
         else creation(
-            p,
+            reel,
             library,
-            sounds,
             at,
             new,
             pasted,
-            _pages(p, [c.get("article") for c in changes if isinstance(c, dict)]),
+            _pages(reel, [c.get("article") for c in changes if isinstance(c, dict)]),
         )
     )
     done, wrong = [], []
@@ -1018,15 +1002,13 @@ def _article(link: str, text: str = "") -> dict:
     }
 
 
-def _cover(p: Path, covers: list | None = None) -> dict:
+def _cover(reel: Reel, covers: list | None = None) -> dict:
     if covers is None:
-        return _shown("photos", *cover.brief(p))
-    return {"covers": [c.model_dump(mode="json") for c in cover.made(p, covers)]}
+        return _shown("photos", *cover.brief(reel))
+    return {"covers": [c.model_dump(mode="json") for c in cover.made(reel, covers)]}
 
 
-def answers(
-    p: Path, library: Path, sounds: Path, asked: list[dict], work: Path | None = None
-) -> list[dict]:
+def answers(reel: Reel, library: Path, asked: list[dict], work: Path | None = None) -> list[dict]:
     """The answer to each request.
 
     It has its "text", for Claude; "wrong" when it could not be done; "changes" that the page is to
@@ -1052,7 +1034,10 @@ def answers(
             do = q.pop("do", None)
             if do in ("find", "take"):
                 one = web.Web(
-                    folder, library / "logos", library / "memes", (p / "edit/overlays").resolve()
+                    folder,
+                    library / "logos",
+                    library / "memes",
+                    (reel.edit / "overlays").resolve(),
                 )
                 out.append(
                     _shown(f"{do} {q.get('name') or q.get('words')}", *getattr(one, do)(**q))
@@ -1063,9 +1048,9 @@ def answers(
                 out.append(_article(**q))
             elif work is None and do in ("look", "change"):
                 answer = _look if do == "look" else _change
-                out.append(answer(p, library, sounds, **q))
+                out.append(answer(reel, library, **q))
             elif work is None and do == "cover":
-                out.append(_cover(p, **q))
+                out.append(_cover(reel, **q))
             else:
                 raise ValueError(f"there is no {do!r} to ask for here")
         except Exception as e:

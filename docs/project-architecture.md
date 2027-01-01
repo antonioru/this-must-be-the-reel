@@ -97,6 +97,8 @@ Claude, in the conversation              the page, in the browser
 - When you change a format, change all its users: the model, the two apps, and `apps/ui/web/src/types.ts`. Tests on the two sides compare the types
   with the same example answers.
 - Put code in `packages/ir` only when the two apps use it.
+- `Reel` in `packages/ir/reel_ir/paths.py` has the places of the files of a reel that more than one module uses. Give a function the `Reel`, not its
+  folders one by one, and do not write the name of such a file in a second place.
 - Put a difference between macOS, Windows and Linux in `packages/ir/reel_ir/system.py`.
 - Never change the recording. The commands only read it.
 - The render reads only the edit. A new setting for the video thus goes in a file of the edit.
@@ -167,6 +169,7 @@ What you can delete when no job runs:
 | the cuts, the framing or the speed | `cuts.py`, `framing.py` and `scenes.py` in the same folder |
 | the final video | `render.py`, `captions.py`, `overlays.py` and `sfx.py` in the same folder |
 | a file format | its module in `packages/ir/reel_ir/`, then [the rules above](#4-rules) |
+| the name or the place of a file of a reel | `Reel` in `packages/ir/reel_ir/paths.py`, then [C2](contracts.md#c2-where-things-are) |
 
 ## 7. Decisions
 

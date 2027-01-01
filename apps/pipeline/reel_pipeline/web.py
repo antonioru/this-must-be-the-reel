@@ -45,7 +45,7 @@ import cv2
 import numpy as np
 from pydantic import ValidationError
 from reel_ir import system
-from reel_ir.library import comes_from
+from reel_ir.library import asset_of, comes_from
 
 from . import article as news
 from . import creative, drawing
@@ -438,10 +438,9 @@ class Web:
         with to.open("xb") as out:
             out.write(data)
         log.info("found %s", url)
-        asset = f"overlays/{name}{to.suffix if to.suffix in ('.svg', '.gif') else '.png'}"
         text = (
             f"It is in the library now, as {to.parent.name}/{to.name}, {w / h:.2f} times as wide "
-            f"as high. Its asset is {asset}."
+            f"as high. Its asset is {asset_of(to)}."
         )
         if not seconds:
             return text, _cell(frames[0], 480)
@@ -521,9 +520,9 @@ class Maker:
         """
         a = news.Article.model_validate(page)
         url = news.source(a, pages)
-        n = len(list(self.edit.glob("overlays/article-*.png")))
+        n = len(list(self.edit.glob(f"overlays/{news.PREFIX}*.png")))
         data = news.draw(a, behind[n % len(behind)] if behind else None)
-        (to := self._at(f"article-{plain_name(a.highlight)}", "overlays", ".png")).write_bytes(
+        (to := self._at(news.PREFIX + plain_name(a.highlight), "overlays", ".png")).write_bytes(
             data
         )
         self._keep(to, link=url, **page)

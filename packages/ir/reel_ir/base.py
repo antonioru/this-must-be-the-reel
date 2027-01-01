@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import time
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -37,9 +38,14 @@ def now() -> str:
     return iso(time.time())
 
 
+def load[M: Model](path: Path, model: type[M]) -> M:
+    """A file of one of these formats. Fail when there is none."""
+    return model.model_validate_json(path.read_text())
+
+
 def read[M: Model](path: Path, model: type[M]) -> M:
-    """A file of one of these formats; an empty one when there is none."""
-    return model.model_validate_json(path.read_text()) if path.exists() else model()
+    """The same of a file that can be missing: an empty one then."""
+    return load(path, model) if path.exists() else model()
 
 
 def save(path: Path, model: BaseModel, exclude_none: bool = False) -> None:
@@ -48,9 +54,30 @@ def save(path: Path, model: BaseModel, exclude_none: bool = False) -> None:
     exclude_none: without the fields that are None.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(model.model_dump_json(indent=1, exclude_none=exclude_none))
-    put(tmp, path)
+    save_text(path, model.model_dump_json(indent=1, exclude_none=exclude_none))
+
+
+def save_text(path: Path, text: str) -> None:
+    """Write a text file: whole, or not at all."""
+    part = path.with_suffix(".tmp")  # who looks for *.json does not find it
+    part.write_text(text)
+    put(part, path)
+
+
+@contextmanager
+def writing(to: Path) -> Iterator[Path]:
+    """A hidden file beside `to`, to write. It becomes `to` at the end, and goes when that fails.
+
+    So `to` is whole, or not there. Its ending is that of `to`, as ffmpeg goes by it.
+    """
+    part = to.with_name(f".{to.name}")
+    try:
+        yield part
+        put(part, to)
+    finally:
+        # it became the file. Or Windows still holds it: that must not hide why there is none
+        with suppress(OSError):
+            part.unlink()
 
 
 def set_aside(path: Path) -> None:

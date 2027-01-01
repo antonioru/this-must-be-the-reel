@@ -161,15 +161,15 @@ def test_own_shots(caplog) -> None:
         and in the takes.
         """
         with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "shots.json"
             sc = scenes()
             sc.scenes[0].takes[0].shots = plan
-            (Path(d) / "shots.json").write_text(
-                json.dumps({"shots": [o.model_dump() | kw for o in own]})
-            )
+            f.write_text(json.dumps({"shots": [o.model_dump() | kw for o in own]}))
             cut = with_own_shots(
-                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}), Path(d)
+                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}),
+                f,
             )
-            assert with_own_shots(sc, Path(d)).scenes[0].takes[0].shots == cut.scenes[0].shots
+            assert with_own_shots(sc, f).scenes[0].takes[0].shots == cut.scenes[0].shots
             # another scene's are left alone
             assert cut.scenes[1].shots == scenes().scenes[1].takes[0].shots
             return cut.scenes[0].shots
@@ -274,10 +274,11 @@ def test_own_cuts(caplog) -> None:
         in the takes.
         """
         with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "shots.json"
             sc = scenes()
             t = sc.scenes[0].takes[0]
             t.shots, t.words = plan, [CaptionWord(text="word", start=w, end=w + 0.3) for w in said]
-            (Path(d) / "shots.json").write_text(
+            f.write_text(
                 json.dumps(
                     {
                         "cuts": [dict(start=a, end=b) for a, b in cuts],
@@ -286,9 +287,10 @@ def test_own_cuts(caplog) -> None:
                 )
             )
             cut = with_own_shots(
-                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}), Path(d)
+                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}),
+                f,
             )
-            t = with_own_shots(sc, Path(d)).scenes[0].takes[0]
+            t = with_own_shots(sc, f).scenes[0].takes[0]
             assert (t.shots, t.words) == (cut.scenes[0].shots, cut.scenes[0].words)
             # what the page plays: its shots
             assert [c for c in t.clips if any(s.start == c[0] for s in t.shots)] == t.clips
@@ -402,8 +404,9 @@ def test_edges_and_smoothness() -> None:
 
     def played(**own):
         with tempfile.TemporaryDirectory() as d:
-            save(Path(d) / "shots.json", Shots(**own))
-            sc = with_own_shots(plan(), Path(d))
+            f = Path(d) / "shots.json"
+            save(f, Shots(**own))
+            sc = with_own_shots(plan(), f)
         return sc.scenes[0].takes[0], sc.scenes[1].takes[0], sc.scenes[0].takes[1]
 
     spans = lambda t: [(s.start, s.end) for s in t.shots]
@@ -442,7 +445,7 @@ def test_edges_and_smoothness() -> None:
     cut = select(plan(), {"G01": "T03", "G02": "T04"})
     with tempfile.TemporaryDirectory() as d:
         save(Path(d) / "shots.json", Shots(edges=[Played(start=10, end=15.5)]))
-        cut = with_own_shots(cut, Path(d))
+        cut = with_own_shots(cut, Path(d) / "shots.json")
     assert [spans(c) for c in cut.scenes] == [[(20, 25)], [(15, 20)]]
 
     # a pause inside a scene comes back: to the shot before it, to the one after it, or all of it
@@ -502,6 +505,7 @@ def test_own_spelling() -> None:
 
     def caption(*spelled: tuple[str, str]) -> list[tuple]:
         with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "shots.json"
             sc = scenes()
             sc.scenes[0].takes[0].words = [
                 CaptionWord(text=w, start=10 + i, end=10.5 + i, heard=h)
@@ -516,13 +520,14 @@ def test_own_spelling() -> None:
                 )
             ]
             save(
-                Path(d) / "shots.json",
+                f,
                 Shots(spelled=[Spelled(wrong=a, right=b) for a, b in spelled]),
             )
             cut = with_own_shots(
-                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}), Path(d)
+                select(sc.model_copy(deep=True), {"G01": "T02", "G02": "T04"}),
+                f,
             )
-            assert cut.scenes[0].words == with_own_shots(sc, Path(d)).scenes[0].takes[0].words
+            assert cut.scenes[0].words == with_own_shots(sc, f).scenes[0].takes[0].words
             return [(w.text, w.start, w.end, w.heard) for w in cut.scenes[0].words]
 
     plain = caption()

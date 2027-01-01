@@ -40,7 +40,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from reel_ir import Analysis, Cut, Scenes, models_dir, speech_model, with_own_shots
+from reel_ir import Analysis, Cut, Reel, Scenes, load, models_dir, speech_model, with_own_shots
 from reel_pipeline import audio, media
 from reel_pipeline.asr import plan_chunks, transcribe
 from reel_pipeline.config import Settings, load_settings
@@ -212,11 +212,9 @@ def main() -> None:
     )
     ap.add_argument("--no-asr", action="store_true", help="skip the transcription check")
     args = ap.parse_args()
-    tl = timeline(
-        with_own_shots(Cut.model_validate_json((args.edit / "cut.json").read_text()), args.edit)
-    )
-    a = Analysis.model_validate_json((args.analysis / "analysis.json").read_text())
-    sc = Scenes.model_validate_json((args.analysis / "scenes.json").read_text())
+    reel = Reel(None, args.edit, args.analysis)
+    tl = timeline(with_own_shots(load(reel.cut, Cut), reel.shots))
+    a, sc = load(reel.result, Analysis), load(reel.scenes, Scenes)
     n = sum(s.frames for s in tl.shots)
     bounds = np.cumsum([0] + [s.frames for s in tl.shots])
     zooms = [i for i, s in enumerate(tl.shots) if s.crop_end is not None]

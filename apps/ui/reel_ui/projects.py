@@ -13,22 +13,35 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
 from itertools import count
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
-from reel_ir import SLUG, Language, Project, Scenes, input_dir, iso, now, projects_dir, put, system
+from reel_ir import (
+    SCRIPT_ENDINGS,
+    SLUG,
+    VIDEO_ENDINGS,
+    Language,
+    Project,
+    Reel,
+    Scenes,
+    input_dir,
+    iso,
+    load,
+    now,
+    projects_dir,
+    put,
+    save_text,
+    system,
+)
 
 from . import files, jobs
 from .base import TEXT, Place, RequestError
 
 log = logging.getLogger(__name__)
 
-VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".mkv")
-SCRIPT_EXTS = (".md", ".markdown", ".txt", ".srt", ".vtt")
 SINGLE = "Only for reels made in this page."
 # bytes to leave free beside a recording: its analysis and an export need some
 ROOM = 2_000_000_000
@@ -40,10 +53,10 @@ def single(analysis: Path, edit: Path) -> Place:
 
     It is an analysis and its edit in folders of your own.
     """
-    path = analysis / "scenes.json"
-    if not path.exists():
-        raise FileNotFoundError(f"{path} not found: run `reel analyze` (apps/pipeline) first")
-    video = Path(Scenes.model_validate_json(path.read_text()).source.path)
+    scenes = Reel(None, edit, analysis).scenes
+    if not scenes.exists():
+        raise FileNotFoundError(f"{scenes} not found: run `reel analyze` (apps/pipeline) first")
+    video = Path(load(scenes, Scenes).source.path)
     if not video.exists():
         raise FileNotFoundError(f"source video {video} not found")
     return Place("edit", video.stem[:80], edit.parent / "jobs", None, edit, analysis)
@@ -76,14 +89,9 @@ def _problem(place: Place, p: Project) -> tuple[str, str] | None:
 
     The copy is a large file, so people delete it.
     """
-    copy = place.analysis / "recording.mp4"
-    if (
-        (wrong := p.problem())
-        or copy.is_file()
-        or not (place.analysis / "recording.json").is_file()
-    ):
+    if (wrong := p.problem()) or place.copy.is_file() or not place.copy_of.is_file():
         return wrong
-    return "recording_moved", TEXT["recording_moved"].format(path=copy)
+    return "recording_moved", TEXT["recording_moved"].format(path=place.copy)
 
 
 def recording(place: Place) -> Path:
@@ -96,15 +104,9 @@ def recording(place: Place) -> Path:
         p = Project.load(place.root)
         if wrong := _problem(place, p):
             raise RequestError(409, *wrong)
-        # recording.json is there only beside a copy that is whole, and of this recording
-        return (
-            place.analysis / "recording.mp4"
-            if (place.analysis / "recording.json").is_file()
-            else Path(p.recording.path)
-        )
-    video = Path(
-        Scenes.model_validate_json((place.analysis / "scenes.json").read_text()).source.path
-    )
+        # copy_of is there only beside a copy that is whole, and of this recording
+        return place.copy if place.copy_of.is_file() else Path(p.recording.path)
+    video = Path(load(place.scenes, Scenes).source.path)
     if not video.is_file():
         raise RequestError(409, "recording_moved", path=video)
     return video
@@ -116,7 +118,7 @@ def ready_for(place: Place, kind: str) -> None:
         return
     p = Project.load(place.root)
     if kind not in ("models", "analyze"):
-        if not (place.edit / "cut.json").exists():
+        if not place.cut.exists():
             raise RequestError(409, "not_analysed")
         if kind in ("creative", "export") and not p.scenes_saved_at:
             raise RequestError(409, "scenes_first")
@@ -136,11 +138,11 @@ def _newest(*files: Path) -> float:
 def exports(place: Place) -> list[Path]:
     """The exported videos, the newest first (not the preview, exports/reel.mp4)."""
     if place.root is None:
-        found = [place.edit.parent / "reel-4k.mp4"]
+        found = [place.exports / "reel-4k.mp4"]
     else:
         found = [
             f
-            for f in (place.root / "exports").glob("reel-*.mp4")
+            for f in place.exports.glob("reel-*.mp4")
             if re.fullmatch(r"reel-(4k|1080)(-\d{8}-\d{6})?\.mp4", f.name)
         ]
     return sorted((f for f in found if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
@@ -164,17 +166,16 @@ def undecided(place: Place) -> tuple[int, int]:
     is one, and waits while any of them is `by: auto`.
     """
     every = []
-    for name, part in (("overlays.json", "overlays"), ("sfx.json", "effects")):
+    for f, part in ((place.overlays, "overlays"), (place.sfx, "effects")):
         try:
             every += [
-                (part, e if isinstance(e, dict) else {})
-                for e in json.loads((place.edit / name).read_text())[part]
+                (part, e if isinstance(e, dict) else {}) for e in json.loads(f.read_text())[part]
             ]
         except FileNotFoundError:
             pass
         except (ValueError, KeyError, TypeError) as wrong:
             # a mistake made by hand: the review says it, the list goes on
-            log.warning("%s: %s", place.edit / name, wrong)
+            log.warning("%s: %s", f, wrong)
     names = [e.get("text") or e.get("asset") for part, e in every if part == "overlays"]
     waits = set()
     for i, (part, e) in enumerate(every):
@@ -197,7 +198,7 @@ def script_source(place: Place) -> str:
         return "none"
     if Project.load(place.root).script:
         return "given"
-    return "generated" if (place.analysis / "script.generated.md").exists() else "none"
+    return "generated" if place.made_script.exists() else "none"
 
 
 def _stages(place: Place) -> dict:
@@ -226,7 +227,7 @@ def _stages(place: Place) -> dict:
             "creative": is_("blocked", SINGLE),
             "export": ex,
         }
-    saved, found = Project.load(place.root).scenes_saved_at, place.analysis / "scenes.json"
+    saved, found = Project.load(place.root).scenes_saved_at, place.scenes
     job = jobs.read(place, "analyze")
     wrong = {
         "failed": "The analysis failed",
@@ -268,7 +269,7 @@ def _stages(place: Place) -> dict:
         else is_("attention", "The creative analysis failed")
         if creative == "failed"
         else is_("done")
-        if every or (place.root / "creative" / "report.json").exists()
+        if every or place.report.exists()
         else is_("ready", "Not run yet")
     )
     return {
@@ -282,20 +283,20 @@ def _stages(place: Place) -> dict:
 def card(place: Place) -> dict:
     """A reel as the list shows it."""
     if place.root is None:
-        src = Scenes.model_validate_json((place.analysis / "scenes.json").read_text()).source
-        problem, seconds, at = None, src.duration_s, place.edit
+        src = load(place.scenes, Scenes).source
+        problem, seconds = None, src.duration_s
         if not Path(src.path).is_file():
             problem = "recording_moved", TEXT["recording_moved"].format(path=src.path)
-        changed = _newest(*at.glob("*.json"), place.analysis / "scenes.json")
+        changed = _newest(*place.edit.glob("*.json"), place.scenes)
     else:
         p = Project.load(place.root)
         problem, seconds = _problem(place, p), p.recording.duration_s
         changed = _newest(
             place.root / "project.json",
-            place.analysis / "scenes.json",
+            place.scenes,
             *place.edit.glob("*.json"),
             *place.jobs.glob("*.json"),
-            *(place.root / "creative").glob("*.json"),
+            *place.creative.glob("*.json"),
         )
     return {
         "slug": place.slug,
@@ -326,7 +327,7 @@ def detail(place: Place) -> dict:
     """A reel as its own page shows it: its card, its script and its recording."""
     summary = None
     # the page analyses a reel without scenes again
-    if sc := files.made(place.analysis / "scenes.json", Scenes):
+    if sc := files.made(place.scenes, Scenes):
         summary = {
             "scenes": len(sc.scenes),
             "takes": sum(len(s.takes) for s in sc.scenes),
@@ -356,21 +357,8 @@ def frame(place: Place, at: float) -> Path:
         part = f.with_name(f".{f.stem}-{threading.get_ident()}.jpg")
         subprocess.run(
             [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-ss",
-                str(at),
-                "-i",
-                str(video),
-                "-frames:v",
-                "1",
-                "-vf",
-                "scale=300:-2",
-                "-q:v",
-                "4",
-                str(part),
+                *("ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i", str(video)),
+                *("-frames:v", "1", "-vf", "scale=300:-2", "-q:v", "4", str(part)),
             ],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -408,10 +396,7 @@ def set_language(place: Place, language: Language) -> dict:
 def script(place: Place) -> dict:
     """The reel's script and where it is from: the one to edit."""
     source = script_source(place)
-    f = {
-        "given": place.analysis.parent / "script.md",
-        "generated": place.analysis / "script.generated.md",
-    }.get(source)
+    f = {"given": place.script, "generated": place.made_script}.get(source)
     return {"text": f.read_text() if f else "", "source": source}
 
 
@@ -425,9 +410,7 @@ def save_script(place: Place, text: str) -> dict:
         r"[^\W_]", re.sub(r"<!--.*?-->|^\s*#{1,6}\s.*?$|\[[^\]]*\]", " ", text, flags=re.S | re.M)
     ):
         raise RequestError(400, "bad_script", name="the script")
-    tmp = place.root / "script.tmp"
-    tmp.write_text(text)
-    put(tmp, place.root / "script.md")
+    save_text(place.script, text)
     _change(place, script="script.md")
     return script(place)
 
@@ -449,39 +432,19 @@ def _video(path: str) -> str:
         raise RequestError(403, "not_readable", name=p.name) from None
     if not there:
         raise RequestError(400, "no_file", path=p)
-    if p.suffix.lower() not in VIDEO_EXTS:
+    if p.suffix.lower() not in VIDEO_ENDINGS:
         raise RequestError(400, "not_video", name=p.name)
     return str(p)
 
 
 def _reel_new(*args: str) -> dict:
     """The answer of `reel new`: one JSON object."""
-    r = subprocess.run(
-        [*jobs.PIPELINE, "new", *args],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    try:
-        if r.returncode == 0:
-            return json.loads(r.stdout)
-    except ValueError:
-        pass
-    raise RequestError(500, "invalid", jobs.said(r.stderr)["error"])
+    return json.loads(jobs.ask("new", *args, seconds=120))
 
 
 def _plain(name: str) -> str:
-    """A file's name as the page sends it, without its folders.
-
-    And with nothing that a disk or a command line minds.
-    """
-    last = (
-        unicodedata.normalize("NFKD", re.split(r"[/\\]", name)[-1])
-        .encode("ascii", "ignore")
-        .decode()
-    )
-    stem, _, ext = re.sub(r"[^A-Za-z0-9._-]+", "-", last).strip(".-").rpartition(".")
+    """A recording's file name as the page sends it, without its folders, as it is kept."""
+    stem, _, ext = files.plain(re.split(r"[/\\]", name)[-1]).rpartition(".")
     return f"{stem[:80].strip('.-') or 'video'}.{ext.lower()}"
 
 
@@ -492,7 +455,7 @@ def upload(called: str, size: int, chunks: Iterable[bytes]) -> dict:
     leaves nothing behind.
     """
     name = _plain(called)
-    if Path(name).suffix not in VIDEO_EXTS:
+    if Path(name).suffix not in VIDEO_ENDINGS:
         raise RequestError(400, "not_video", name=called or "That")
     top = input_dir()
     top.mkdir(parents=True, exist_ok=True)
@@ -561,7 +524,7 @@ def create(new: New) -> dict:
     with tempfile.TemporaryDirectory() as d:
         if new.script:
             ext = Path(new.script.name).suffix.lower()
-            if ext not in SCRIPT_EXTS:
+            if ext not in SCRIPT_ENDINGS:
                 raise RequestError(400, "script_type", name=new.script.name)
             f = Path(d) / f"script{ext}"
             f.write_text(new.script.text)

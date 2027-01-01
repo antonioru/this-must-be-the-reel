@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -23,6 +24,12 @@ def is_plain(name: str) -> bool:
         bool(re.fullmatch(r"[^./\\\x00-\x1f\x7f][^/\\\x00-\x1f\x7f]*", name))
         and len(name.encode()) <= 200
     )
+
+
+def plain(name: str) -> str:
+    """A name of the user's own with nothing in it that a disk or a command line minds."""
+    letters = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", letters).strip(".-")
 
 
 def inside(base: Path, *names: str) -> Path:
@@ -43,7 +50,7 @@ def type_of(f: Path, types: dict[str, str]) -> str:
     return kind
 
 
-def load[M: BaseModel](f: Path, kind: type[M]) -> M | None:
+def saved[M: BaseModel](f: Path, kind: type[M]) -> M | None:
     """A file, None when there is none. One that cannot be read is said, and never written over."""
     try:
         return kind.model_validate_json(f.read_bytes())
@@ -56,7 +63,7 @@ def load[M: BaseModel](f: Path, kind: type[M]) -> M | None:
 def made[M: BaseModel](f: Path, kind: type[M]) -> M | None:
     """The same of a file that a command makes anew: one that cannot be read is as good as none."""
     try:
-        return load(f, kind)
+        return saved(f, kind)
     except RequestError as e:
         log.warning("%s", e)
         return None

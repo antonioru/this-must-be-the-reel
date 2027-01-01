@@ -19,9 +19,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from reel_ir import Project, Recording, system
 from reel_ui import jobs
-from reel_ui.base import TEXT
+from reel_ui.base import TEXT, RequestError
 from reel_ui.jobs import command, said
 from reel_ui.projects import place, single
 from test_server import like, refused, running, scratch
@@ -93,6 +94,24 @@ def stand_in():
             jobs.PIPELINE[:] = REAL
             for k, v in was.items():
                 os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+
+
+def test_ask(monkeypatch) -> None:
+    """A question to the pipeline: its answer, its own words when it fails, and a limit."""
+    say = """import json, sys, time
+what = sys.argv[1]
+if what == "wait": time.sleep(9)
+if what == "fail": sys.exit("12:00:00 INFO    reel: at it\\n12:00:01 ERROR   reel: it broke")
+if what == "answer": print(json.dumps([sys.stdin.read()]))
+"""
+    monkeypatch.setattr(jobs, "PIPELINE", [sys.executable, "-c", say])
+    assert json.loads(jobs.ask("answer", sent="é")) == ["é"] and jobs.ask("answer") == '[""]\n'
+    for what, error in (("fail", "it broke"), ("nothing", TEXT["cut_off"])):
+        with pytest.raises(RequestError) as e:
+            jobs.ask(what)
+        assert (e.value.status, e.value.error) == (500, error)
+    with pytest.raises(subprocess.TimeoutExpired):
+        jobs.ask("wait", seconds=0.1)
 
 
 def until(what, seconds: float = 8):

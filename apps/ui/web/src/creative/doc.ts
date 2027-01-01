@@ -21,6 +21,8 @@ export type Card = {
 };
 
 export const nameOf = (e: Overlay | SoundEffect): string => ("text" in e ? e.text : e.asset);
+/** A news article: the pipeline names its file so (article.py). */
+export const isArticle = (e: Overlay | SoundEffect): boolean => "type" in e && e.type === "meme" && /\/article-/.test(e.asset);
 const both = (d: Doc) => [...d.overlays, ...d.removed.overlays];
 const all = (d: Doc) => [...both(d), ...d.effects, ...d.removed.effects];
 
@@ -229,12 +231,12 @@ export const say = (note: string): string => note.replace(/ \([^()]*(\w\/|\.(py|
 export function kindOf(e: Overlay | SoundEffect, made: Set<string>): string {
   if (!("type" in e)) return "Sound";
   if (e.type === "icon") return "Icon";
-  if (e.type === "meme") return /\/article-/.test(e.asset) ? "Article" : made.has(e.asset) || /\/scene[-_]/.test(e.asset) ? "Animation" : "Meme";
+  if (e.type === "meme") return isArticle(e) ? "Article" : made.has(e.asset) || /\/scene[-_]/.test(e.asset) ? "Animation" : "Meme";
   return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+$/u.test(e.text) ? "Emoji" : "Text";
 }
 /** Where the edit finds a file that the user added to the library: the check brings it there, a picture of another kind as a PNG. */
 export function assetOf({ kind, file }: Pick<LibraryFile, "kind" | "file">): string {
-  const [, name, ext] = /^(.*?)(\.\w+)?$/.exec(file)!, as = kind === "logos" ? /^\.(svg|png)$/i : /^\.gif$/i;
+  const [, name, ext] = /^(.*?)(\.\w+)?$/.exec(file)!, as = kind === "logos" ? /^\.(svg|png)$/i : /^\.(svg|png|gif)$/i;
   return kind === "sfx" ? `sfx/${file}` : `overlays/${name}${as.test(ext ?? "") ? ext : ".png"}`;
 }
 /** Which folder of the library a file that Claude asked for goes into. */

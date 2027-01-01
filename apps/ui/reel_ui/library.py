@@ -12,15 +12,14 @@ import os
 import re
 import subprocess
 import threading
-import unicodedata
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, RootModel
-from reel_ir import ROOT, Model, library_dir, memes_used, projects_dir, put, save, system
-from reel_ir.library import comes_from
+from reel_ir import ROOT, Model, Reel, library_dir, memes_used, projects_dir, put, save, system
+from reel_ir.library import SOUND_TYPES, comes_from
 
 from . import files, projects
 from .base import Place, RequestError
@@ -29,21 +28,10 @@ log = logging.getLogger(__name__)
 
 
 UPLOAD = 50_000_000  # the largest library file, in bytes
-SOUNDS = {
-    ".wav": "audio/wav",
-    ".mp3": "audio/mpeg",
-    ".m4a": "audio/mp4",
-    ".aac": "audio/aac",
-    ".ogg": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".flac": "audio/flac",
-    ".aif": "audio/aiff",
-    ".aiff": "audio/aiff",
-}
 PHOTOS = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
 KINDS = {
     "logos": {".svg": "image/svg+xml"} | PHOTOS,
-    "sfx": SOUNDS,
+    "sfx": SOUND_TYPES,
     "memes": {".gif": "image/gif"} | PHOTOS,
 }
 TAKES = {
@@ -82,17 +70,15 @@ def listed(kind: str) -> list[Path]:
     )
 
 
-def uses(edit: Path) -> dict[str, set[str]]:
-    """The library files that an edit uses, by kind.
+def uses(reel: Reel) -> dict[str, set[str]]:
+    """The library files that a reel uses, by kind.
 
     Pictures by the name's stem, as memes_used finds them ("cat-2.png" is cat.gif), but of two that
     fit the longer one.
     """
     found: dict[str, set[str]] = {k: set() for k in KINDS}
     pictures = [(k, f) for k in ("logos", "memes") for f in listed(k)]
-    for name in (
-        str(o.get("asset") or "") for o in files.rows(edit / "overlays.json", "overlays")
-    ):
+    for name in (str(o.get("asset") or "") for o in files.rows(reel.overlays, "overlays")):
         fit = [
             (k, f)
             for k, f in pictures
@@ -102,7 +88,7 @@ def uses(edit: Path) -> dict[str, set[str]]:
         for k, f in fit:
             if len(f.stem) == longest:
                 found[k].add(f.name)
-    heard = {str(e.get("asset") or "") for e in files.rows(edit / "sfx.json", "effects")}
+    heard = {str(e.get("asset") or "") for e in files.rows(reel.sfx, "effects")}
     found["sfx"] = {f.name for f in listed("sfx") if f"sfx/{f.name}" in heard}
     return found
 
@@ -116,14 +102,17 @@ def listing() -> dict:
         ("memes", m): where for m, where in memes_used().items()
     }
     reels = [
-        (p.name, p.edit)
+        (p.name, p)
         for f in sorted(projects_dir().glob("*/project.json"))
         if (p := _reel(f.parent.name))
     ]
-    for where, edit in reels + [
-        (f"output/{e.name}", e) for e in sorted(ROOT.glob("output/edit*")) if e.is_dir()
-    ]:
-        for kind, names in uses(edit).items():
+    made_without = [
+        (f"output/{e.name}", Reel(None, e, ROOT / "output/analysis"))
+        for e in sorted(ROOT.glob("output/edit*"))
+        if e.is_dir()
+    ]
+    for where, reel in (*reels, *made_without):
+        for kind, names in uses(reel).items():
             for name in names if kind != "memes" else ():
                 used.setdefault((kind, name), []).append(where)
     told = [
@@ -189,20 +178,9 @@ def _is_sound(ext: str, f: Path) -> bool:
     kind = {".m4a": "mov", ".opus": "ogg", ".aif": "aiff"}.get(ext, ext[1:])
     r = subprocess.run(
         [
-            "ffprobe",
-            "-v",
-            "error",
-            "-protocol_whitelist",
-            "file",
-            "-format_whitelist",
-            kind,
-            "-select_streams",
-            "a:0",
-            "-show_entries",
-            "stream=codec_type",
-            "-of",
-            "csv=p=0",
-            str(f),
+            *("ffprobe", "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", kind),
+            *("-select_streams", "a:0", "-show_entries", "stream=codec_type"),
+            *("-of", "csv=p=0", str(f)),
         ],
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -220,14 +198,7 @@ def upload(kind: str, name: str, size: int, read: Callable[[int], bytes]) -> dic
     """
     called = re.split(r"[/\\]", name)[-1]
     stem, ending = os.path.splitext(called)
-    stem = (
-        re.sub(
-            r"[^A-Za-z0-9._-]+",
-            "-",
-            unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode(),
-        ).strip(".-")[:100]
-        or "file"
-    )
+    stem = files.plain(stem)[:100] or "file"
     wrong = RequestError(400, "library_type", name=called or "This file", types=TAKES[kind])
     if size > UPLOAD:
         raise RequestError(
@@ -285,7 +256,7 @@ def source_of(name: str) -> str:
 
 def licences() -> Licences:
     """What the user has said of the sounds so far."""
-    return files.load(projects_dir() / "credits.json", Licences) or Licences()
+    return files.saved(projects_dir() / "credits.json", Licences) or Licences()
 
 
 def set_licence(name: str, licence: Licence) -> dict:

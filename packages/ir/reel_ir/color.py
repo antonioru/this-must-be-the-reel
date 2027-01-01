@@ -10,7 +10,7 @@ import math
 
 from pydantic import Field
 
-from .base import Model
+from .base import Model, load
 from .paths import DEFAULTS
 
 LUMA = (0.2126, 0.7152, 0.0722)  # Rec. 709: what red, green and blue each add to brightness
@@ -51,7 +51,7 @@ class Color(Model):
 
 def house_look() -> Color:
     """The colour that every new edit starts from: packages/defaults/color.json."""
-    return Color.model_validate_json((DEFAULTS / "color.json").read_text())
+    return load(DEFAULTS / "color.json", Color)
 
 
 def color_tables(c: Color) -> tuple[list[list[float]], list[list[float]]]:

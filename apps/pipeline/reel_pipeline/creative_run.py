@@ -33,6 +33,7 @@ import re
 import shutil
 import stat
 import time
+from collections.abc import Collection
 from contextlib import suppress
 from datetime import datetime
 from itertools import count
@@ -48,6 +49,7 @@ from reel_ir import (
     Overlay,
     Overlays,
     Project,
+    Reel,
     Refused,
     Removed,
     Report,
@@ -57,16 +59,18 @@ from reel_ir import (
     desk_dir,
     entry_key,
     library_dir,
+    name_of,
     now,
-    put,
+    paths,
     read,
     save,
+    save_text,
     system,
+    writing,
 )
-from reel_ir.library import SOUND_ENDINGS
+from reel_ir.library import SOUND_TYPES
 
-from . import ask, creative, web
-from .creative import name_of
+from . import article, ask, creative, web
 from .overlays import span
 from .render import Timeline
 
@@ -146,9 +150,14 @@ def _copy(of: Path, to: Path, *but: str) -> None:
                 shutil.copyfile(f, to / name)
 
 
-def _stage(s: Path, edit: Path, out: Path, library: Path, sounds: Path) -> None:
+def _staged(s: Path) -> Reel:
+    """The reel in the staging folder, where it is as in the repository: without a project."""
+    return Reel(None, s / "output/edit", s / "output/analysis")
+
+
+def _stage(s: Path, reel: Reel, library: Path) -> None:
     """What Claude is given, laid out as the repository is, so that the skill's paths hold."""
-    to = s / "output/edit"
+    to = _staged(s)
     _copy(ROOT / SKILL, s / "skill", "__pycache__")
     (s / "apps/pipeline").mkdir(parents=True)
     for f in ("OVERLAYS.md", "SFX.md"):
@@ -157,52 +166,43 @@ def _stage(s: Path, edit: Path, out: Path, library: Path, sounds: Path) -> None:
     for kind in ("logos", "memes"):  # where web.py puts what it finds
         (s / "library" / kind).mkdir(parents=True, exist_ok=True)
     for folder in ("overlays", "sfx"):
-        (to / folder).mkdir(parents=True)
+        (to.edit / folder).mkdir(parents=True)
     for f in SETTLED:
-        if (edit / f).exists():
-            shutil.copyfile(edit / f, to / f)
-    ovl, sfx = _kept(edit)
-    save(to / "overlays.json", Overlays(overlays=ovl), exclude_none=True)
-    save(to / "sfx.json", SoundEffects(effects=sfx), exclude_none=True)
+        if (reel.edit / f).exists():
+            shutil.copyfile(reel.edit / f, to.edit / f)
+    ovl, sfx = _kept(reel)
+    save(to.overlays, Overlays(overlays=ovl), exclude_none=True)
+    save(to.sfx, SoundEffects(effects=sfx), exclude_none=True)
     for e in (*ovl, *sfx):
         if (
             not isinstance(e, Text)
-            and (edit / e.asset).is_file()
-            and (to / e.asset).parent.is_dir()
+            and (reel.edit / e.asset).is_file()
+            and (to.edit / e.asset).parent.is_dir()
         ):
-            shutil.copyfile(edit / e.asset, to / e.asset)
-    if sounds.exists():
-        shutil.copyfile(sounds, s / "output/sounds.json")
+            shutil.copyfile(reel.edit / e.asset, to.edit / e.asset)
+    if reel.sounds.exists():
+        shutil.copyfile(reel.sounds, to.sounds)
     for part in ("storyboard", "memes", "make"):
-        _copy(out / part, s / "output/creative" / part)
-    shutil.copyfile(out / "brief.md", s / "output/creative/brief.md")
+        _copy(reel.creative / part, to.creative / part)
+    shutil.copyfile(reel.brief, to.brief)
 
 
-def _kept(edit: Path) -> tuple[list[Overlay], list[SoundEffect]]:
+def _kept(reel: Reel) -> tuple[list[Overlay], list[SoundEffect]]:
     """The entries that are the user's."""
     return (
-        [e for e in read(edit / "overlays.json", Overlays).overlays if e.by == "user"],
-        [e for e in read(edit / "sfx.json", SoundEffects).effects if e.by == "user"],
+        [e for e in read(reel.overlays, Overlays).overlays if e.by == "user"],
+        [e for e in read(reel.sfx, SoundEffects).effects if e.by == "user"],
     )
 
 
 # ---------- Claude, in the conversation ----------
 
 
-def _say(s: Path, name: str, text: str) -> None:
-    """A file for the other side, whole or not there."""
-    (part := s / f".{name}").write_text(text)
-    put(part, s / name)
-
-
 def _signs(s: Path) -> tuple[float, str]:
     """The last sign of Claude, a request or what it wrote: when, and what it is about."""
     try:
-        said = " ".join((s / "sign").read_text().split())[:80]
-        return max(
-            (s / f).stat().st_mtime
-            for f in ("sign", "output/edit/overlays.json", "output/edit/sfx.json")
-        ), said
+        said = " ".join((s / paths.SIGN).read_text().split())[:80]
+        return max((s / f).stat().st_mtime for f in paths.SIGNS), said
     except OSError:
         return 0, ""
 
@@ -212,7 +212,7 @@ def _handed_in(s: Path, n: int) -> dict | None:
 
     Waits for it.
     """
-    f, last, quiet, told = s / f"in-{n}.json", _signs(s), 0.0, False
+    f, last, quiet, told = s / paths.HANDED_IN.format(n), _signs(s), 0.0, False
     if not last[0]:
         log.info("now waiting for Claude")
     while not f.exists():
@@ -232,12 +232,11 @@ def _handed_in(s: Path, n: int) -> dict | None:
 # ---------- bringing it back ----------
 
 
-def _plain(s: Path, name: str) -> Path | None:
+def _plain(s: Path, f: Path) -> Path | None:
     """A regular file of the staging folder, not too large.
 
     None when it is something else, or when a link is on the way.
     """
-    f = s / name
     try:
         if any(p.is_symlink() for p in (f, *f.parents) if p != s and p.is_relative_to(s)):
             return None
@@ -255,7 +254,7 @@ def _only_plain(s: Path) -> None:
     if (library := s / "library").is_symlink():
         library.unlink()
     for f in library.rglob("*"):  # it goes into no folder that is a link
-        if f.is_symlink() or f.is_file() and not _plain(s, str(f.relative_to(s))):
+        if f.is_symlink() or f.is_file() and not _plain(s, f):
             f.unlink()
 
 
@@ -269,26 +268,25 @@ class Proposal:
     Its entries, their files and its scripts.
     """
 
-    def __init__(self, s: Path, edit: Path, out: Path) -> None:
-        self.s, self.edit = s, edit
+    def __init__(self, s: Path, reel: Reel) -> None:
+        self.s, self.at, self.edit = s, _staged(s), reel.edit
         self.refused: list[Refused] = []
         self.warnings: list[str] = []
         self.room = MOST_ALL
         self.pictures = {
-            f"overlays/{f.name}": f for f in self._files("output/edit/overlays", PICTURE_ENDINGS)
+            f"{home}/{f.name}": f
+            for home, types in (("overlays", PICTURE_ENDINGS), ("sfx", SOUND_TYPES))
+            for f in self._files(self.at.edit / home, types)
         }
-        self.pictures |= {
-            f"sfx/{f.name}": f for f in self._files("output/edit/sfx", SOUND_ENDINGS)
-        }
-        self.make = self._files("output/creative/make", MAKE)
-        self.mine, self.my_sounds = _kept(edit)
+        self.make = self._files(self.at.creative / "make", MAKE)
+        self.mine, self.my_sounds = _kept(reel)
         theirs = self._entries("overlays", TypeAdapter(Overlay))
         sounds = self._entries("effects", TypeAdapter(SoundEffect))
         self.fate: dict[int, Overlay] = {}  # what each overlay of Claude's file is in the edit
         self.overlays = self._new(self.mine, theirs, self.fate)
         self.sounds = self._new(self.my_sounds, sounds, {})
         self.names: dict[str, str] = {}  # what a file is called here -> what Claude called it
-        removed = read(out / "removed.json", Removed)
+        removed = read(reel.removed, Removed)
         theirs = self._own_names(
             theirs, [*self.mine, *self.my_sounds, *removed.overlays, *removed.effects]
         )
@@ -301,12 +299,12 @@ class Proposal:
                 self.goes_with[id(e)] = self.fate.get(id(same[0]))
         self._point()
 
-    def _files(self, folder: str, types: tuple[str, ...]) -> list[Path]:
+    def _files(self, folder: Path, types: Collection[str]) -> list[Path]:
         """The files directly in a folder of the staging folder that may come back."""
-        if (self.s / folder).resolve() != self.s / folder or not (self.s / folder).is_dir():
+        if folder.resolve() != folder or not folder.is_dir():
             return []  # it was made a link
         out = []
-        for f in sorted((self.s / folder).iterdir()):
+        for f in sorted(folder.iterdir()):
             size = f.lstat().st_size
             if (
                 f.name.startswith(".")
@@ -314,8 +312,8 @@ class Proposal:
                 or not f.is_symlink()
                 and f.is_dir()
             ):
-                log.info("%s/%s stays in the staging folder", folder, f.name)
-            elif not _plain(self.s, f"{folder}/{f.name}") or size > self.room:
+                log.info("%s stays in the staging folder", f.relative_to(self.s).as_posix())
+            elif not _plain(self.s, f) or size > self.room:
                 self.warnings.append(f"{f.name} was not brought back: it is a link, or too large.")
             else:
                 self.room -= size
@@ -324,20 +322,20 @@ class Proposal:
 
     def _entries(self, field: str, model: TypeAdapter) -> list:
         """The entries of overlays.json or sfx.json that have the right format."""
-        name = {"overlays": "overlays.json", "effects": "sfx.json"}[field]
+        at = {"overlays": self.at.overlays, "effects": self.at.sfx}[field]
         out: list = []
 
         def refuse(raw: object, called: str, error: str) -> None:
             key = hashlib.sha1(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:12]
             self.refused.append(Refused(key=key, name=called[:200], error=error[:500]))
 
-        f = _plain(self.s, f"output/edit/{name}")
+        f = _plain(self.s, at)
         try:
             raw = json.loads(f.read_text())[field] if f else None
             if not isinstance(raw, list):
                 raise ValueError(f"it has no list {field!r}")
         except (ValueError, KeyError, TypeError, RecursionError) as e:
-            refuse(name, name, f"it cannot be read: {e!r}")
+            refuse(at.name, at.name, f"it cannot be read: {e!r}")
             return out
         for i, one in enumerate(raw):
             try:
@@ -494,9 +492,10 @@ class Proposal:
 
 
 def _asks(s: Path, warnings: list[str]) -> list[Ask]:
-    if not (s / "output/creative/asks.json").exists():
+    asks = _staged(s).asks
+    if not asks.exists():
         return []
-    f, out = _plain(s, "output/creative/asks.json"), []
+    f, out = _plain(s, asks), []
     try:
         raw = json.loads(f.read_text()) if f else None
         if not isinstance(raw, list):
@@ -523,9 +522,8 @@ def _put(f: Path, to: Path, history: Path) -> None:
         (old := history / to.parent.name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(to, old / to.name)
     to.parent.mkdir(parents=True, exist_ok=True)
-    part = to.with_name(f".{to.name}.part")
-    shutil.copyfile(f, part)
-    put(part, to)
+    with writing(to) as part:
+        shutil.copyfile(f, part)
 
 
 def _made_by(asset: str, make: list[Path], library: Path) -> str | None:
@@ -549,10 +547,10 @@ def _made_by(asset: str, make: list[Path], library: Path) -> str | None:
 # ---------- the run ----------
 
 
-def _begin(s: Path, project: Path, icons: IconStyle) -> str:
-    kept, _ = _kept(project / "edit")
+def _begin(s: Path, reel: Reel, icons: IconStyle) -> str:
+    kept, _ = _kept(reel)
     # an article that the owner kept is there already
-    links = [x.url for x in ask.links_of(project) if not any(x.url in o.note for o in kept)]
+    links = [x.url for x in ask.links_of(reel) if not any(x.url in o.note for o in kept)]
     news = NEWS.format(links="\n".join(f"  {x}" for x in links), how=ask.NEWS) if links else ""
     return BEGIN.format(
         at=s,
@@ -571,14 +569,14 @@ def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
     """
     out, own = [], {id(e) for e in got.overlays}
     for e in got.overlays:
-        if ask.is_article(e) and (on := span(tl, e)) and on[1] - on[0] < ask.READ_S - 0.05:
+        if article.is_article(e) and (on := span(tl, e)) and article.too_short(*on):
             out.append(
                 Refused(
                     key=entry_key(e),
                     name=e.asset,
                     error=(
-                        f"it shows for {on[1] - on[0]:.1f} s: an article needs {ask.READ_S:g} s "
-                        "at least"
+                        f"it shows for {on[1] - on[0]:.1f} s: an article needs "
+                        f"{article.READ_S:g} s at least"
                     ),
                 )
             )
@@ -598,42 +596,39 @@ def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
     return out
 
 
-def run(project: Path, sounds: Path, icons: IconStyle = "hand") -> Report:
+def run(reel: Reel, icons: IconStyle = "hand") -> Report:
     """The whole creative analysis of a project, into its edit and creative/report.json.
 
     icons: the style they are drawn in.
     """
-    if wrong := Project.load(project).problem():
+    assert reel.root  # the command line takes a project only
+    if wrong := Project.load(reel.root).problem():
         raise ValueError(wrong[1])
     (desk := desk_dir().resolve()).mkdir(parents=True, exist_ok=True)
     # held for as long as this runs: by that, the server knows it from one that a run before has
     # left
-    with system.making(desk, "work-") as s:
-        return _run(Path(s), project, sounds, icons)
+    with system.making(desk, paths.WORK) as s:
+        return _run(Path(s), reel, icons)
 
 
-def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
+def _run(s: Path, reel: Reel, icons: IconStyle) -> Report:
     began = time.monotonic()
-    edit = project / "edit"
-    out = project / "creative"
-    library = library_dir()
+    library, at = library_dir(), _staged(s)
     log.info("step brief 1/4")
-    creative.brief(edit, out, library, sounds, project)
-    _stage(s, edit, out, library, sounds)
+    creative.brief(reel, library)
+    _stage(s, reel, library)
     trouble = []
-    (s / "run.json").write_text(json.dumps({"project": project.name, "icons": icons}))
-    before = [(s / f"output/edit/{f}").read_bytes() for f in ("overlays.json", "sfx.json")]
+    (s / "run.json").write_text(json.dumps({"project": reel.home.name, "icons": icons}))
+    before = [f.read_bytes() for f in (at.overlays, at.sfx)]
 
     log.info("step claude 2/4")
-    _say(s, "begin.md", _begin(s, project, icons))
-    tl, cut = creative.load(edit)
-    with system.making(out) as d:
+    save_text(s / paths.BEGIN, _begin(s, reel, icons))
+    tl, cut = creative.played(reel)
+    with system.making(reel.creative) as d:
         for n in range(TRIES + 1):
             hand = _handed_in(s, n)
             if hand is None:
-                if before == [
-                    (s / f"output/edit/{f}").read_bytes() for f in ("overlays.json", "sfx.json")
-                ]:
+                if before == [f.read_bytes() for f in (at.overlays, at.sfx)]:
                     raise RuntimeError(
                         "Claude did not answer. Your edit is as it was. Open the editor from a "
                         "conversation with Claude, and press the button again."
@@ -644,12 +639,10 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
             log.info("step check 3/4")
             (pictures := Path(d) / str(n)).mkdir()
             _only_plain(s)
-            got = Proposal(s, edit, out)
+            got = Proposal(s, reel)
             got.copy(pictures)
             # with what it found on the web
-            found, _ = creative.examine(
-                edit, tl, cut, *got.both(), s / "library", project, pictures
-            )
+            found, _ = creative.examine(reel, tl, cut, *got.both(), s / "library", pictures)
             # nobody would see those
             again = [
                 *got.reused(library),
@@ -665,9 +658,8 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
                 "now Claude mends what the check refused: %s",
                 ", ".join(r.name for r in got.refused),
             )
-            _say(
-                s,
-                f"back-{n}.json",
+            save_text(
+                s / paths.ANSWER.format(n),
                 json.dumps(
                     {
                         "text": BACK.format(
@@ -677,9 +669,8 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
                 ),
             )
         got.drop_refused()
-        _say(
-            s,
-            f"back-{n}.json",
+        save_text(
+            s / paths.ANSWER.format(n),
             json.dumps(
                 {
                     "done": True,
@@ -699,34 +690,33 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
         warnings = [*trouble, *got.warnings]
         asks = _asks(s, warnings)
         was = [
-            *read(edit / "overlays.json", Overlays).overlays,
-            *read(edit / "sfx.json", SoundEffects).effects,
+            *read(reel.overlays, Overlays).overlays,
+            *read(reel.sfx, SoundEffects).effects,
         ]
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         history = next(
             h
             for n in count(1)
-            if not (h := out / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
+            if not (h := reel.creative / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
         )
         history.mkdir(parents=True)
-        for f in (edit / "overlays.json", edit / "sfx.json", out / "report.json"):
+        for f in (reel.overlays, reel.sfx, reel.report):
             if f.exists():
                 shutil.copy2(f, history)
         # the files first: the edit never names one that is not there
         for e in (*got.overlays, *got.sounds):
             if not isinstance(e, Text):
-                _put(pictures / e.asset, edit / e.asset, history)
-        for f in got.make:
-            _put(f, out / "make" / f.name, history)
+                _put(pictures / e.asset, reel.edit / e.asset, history)
+        made = [reel.creative / "make" / f.name for f in got.make]
+        for f, to in zip(got.make, made):
+            _put(f, to, history)
         ovl, sfx = got.both()
-        save(edit / "overlays.json", ovl, exclude_none=True)
-        save(edit / "sfx.json", sfx, exclude_none=True)
+        save(reel.overlays, ovl, exclude_none=True)
+        save(reel.sfx, sfx, exclude_none=True)
         web.keep(
             s / "library", library, [e.asset for e in got.overlays if not isinstance(e, Text)]
         )
-    (out / "asks.json").write_text(
-        json.dumps([a.model_dump() for a in asks], ensure_ascii=False, indent=1)
-    )
+    reel.asks.write_text(json.dumps([a.model_dump() for a in asks], ensure_ascii=False, indent=1))
     report = Report(
         made_at=now(),
         icons=icons,
@@ -738,9 +728,7 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
                 kind=kind,
                 name=name_of(e),
                 note=e.note,
-                made_by=None
-                if isinstance(e, Text)
-                else _made_by(e.asset, [out / "make" / f.name for f in got.make], library),
+                made_by=None if isinstance(e, Text) else _made_by(e.asset, made, library),
             )
             for kind, entries in (("overlay", got.overlays), ("sound", got.sounds))
             for e in entries
@@ -751,14 +739,14 @@ def _run(s: Path, project: Path, sounds: Path, icons: IconStyle) -> Report:
         replaced=sum(e.by == "auto" for e in was),
         kept=sum(e.by == "user" for e in was),
     )
-    save(out / "report.json", report)
-    creative.check(edit, out, library, project)
+    save(reel.report, report)
+    creative.check(reel, library)
     log.info(
         "%d proposed, %d of the run before replaced, %d of yours kept, %d refused, in %s",
         len(report.added),
         report.replaced,
         report.kept,
         len(report.refused),
-        edit,
+        reel.edit,
     )
     return report

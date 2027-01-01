@@ -15,6 +15,7 @@ from reel_ir import (
     Crop,
     Cut,
     FaceSample,
+    Reel,
     Shot,
     Shots,
     Source,
@@ -22,6 +23,7 @@ from reel_ir import (
     VisualAnalysis,
     Word,
     house_look,
+    load,
     save,
     select,
     with_own_shots,
@@ -587,8 +589,9 @@ def test_scenes() -> None:
     other = next(t.take for t in s1.takes if t.take != s1.auto)
     with tempfile.TemporaryDirectory() as d:
         analysis, edit = Path(d) / "analysis", Path(d) / "edit"
+        here = Reel(None, edit, analysis)
         read = lambda: Cut.model_validate_json((edit / "cut.json").read_text())
-        scenes.write(a, faces, env, fs, analysis, edit)
+        scenes.write(a, faces, env, fs, here)
         assert [(c.by, c.speed_by) for c in read().scenes] == [("auto", "auto")] * 2 and (
             analysis / "scenes.json"
         ).exists()
@@ -596,7 +599,7 @@ def test_scenes() -> None:
         user = select(sc, {s1.id: other, s2.id: s2.auto}, {s2.id: 1.15})
         save(edit / "cut.json", user)
         # re-running the analysis keeps both, with the take's shots
-        scenes.write(a, faces, env, fs, analysis, edit)
+        scenes.write(a, faces, env, fs, here)
         cut = read()
         assert (cut.scenes[0].take, cut.scenes[0].by) == (other, "user"), cut
         assert cut.scenes[0].shots == next(t for t in s1.takes if t.take == other).shots
@@ -609,25 +612,26 @@ def test_scenes() -> None:
             update=dict(start=s.start + third, end=s.end - third, crop=Crop(zoom=3, x=0.5, y=0.5))
         )
         save(edit / "shots.json", Shots(shots=[mine]))
-        reel = render.timeline(with_own_shots(read(), edit))
+        reel = render.timeline(with_own_shots(read(), here.shots))
         assert [s.crop.zoom == 3 for s in reel.shots].index(True) == 1, reel.shots
         by_hand = read()
         by_hand.scenes[0].shots[0].crop = mine.crop
         save(edit / "cut.json", by_hand)
-        scenes.write(a, faces, env, fs, analysis, edit)
+        scenes.write(a, faces, env, fs, here)
         assert (
-            read().scenes == cut.scenes and render.timeline(with_own_shots(read(), edit)) == reel
+            read().scenes == cut.scenes
+            and render.timeline(with_own_shots(read(), here.shots)) == reel
         )
         cut.scenes[0].start += 1  # the take moved: the pick no longer matches it
         save(edit / "cut.json", cut)
-        scenes.write(a, faces, env, fs, analysis, edit)
+        scenes.write(a, faces, env, fs, here)
         # backed up
         assert read().scenes[0].take == s1.auto and len(list(edit.glob("cut.*.json"))) == 1
         cut = read()
         cut.scenes[1].speed = 1.4  # saved under an older, higher limit
         save(edit / "cut.json", cut)
         time.sleep(1)  # backups are named by the second
-        scenes.write(a, faces, env, fs, analysis, edit)
+        scenes.write(a, faces, env, fs, here)
         c = read().scenes[1]  # back to the automatic speed
         assert (c.speed_by, c.speed) == (
             "auto",
@@ -638,20 +642,21 @@ def test_scenes() -> None:
 
     with tempfile.TemporaryDirectory() as d:
         edit = Path(d) / "edit"
-        start_edit(a.source, edit)  # a new edit starts with the house look
+        here = Reel(None, edit, Path(d) / "analysis")
+        start_edit(a.source, here)  # a new edit starts with the house look
         assert Color.model_validate_json((edit / "color.json").read_text()) == house_look()
         # and none of your own shots
         assert Shots.model_validate_json((edit / "shots.json").read_text()) == Shots()
         save(edit / "color.json", Color(tint=0.2))
         save(edit / "shots.json", Shots(shots=s1.takes[0].shots))
         save(edit / "cut.json", select(sc, {s.id: s.auto for s in sc.scenes}))
-        start_edit(a.source, edit)  # the same recording: the edit stays as it is
+        start_edit(a.source, here)  # the same recording: the edit stays as it is
         assert Color.model_validate_json((edit / "color.json").read_text()).tint == 0.2
         assert (
             Shots.model_validate_json((edit / "shots.json").read_text()).shots == s1.takes[0].shots
         )
         # another one: a new edit, the old one aside
-        start_edit(a.source.model_copy(update={"path": "other.mov"}), edit)
+        start_edit(a.source.model_copy(update={"path": "other.mov"}), here)
         aside = [p for p in Path(d).iterdir() if p.name.startswith("edit.")]
         assert (
             len(aside) == 1
@@ -779,17 +784,15 @@ def test_sound() -> None:
     assert abs(db(int(0.7 * n), n) + 18) < 0.5, db(int(0.7 * n), n)
 
     with tempfile.TemporaryDirectory() as d:
-        edit = Path(d)
-        sound.write(Sound(low_gain=1), edit)
-        assert Sound.model_validate_json((edit / "sound.json").read_text()) == Sound(low_gain=1)
-        sound.write(Sound(low_gain=2), edit)  # a new analysis replaces its own proposal ...
-        assert Sound.model_validate_json((edit / "sound.json").read_text()).low_gain == 2
+        f = Path(d) / "sound.json"
+        sound.write(Sound(low_gain=1), f)
+        assert load(f, Sound) == Sound(low_gain=1)
+        sound.write(Sound(low_gain=2), f)  # a new analysis replaces its own proposal ...
+        assert load(f, Sound).low_gain == 2
         mine = Sound(by="user", low_gain=-3)
-        save(edit / "sound.json", mine)
-        sound.write(Sound(low_gain=2), edit)  # ... but not what you saved in the page
-        assert Sound.model_validate_json((edit / "sound.json").read_text()) == mine
-        (edit / "sound.json").write_text("{")
-        sound.write(Sound(low_gain=2), edit)  # unreadable: kept aside, not lost
-        assert (edit / "sound.unreadable.json").read_text() == "{" and (
-            edit / "sound.json"
-        ).exists()
+        save(f, mine)
+        sound.write(Sound(low_gain=2), f)  # ... but not what you saved in the page
+        assert load(f, Sound) == mine
+        f.write_text("{")
+        sound.write(Sound(low_gain=2), f)  # unreadable: kept aside, not lost
+        assert (Path(d) / "sound.unreadable.json").read_text() == "{" and f.exists()
