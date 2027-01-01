@@ -460,7 +460,8 @@ def answer_of(call, path: str):
 
 def test_media() -> None:
     with studio() as (d, p, call):
-        with answer_of(call, "/") as r:
+        (d / "index.html").write_text("the page")  # a stand-in: git does not have the built one
+        with mock.patch.object(server, "DIST", d), answer_of(call, "/") as r:
             assert r.headers["X-Frame-Options"] == "DENY"
         key = entry_key(SUN)
         for path, kind in (

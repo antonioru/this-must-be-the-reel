@@ -176,7 +176,7 @@ What you can delete when no job runs:
 | Apps in `apps/`, no `src/` folder | Each app has its code, tests and README together. uv always installs the packages, so `src/` has no benefit |
 | The server uses only the standard library | It has one user on one computer. A web framework has no benefit |
 | A job is a separate program | An error or a stop of a job does not stop the page |
-| The built page is in git (`apps/ui/reel_ui/dist/`) | Users do not need Node. The workflow makes sure that the build agrees with the source |
+| The built page is not in git (`apps/ui/reel_ui/dist/`) | It is made from the source. The workflow builds it one time, tests it and puts it in the zip file of the release, thus users do not need Node |
 | The start scripts install all with uv | Users do not need to install Python. The versions are the same on each computer |
 
 ## 8. Known limits and next steps

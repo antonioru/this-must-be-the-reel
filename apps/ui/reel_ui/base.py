@@ -51,7 +51,9 @@ TEXT = {
     ),
     "library_type": "{name} does not work here. Use {types}.",
     "no_page": (
-        "The page is not built yet. In a terminal: cd apps/ui/web && pnpm install && pnpm build"
+        "This copy of the editor has no page. Get the complete one, as "
+        "https://github.com/antonioru/this-must-be-the-reel says, or build the page in a "
+        "terminal: cd apps/ui/web && pnpm install && pnpm build"
     ),
 }
 

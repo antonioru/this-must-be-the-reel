@@ -6,6 +6,7 @@ permissions:
 
 jobs:
   app:
+    needs: page # which builds the page: git does not have it
     strategy:
       fail-fast: false
       matrix:
@@ -17,6 +18,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: apps/ui/reel_ui/dist
 
       - name: The editor opens, as the plugin opens it
         run: | # spaces and an accent on purpose: the folders of real people have them
@@ -101,7 +106,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: npx --yes pnpm@12 install --frozen-lockfile
       - run: npx --yes pnpm@12 test
-      - run: npx --yes pnpm@12 build && git diff --exit-code # what people get is what the sources make
+      - run: npx --yes pnpm@12 build
+      - uses: actions/upload-artifact@v7 # for the other two jobs: what people get is what was tested
+        with:
+          name: page
+          path: apps/ui/reel_ui/dist
+          if-no-files-found: error
 
   release: # when plugin.json on main has a version that is not out yet. README.md and docs/marketplace.json lead to the newest one's zip
     if: github.ref == 'refs/heads/main'
@@ -114,12 +124,18 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: page
+          path: apps/ui/reel_ui/dist
       - run: |
           tag=v$(jq -r .version .claude-plugin/plugin.json)
           if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is out already"; exit; fi
           zip=$RUNNER_TEMP/this-must-be-the-reel.zip
-          git archive --format=zip -o "$zip" HEAD
+          git add --force apps/ui/reel_ui/dist # `git archive` takes only what git knows
+          git archive --format=zip -o "$zip" "$(git write-tree)"
           unzip -q "$zip" -d "$RUNNER_TEMP/unpacked"
+          ls "$RUNNER_TEMP/unpacked/apps/ui/reel_ui/dist/index.html" # no release without the page
           claude() { npx --yes @anthropic-ai/claude-code "$@"; }
           claude plugin validate "$RUNNER_TEMP/unpacked" --strict
           claude plugin install this-must-be-the-reel --marketplace "$RUNNER_TEMP/unpacked"

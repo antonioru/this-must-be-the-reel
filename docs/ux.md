@@ -131,7 +131,7 @@ second version elsewhere.
 | `nothing_left` | At least one scene has to stay in the video. |
 | `library_type` | {name} does not work here. Use {types}. |
 | `too_large` | {name} is too large ({size}; at most {most}). |
-| `no_page` | The page is not built yet. In a terminal: cd apps/ui/web && pnpm install && pnpm build |
+| `no_page` | This copy of the editor has no page. Get the complete one, as https://github.com/antonioru/this-must-be-the-reel says, or build the page in a terminal: cd apps/ui/web && pnpm install && pnpm build |
 | `offline` | The app is not answering. Ask Claude to open it again, then try once more. |
 
 These are for Claude to read, in the conversation, and never on the page:
