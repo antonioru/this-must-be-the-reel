@@ -1,12 +1,18 @@
 {
   "name": "effortless",
   "description": "The Claude Code plugins of Effortless Technologies.",
-  "owner": { "name": "Effortless Technologies" },
+  "owner": {
+    "name": "Effortless Technologies"
+  },
   "plugins": [
     {
       "name": "this-must-be-the-reel",
-      "source": "./",
-      "description": "Turns a raw video of someone talking to the camera into a finished vertical reel, in a simple editor on your own computer."
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/antonioru/this-must-be-the-reel/releases/latest/download/this-must-be-the-reel.zip"
+      },
+      "description": "Turns a raw video of someone talking to the camera into a finished vertical reel, in a simple editor on your own computer.",
+      "displayName": "This Must Be The Reel"
     }
   ]
 }

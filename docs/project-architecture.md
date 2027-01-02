@@ -52,7 +52,7 @@ engine/                all work on the video
 shared/                what the server and the engine both use: file formats, folders, differences between systems
   defaults/            the color that a new edit starts with
 tests/                 the tests of engine/, server/ and shared/. The page has its tests beside its code
-docs/                  these documents, the site of the marketplace, and the pictures of README.md
+docs/                  these documents, and the pictures of README.md
 .github/workflows/     the checks on Windows and Linux, and the release
 pyproject.toml, uv.lock              all packages in one environment, at exact versions
 ```

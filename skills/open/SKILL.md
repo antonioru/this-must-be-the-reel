@@ -156,10 +156,10 @@ download https://github.com/antonioru/this-must-be-the-reel/releases/latest/down
 click **Plugins** at the side (or **Customize**, then **Plugins**), **Add**, **Upload plugin**, and choose that file. If the app asks, they choose
 **Replace**. The new version is there in the next chat.
 
-Only if `${CLAUDE_PLUGIN_DATA}` ends in `-effortless`, a command installed it, and you update it: run `claude plugin marketplace update effortless`,
-then `claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that runs this conversation, as another one on this
-computer can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell `& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about each of the two:
-tell them before that they can allow it. An editor that is open stays as it was, until it gets a new start.
+Only if `${CLAUDE_PLUGIN_DATA}` ends in `-effortless`, a command installed it, and you update it with
+`claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that runs this conversation, as another one on this computer
+can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell `& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about it: tell them before
+that they can allow it. An editor that is open stays as it was, until it gets a new start.
 
 ## A new start
 

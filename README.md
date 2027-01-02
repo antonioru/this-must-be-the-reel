@@ -85,13 +85,12 @@ Now drop your video in. From here on, this is all you do: a new chat in **Code**
 To install it. Then start `claude`, and write: Open the reel editor
 
 ```bash
-claude plugin install this-must-be-the-reel --marketplace https://antonioru.github.io/this-must-be-the-reel/marketplace.json
+claude plugin install this-must-be-the-reel --marketplace https://raw.githubusercontent.com/antonioru/this-must-be-the-reel/main/.claude-plugin/marketplace.json
 ```
 
 To update it:
 
 ```bash
-claude plugin marketplace update effortless
 claude plugin update this-must-be-the-reel@effortless
 ```
 
