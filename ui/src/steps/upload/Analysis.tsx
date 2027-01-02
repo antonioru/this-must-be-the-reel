@@ -55,7 +55,10 @@ export const Analysis = () => {
   useEffect(() => { // and goes on by itself, unless it was over when this page was opened
     if (!job) return
     if (before.current === undefined) before.current = on ? null : job.started
-    else if (job.state === 'done' && job.started !== before.current) summary ? go(stagePath(slug, 'scenes')) : reload() // over before it was seen at work
+    else if (job.state === 'done' && job.started !== before.current) { // over before it was seen at work
+      if (summary) go(stagePath(slug, 'scenes'))
+      else reload()
+    }
   }, [on, job, summary, slug, reload])
 
   const stop = async () => {
@@ -86,38 +89,33 @@ export const Analysis = () => {
     />
   )
   if (on || auto || !summary) {
-    const waits = running && !on && !tools ? `Waiting for “${running.name}” to be done` : null
-    return tools
-      ? (
-          <Wizard
-            stage="analysis"
-            detail={detail}
-            title="Getting ready"
-            about={'The tools for listening and seeing are fetched. This happens once, and goes on by itself. '
-              + 'You can do something else meanwhile.'}
-            preview={preview}
-          >
-            <Working job={now} label="Getting ready" usually="This takes some minutes" onStop={stop} />
-          </Wizard>
-        )
-      : (
-          <Wizard
-            stage="analysis"
-            detail={detail}
-            title="Finding your best takes"
-            about="You can do something else meanwhile. It goes on by itself, and then your scenes open."
-            preview={preview}
-          >
-            <Working
-              job={job}
-              label="Finding your best takes"
-              usually={waits ?? (prepares(job)
-                ? 'A video from a phone takes longer: it is prepared first'
-                : `Usually ${about(detail.duration_s)}`)}
-              onStop={stop}
-            />
-          </Wizard>
-        )
+    if (tools) return (
+      <Wizard
+        stage="analysis"
+        detail={detail}
+        title="Getting ready"
+        about={'The tools for listening and seeing are fetched. This happens once, and goes on by itself. '
+          + 'You can do something else meanwhile.'}
+        preview={preview}
+      >
+        <Working job={now} label="Getting ready" usually="This takes some minutes" onStop={stop} />
+      </Wizard>
+    )
+    const waits = running && !on ? `Waiting for “${running.name}” to be done` : null
+    const usually = prepares(job)
+      ? 'A video from a phone takes longer: it is prepared first'
+      : `Usually ${about(detail.duration_s)}`
+    return (
+      <Wizard
+        stage="analysis"
+        detail={detail}
+        title="Finding your best takes"
+        about="You can do something else meanwhile. It goes on by itself, and then your scenes open."
+        preview={preview}
+      >
+        <Working job={job} label="Finding your best takes" usually={waits ?? usually} onStop={stop} />
+      </Wizard>
+    )
   }
   return (
     <Wizard

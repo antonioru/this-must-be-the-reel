@@ -52,7 +52,10 @@ export const Upload = () => {
   }
 
   const take = (files: Iterable<File>) => {
-    for (const f of files) f.type.startsWith('video/') || /\.(mov|mp4|m4v|mkv)$/i.test(f.name) ? takeVideo(f) : takeScript(f)
+    for (const f of files) {
+      if (f.type.startsWith('video/') || /\.(mov|mp4|m4v|mkv)$/i.test(f.name)) takeVideo(f)
+      else takeScript(f)
+    }
   }
 
   const drop = {
@@ -73,26 +76,57 @@ export const Upload = () => {
 
   useEffect(() => { // asked for while it was still on its way
     if (!wanted || !ready || starting.current) return
-    starting.current = true;
-    (async () => {
+    const begin = async () => {
       if (!ready.models || !here) {
         await api.startModels(language).catch((e: ApiError) => {
           if (e.code !== 'busy') throw e // else this video waits for its turn
         })
       }
       const name = video!.file.name.replace(/\.\w+$/, '').trim().slice(0, 80)
-      go(stagePath((await api.newProject({
+      const { slug } = await api.newProject({
         video: ready.path,
         ...(name && { name }),
         ...(script?.text.trim() ? { script } : {}),
         language
-      })).slug, 'analysis'))
-    })().catch((e: ApiError) => {
+      })
+      go(stagePath(slug, 'analysis'))
+    }
+    starting.current = true
+    begin().catch((e: ApiError) => {
       starting.current = false
       setWanted(false)
       setError(e.message)
     })
   }, [wanted, ready, script])
+
+  /** How far the video is, under its name. */
+  const progress = ({ error, sent, file }: Video) => {
+    if (error) return <Text c="red.9" role="alert">{error}</Text>
+    if (ready) return (
+      <span className="good">
+        <IconCheck size={18} />
+        {`Ready. ${ready.duration_s ? `${minutes(ready.duration_s)} long` : ''}`}
+      </span>
+    )
+    return (
+      <>
+        <HowFar share={sent} label="Uploading" />
+        <Text size="sm" c="dimmed">
+          {sent < 1 ? `Uploading, ${Math.round(sent * 100)}% of ${bytes(file.size)}. Keep this page open.` : 'Checking it…'}
+        </Text>
+      </>
+    )
+  }
+
+  const waits = ready ? 'Starting…' : 'Starts after the upload…'
+  const transcript = script
+    ? (
+        <span className="good">
+          <IconCheck size={18} />
+          {script.name}
+        </span>
+      )
+    : <Text c="dimmed">If you read from a text, add it: the captions will spell everything the way it does.</Text>
 
   return (
     <Wizard
@@ -108,25 +142,7 @@ export const Upload = () => {
             <Frame picture={<Still key={video.file.name + video.file.size} file={video.file} />}>
               <Stack gap="xs" className="file">
                 <Title order={2}>{video.file.name}</Title>
-                {video.error
-                  ? <Text c="red.9" role="alert">{video.error}</Text>
-                  : ready
-                    ? (
-                        <span className="good">
-                          <IconCheck size={18} />
-                          {`Ready. ${ready.duration_s ? `${minutes(ready.duration_s)} long` : ''}`}
-                        </span>
-                      )
-                    : (
-                        <>
-                          <HowFar share={video.sent} label="Uploading" />
-                          <Text size="sm" c="dimmed">
-                            {video.sent < 1
-                              ? `Uploading, ${Math.round(video.sent * 100)}% of ${bytes(video.file.size)}. Keep this page open.`
-                              : 'Checking it…'}
-                          </Text>
-                        </>
-                      )}
+                {progress(video)}
                 <Choose text="Choose another" variant="light" color="gray" size="xs" accept={VIDEO} onFile={f => take([f])} />
               </Stack>
             </Frame>
@@ -147,7 +163,15 @@ export const Upload = () => {
               )}
             />
           )}
-      next={<Button size="md" disabled={!video || !!video.error || wanted} onClick={() => (agreed ? setWanted(true) : setAsking(true))}>{wanted ? (ready ? 'Starting…' : 'Starts after the upload…') : 'Analyze scenes'}</Button>}
+      next={(
+        <Button
+          size="md"
+          disabled={!video || !!video.error || wanted}
+          onClick={() => (agreed ? setWanted(true) : setAsking(true))}
+        >
+          {wanted ? waits : 'Analyze scenes'}
+        </Button>
+      )}
       below={mine.length > 0 && (
         <>
           <Title order={2}>Your videos</Title>
@@ -185,14 +209,7 @@ export const Upload = () => {
                     onChange={e => setScript({ name: 'pasted.md', text: e.target.value })}
                   />
                 )
-              : script
-                ? (
-                    <span className="good">
-                      <IconCheck size={18} />
-                      {script.name}
-                    </span>
-                  )
-                : <Text c="dimmed">If you read from a text, add it: the captions will spell everything the way it does.</Text>}
+              : transcript}
             <Group gap="xs">
               <Choose
                 text={script && !pasting ? 'Choose another' : 'Choose a file'}
