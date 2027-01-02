@@ -12,7 +12,7 @@ import {
 } from "./doc";
 import { heardIn, laidOut } from "./laid";
 import { News, useNews } from "./News";
-import { busy, failure, useJobsNow } from "../../jobs";
+import { busy, coming, failure, useJobsNow } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, go, setGuard, stagePath } from "../../route";
 import { statusOf, useEdits } from "../../saving";
@@ -47,9 +47,9 @@ function At({ job, heard }: { job: Job; heard: boolean }) {
 /** Step 3: what goes on top. Claude proposes it, the user looks through it and says what to change. */
 export function Creative() {
   const { slug, detail } = useReel(), { jobs, running, heard, refresh } = useJobsNow(), [opened, setOpened] = useState(false);
-  const [data, setData] = useState<{ film: Film; c: Answer; n: number; why?: string } | null>(null), [error, setError] = useState<string | null>(null), [asked, setAsked] = useState<string | null>(null);
+  const [data, setData] = useState<{ film: Film; c: Answer; n: number; why?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null), [asked, setAsked] = useState<string | boolean>(false);
   const job = jobs?.creative, on = job?.state === "running", n = useRef(0);
-  const pending = !on && !!asked && Date.parse(asked) > Date.parse(job?.started ?? "1970"); // started, not seen at work yet
   const [picked, setPicked] = useState<IconStyle | null>(null), style = [picked, job?.options.icons, data?.c.report?.icons].find((s): s is IconStyle => !!s && s in STYLES) ?? "hand";
   const news = useNews(slug);
   const read = useCallback(async (why?: string) => { // why: what the new review says first
@@ -65,7 +65,7 @@ export function Creative() {
   const start = async (): Promise<string | null> => { // why it was refused, for the screen that asked
     setError(null);
     try {
-      setAsked((await api.start(slug, "creative", { icons: style })).started);
+      setAsked((await api.start(slug, "creative", { icons: style })).started!);
       refresh();
       return null;
     } catch (e) {
@@ -75,7 +75,7 @@ export function Creative() {
   const stop = async () => { try { await api.stop(slug, "creative"); } catch (e) { setError((e as ApiError).message); } refresh(); };
   const notice = error && <Notice text={error} onClose={() => setError(null)} />, back = <Button component="a" variant="default" href={stagePath(slug, "scenes")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>Scenes</Button>;
 
-  if (on || pending) return (
+  if (on || coming(asked, job)) return (
     <Wizard stage="creative" detail={detail} notice={notice} back={back} title="Coming up with the fun part" preview={<Thumb slug={slug} />}
       about="Claude works on it beside your chat. You can do something else meanwhile: it goes on by itself, and then you look through the ideas.">
       <Working kind="creative" job={on ? job : null} label="Coming up with the fun part" usually="Usually 10 to 15 minutes" now={on && <At job={job} heard={heard} />} onStop={stop} />

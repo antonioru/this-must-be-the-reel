@@ -87,6 +87,7 @@ test("what a new video waits for: the tools first, and a fetch of them that fail
   // a start is under way until the page has seen that run, which can be over already then
   const run = job("failed", "2026-12-20T10:05");
   expect([coming(false, idle, idle), coming(true, run, idle), coming("2026-12-20T10:06", run, idle)]).toEqual([false, true, true]);
+  expect([coming(false, undefined), coming("2026-12-20T10:05", undefined)]).toEqual([false, true]); // not known yet
   for (const [analyze, models] of [[run, idle], [idle, job("done", "2026-12-20T10:05")], [run, job("running", "2026-12-20T10:07")]]) expect(coming("2026-12-20T10:05", analyze, models)).toBe(false);
 });
 

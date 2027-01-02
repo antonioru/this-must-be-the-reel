@@ -184,7 +184,7 @@ export function Analysis() {
   const [error, setError] = useState<string | null>(null), asked = useRef<string | boolean>(false), before = useRef<string | null>(undefined);
   const job = jobs?.analyze ?? null, on = job?.state === "running", tools = running?.kind === "models";
   const { kind, wrong: failed, auto } = jobs ? next(jobs.analyze, jobs.models, summary?.analysed_at, detail.language, detail.language_sure) : { wrong: null };
-  const starting = () => !!jobs && coming(asked.current, jobs.analyze, jobs.models);
+  const starting = () => coming(asked.current, jobs?.analyze, jobs?.models);
   const start = useCallback(async () => {
     if (starting()) return; // clicked twice
     asked.current = true;

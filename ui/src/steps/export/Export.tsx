@@ -5,7 +5,7 @@ import { api, ApiError, at } from "../../api";
 import { useHands } from "../../claude";
 import { heardIn, laidOut } from "../creative/laid";
 import { doubts, toPaste, unknown } from "./finished";
-import { busy, failure, STEPS, useJobsNow, where } from "../../jobs";
+import { busy, coming, failure, STEPS, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, stagePath } from "../../route";
 import { editList, load, type Film } from "../scenes/edit";
@@ -56,11 +56,26 @@ const Make = ({ sign: Sign, title, children }: { sign: Icon; title: string; chil
 
 function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; onPlay: (at: number) => void }) {
   const { slug, detail } = useReel(), { jobs, running, refresh } = useJobsNow(), job = jobs!.export, on = job.state === "running";
-  const [data, setData] = useState<Exports | null>(null), [starting, setStarting] = useState(false), [watching, setWatching] = useState(false);
+  const [data, setData] = useState<Exports | null>(null), [watching, setWatching] = useState(false);
+  const [asked, setAsked] = useState<string | boolean>(false), starting = coming(asked, job);
   const read = useCallback(() => { api.exports(slug).then(setData, e => onFail(e.message)); }, [slug]);
-  useEffect(() => { read(); setStarting(false); }, [read, job.state, job.started]); // one that ended is in the list
-  const act = async (what: () => Promise<unknown>) => { onFail(null); try { await what(); } catch (e) { onFail((e as ApiError).message); setStarting(false); } };
-  const start = () => { setStarting(true); act(async () => { await api.start(slug, "export", { size: "4k" }); refresh(); }); };
+  useEffect(read, [read, job.state, job.started]); // one that ended is in the list
+  const act = async (what: () => Promise<unknown>) => {
+    onFail(null);
+    try {
+      await what();
+    } catch (e) {
+      onFail((e as ApiError).message);
+      setAsked(false);
+    }
+  };
+  const start = () => {
+    setAsked(true);
+    act(async () => {
+      setAsked((await api.start(slug, "export", { size: "4k" })).started!);
+      refresh();
+    });
+  };
 
   const made = data?.exports.find(e => e.size === "4k") ?? null, fresh = made && !made.stale, waits = busy(running), odd = fresh ? doubts(made.captions) : [];
   const wrong = !on && ["failed", "interrupted"].includes(job.state) && !(made && Date.parse(made.made_at) > Date.parse(job.ended!)) ? failure(job) : null;

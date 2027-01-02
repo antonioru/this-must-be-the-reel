@@ -73,10 +73,11 @@ export function next(analyze: Job, models: Job, scenes: string | null = null, la
   return { kind: wrong === models || (gone && since >= 0) ? "models" : "analyze", wrong, auto: !wrong && (gone || analyze.state === "idle") };
 }
 
-/** A start that the page asked for is under way until the page has seen that run: at work, or over already, as one that ends in its first moment.
- *  `asked`: when it began, as the server answered; true until it does. */
-export const coming = (asked: string | boolean, analyze: Job, models: Job): boolean =>
-  typeof asked === "string" ? ![analyze, models].some(j => j.started && j.started >= asked) : asked;
+/** A start that the page asked for is under way until the page has seen that run: at work, or over already, as one that
+ *  ends in its first moment. `asked`: when it began, as the server answered; true until it does. `jobs`: what it can
+ *  be; undefined: not known yet. */
+export const coming = (asked: string | boolean, ...jobs: (Job | undefined)[]): boolean =>
+  typeof asked === "string" ? !jobs.some(j => j?.started && j.started >= asked) : asked;
 
 /** The job when it is over. A question that gets no answer is asked again, as the job goes on all the same. */
 export async function ended(slug: string, job: Job): Promise<Job> {
