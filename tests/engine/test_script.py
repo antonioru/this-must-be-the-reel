@@ -16,7 +16,7 @@ from engine.analysis import stages, write_script
 from engine.analysis.evaluate import evaluate
 from engine.analysis.match_script import similarity
 from engine.config import Inputs, Settings
-from shared import Reel, Sound, Transcript, Word
+from shared import Analysis, Reel, Sound, Transcript, Word
 
 TEXT = """The baker's cat sleeps on the oven. It doesn't mind the heat, does it? [Cat on screen]
 
@@ -457,7 +457,8 @@ def test_analysis() -> None:
                 set(),
             )
             heard = Transcript(model="none", chunks=[], words=TAKES)
-            a = p.detect(src, env, aud, heard, vis, Sound())
+            p.detect(src, env, aud, heard, vis, Sound())
+            a = Analysis.model_validate_json(p.reel.result.read_bytes())
             return a.takes, a.groups, a.off_script
 
         made = detect(None)

@@ -3,7 +3,7 @@
 Analyses a raw talking-head recording against its script, or against one it makes from the recording. It finds every take of every
 scene, ranks them, picks one per scene, plans every take's cuts, framing and playback speed,
 proposes the voice's EQ, gate and compression, takes the overlays and sounds that Claude proposes for it, and renders the edit into a reel.
-- What the analysis finds, the takes the [page](../server/README.md) offers and the reports go into
+- What the analysis finds, and the takes the [page](../server/README.md) offers, go into
   `output/analysis/`.
 - The edit it starts (the cut, the colour and the sound) goes into `output/edit/`, which is all
   `reel render` reads.
@@ -57,7 +57,7 @@ uv run reel analyze                       # input/ must hold one video and one .
 uv run reel analyze --video REC.mov --script SCRIPT.md   # or name them
 uv run reel analyze --script SCRIPT.srt   # also .txt, .srt and .vtt (see The script)
 uv run reel analyze --no-script           # no script: made from the recording (see The script)
-uv run reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect report
+uv run reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect
 uv run reel analyze --force asr,visual    # recompute cached stages
 uv run reel analyze --config my.toml      # override settings (see Configuration)
 uv run reel analyze --analysis A --edit E # write somewhere other than output/analysis and output/edit
@@ -79,9 +79,8 @@ the previous run's files. It starts the edit in `output/edit/` and keeps what yo
 - Audio extraction, the sound proposal, ASR and visual analysis are cached there and reused until the source file
   (its path, size or modification time) or their settings change. A new recording is analysed
   from scratch, even under the same file name.
-- Detection and reports are cheap and always rerun.
-- An 8–9 minute recording takes about 1.5 minutes on an M2: ASR ≈ 45 s, visual ≈ 35 s, reports ≈ 25 s,
-  sound ≈ 7 s.
+- Detection is cheap and always rerun.
+- An 8–9 minute recording takes about 1.5 minutes on an M2: ASR ≈ 45 s, visual ≈ 35 s, sound ≈ 7 s.
 - The input video is only ever read.
 
 ## Projects
@@ -110,7 +109,7 @@ uv run reel render --project rec      # also with --4k or --1080
 - Projects live in `projects/` at the root of the repository, or in `$REEL_HOME/projects/` when that is set, as the plugin does.
   `REEL_PROJECTS_DIR` puts them elsewhere.
 
-Every command, with a project or without, logs its steps (`step asr 4/7`) and counts (`heard 40 of 512 seconds`), and at
+Every command, with a project or without, logs its steps (`step asr 4/6`) and counts (`heard 40 of 512 seconds`), and at
 its end `done`, if it ended well. It cleans up when it is stopped with SIGTERM: no ffmpeg and no temporary folder stays,
 and it exits with 143.
 
@@ -316,13 +315,6 @@ a second, and keep the entries you changed (`"by": "user"`). An unreadable file 
 | `scenes.json` | every scene with its usable takes and the left-out ones apart; each take with its clips, shots (cuts and framing), speed (see [Scenes](#scenes-takes-cuts-framing-and-speed)) and words for the [captions](#captions); and the sound the analysis proposes |
 | `script.generated.md` | the script made from the recording, when none was given (see [The script](#the-script)) |
 | `voice.wav` | up to 90 s of the recording's speech, in one-second pieces: what the compressor is fitted on, and what the page measures its preview's loudness on |
-| `report/takes.csv` | one row per take: times, frames, passage, kind, rank, all metrics, flags, text |
-| `report/boundaries.csv` | every boundary of all four kinds with its confidence and evidence |
-| `report/timeline.md` | chronological: takes, take boundaries with their reasons, repairs, off-script speech |
-| `report/passages.md` | script paragraph → passages → ranked takes, plus the review list |
-| `report/sheets/passage_G*.jpg` | each take of a passage at start / 25 / 50 / 75 % / end |
-| `report/sheets/boundaries_*.jpg` | each take boundary: last frame before, middle of the gap, first frame after |
-| `report/review.html` | the video with a button per take and per boundary: play a take, hear a cut |
 | `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots). One that cannot be read, such as one of another version of the app, is made again |
 | `recording.mp4`, `recording.json` | the ordinary copy of a phone's recording, and what it was made from. Only when one is needed (see [copy](#how-detection-works)) |
 | `audio16k.wav`, `audio_envelope.npy`, `scenedetect_stats.csv` | intermediate data kept for inspection |
@@ -1058,7 +1050,7 @@ The frames confirm the detected cut is real: the recording was paused between tw
 To measure it on a recording of yours, write its takes down first (`evaluate.py` says how):
 
 ```bash
-uv run reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit --until detect
+uv run reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit
 uv run reel evaluate --truth TRUTH.json --analysis output/heldout
 ```
 
@@ -1124,7 +1116,7 @@ these notes had been).
 - A word cut in two by a pause can stay as a passage's stray opening ("budget. No surprise.").
 
 ```bash
-uv run reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit --until detect
+uv run reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit
 uv run reel evaluate --truth TRUTH.json --analysis output/heldout-none
 uv run reel evaluate --truth output/heldout/analysis.json --analysis output/heldout-none   # one run against another
 ```
@@ -1258,7 +1250,6 @@ engine/
     framing.py         static crops at framing levels, holds, push-in zooms
     caption_words.py   the words of the captions: which ones, how they are spelled, and when they are heard
     voice_sound.py     the sound proposal: EQ and compressor fitted to the references, the gate; voice.wav
-    report.py          CSV / Markdown / contact sheets / review.html
     evaluate.py        comparison with a ground truth, or with another analysis
   creative/            the ideas, and the cover
     brief.py           the creative analysis: the brief Claude starts from (`reel creative brief`)

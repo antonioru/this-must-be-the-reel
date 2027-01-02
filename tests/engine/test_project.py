@@ -310,7 +310,7 @@ def test_apart() -> None:
                 made = ffmpeg.streams(a / f"exports/{name}.mp4")["video"]
                 assert (made["width"], made["height"]) == (wide, wide * 16 // 9), made
             r = reel("analyze", "--project", "one", "--until", "audio")
-            assert r.returncode == 0 and steps(r.stderr) == ["probe 1/7", "audio 2/7"], r.stderr
+            assert r.returncode == 0 and steps(r.stderr) == ["probe 1/6", "audio 2/6"], r.stderr
         finally:
             del os.environ["REEL_MODELS_DIR"], os.environ["REEL_LIBRARY_DIR"]
         assert {f.name for f in (a / "exports").iterdir()} == {
@@ -543,7 +543,7 @@ def test_without_project() -> None:
             analysis=out / "analysis",
             edit=out / "edit",
             config=None,
-            until="report",
+            until="detect",
             force=frozenset(),
             library=Path("library/sfx"),
             sounds=out / "sounds.json",

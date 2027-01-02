@@ -17,7 +17,6 @@ from engine.analysis import (
     framing,
     match_script,
     rank_takes,
-    report,
     scenes,
     takes,
     write_script,
@@ -110,18 +109,6 @@ def test_takes() -> None:
         "digits and contractions should match"
     )
     assert not det.review, det.review
-
-
-def test_report() -> None:
-    """The page of the report plays the recording from any place, on Windows from another drive
-    too, and with any sign in its name.
-    """
-    a, det, _ = detect()
-    film = a.source.model_copy(update={"path": "films #1 & 2/100%.mov"})
-    page = report._html(a.model_copy(update=vars(det) | {"shots": [], "source": film}))
-    assert 'src="file:///' in page and '/films%20%231%20%26%202/100%25.mov" controls' in page, (
-        page[page.index("<video") :][:300]
-    )
 
 
 def test_openers() -> None:

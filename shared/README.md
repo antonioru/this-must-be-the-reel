@@ -10,7 +10,7 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 
 | file | model | written by | read by |
 |---|---|---|---|
-| `output/analysis/analysis.json` | `Analysis` | engine | engine (reports, evaluate, scenes) |
+| `output/analysis/analysis.json` | `Analysis` | engine | engine (evaluate, scenes) |
 | `output/analysis/scenes.json` | `Scenes` | engine | server (the takes it offers) |
 | `output/edit/cut.json` | `Cut` | engine (automatic choices), server (yours) | `reel render`, server, engine (to keep your choices) |
 | `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges that no longer fit) | `reel render`, `reel sfx`, server (for the preview) |

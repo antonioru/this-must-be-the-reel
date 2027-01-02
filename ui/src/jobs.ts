@@ -11,16 +11,17 @@ const DOING: Record<Kind, string> = {
 /** What the user sees of a job: its steps, each made of some of the log's, and the share of the time that each usually takes. */
 export const STEPS: Partial<Record<Kind, { text: string; of: string[]; takes: number }[]>> = {
   models: [{ text: "Getting the one that listens", of: ["speech"], takes: 0.94 }, { text: "Getting the ones that see", of: ["face", "person"], takes: 0.06 }],
-  analyze: [{ text: "Listening to your voice", of: ["probe", "audio", "sound"], takes: 0.03 }, { text: "Writing down what you say", of: ["asr"], takes: 0.22 },
-            { text: "Watching your face", of: ["visual"], takes: 0.57 }, { text: "Picking your best takes", of: ["detect", "report"], takes: 0.18 }],
+  analyze: [{ text: "Listening to your voice", of: ["probe", "audio", "sound"], takes: 0.04 }, { text: "Writing down what you say", of: ["asr"], takes: 0.26 },
+            { text: "Watching your face", of: ["visual"], takes: 0.68 }, { text: "Picking your best takes", of: ["detect"], takes: 0.02 }],
   creative: [{ text: "Watching your video", of: ["brief"], takes: 0.03 }, { text: "Coming up with ideas", of: ["claude"], takes: 0.94 },
              { text: "Trying them out", of: ["check", "finish"], takes: 0.03 }],
   export: [{ text: "Drawing every frame", of: ["draw"], takes: 0.9 }, { text: "Mixing the sound", of: ["sound"], takes: 0.03 },
            { text: "Checking the captions", of: ["captions"], takes: 0.07 }],
 };
 
-/** A phone's video is first made into an ordinary one, which takes longer than all the rest. Its log then counts eight steps, not seven. */
-export const prepares = (job: Job | null): boolean => job?.kind === "analyze" && job.step?.n === 8;
+/** A phone's video is first made into an ordinary one, which takes longer than all the rest. Its log counts that as a step before the others. */
+export const prepares = (job: Job | null): boolean =>
+  job?.kind === "analyze" && !!job.step && job.step.i > STEPS.analyze!.flatMap(s => s.of).indexOf(job.step.name) + 1;
 const COPY = { text: "Preparing your video", of: ["copy"], takes: 0.8 };
 export const stepsOf = (job: Job) => {
   const steps = STEPS[job.kind] ?? [];

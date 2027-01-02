@@ -3,7 +3,7 @@
 Each stage writes its artifacts into the analysis folder (output/analysis) and can be re-run on its
 own (`reel analyze --until asr`, `--force detect`). Expensive stages (audio extraction, the sound
 proposal, ASR, visual analysis) are reused while the source file and their settings are unchanged;
-detection and reports are cheap and always recomputed.
+detection is cheap and always recomputed.
 
 The edit (output/edit) is started at the beginning of a run (start_edit) and filled in by the
 stages that propose its parts: the sound stage (sound.json) and detection (cut.json). What you
@@ -55,7 +55,7 @@ from . import loudness, phone_video, transcribe
 
 log = logging.getLogger(__name__)
 
-STAGES = ("probe", "audio", "sound", "asr", "visual", "detect", "report")
+STAGES = ("probe", "audio", "sound", "asr", "visual", "detect")
 
 
 def _fingerprint(src: Source, **settings: object) -> str:
@@ -295,7 +295,7 @@ class StageRunner:
         transcript: Transcript,
         vis: VisualAnalysis,
         proposal: Sound,
-    ) -> Analysis:
+    ) -> None:
         """The takes and the scenes, from what the stages before found. Writes the edit too."""
         from engine import script
 
@@ -365,13 +365,6 @@ class StageRunner:
             self.reel.faces,
             Faces(faces=[(f.t, f.cx, f.cy, f.w, f.h) for f in vis.faces if f.found]),
         )
-        return result
-
-    def report(self, analysis: Analysis, vis: VisualAnalysis) -> None:
-        """Write the reports that a person reads."""
-        from . import report
-
-        report.write_all(analysis, vis, self.path("report"))
 
 
 def run(
@@ -379,7 +372,7 @@ def run(
     reel: Reel,
     settings: Settings,
     library: Path,
-    until: str = "report",
+    until: str = "detect",
     force: frozenset[str] = frozenset(),
     same: Callable[[Source, Source], bool] = same_file,
 ) -> None:
@@ -390,7 +383,7 @@ def run(
     ffmpeg.require_ffmpeg()
     p = StageRunner(inputs, reel, settings, set(force))
     src, why = p.look()
-    # the page tells by their number that one is made: it takes longer than all the rest
+    # the page tells by their numbers that one is made: it takes longer than all the rest
     steps = ("copy", *STAGES) if why else STAGES
 
     def step(name: str) -> None:  # the page reads these lines (docs/contracts.md, C5)
@@ -428,8 +421,4 @@ def run(
     if last < 5:
         return
     step("detect")
-    found = p.detect(src, env, aud, transcript, vis, proposal)
-    if last < 6:
-        return
-    step("report")
-    p.report(found, vis)
+    p.detect(src, env, aud, transcript, vis, proposal)

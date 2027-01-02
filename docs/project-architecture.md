@@ -119,7 +119,7 @@ library/           what the user keeps for all reels: sfx/, memes/, logos/, patt
 projects/<reel>/
   project.json     the name, the recording, the language
   script.md        the script
-  analysis/        what the analysis found: scenes, takes, reports
+  analysis/        what the analysis found: scenes, takes
   edit/            the edit
   creative/        the brief for Claude, the check, and the ideas that the user removed
   cover/           the cover

@@ -176,7 +176,7 @@ def test_copy() -> None:
             phone
         ).look() == (src, []), "made once"
         assert project(phone, real).look() == (src, []), "and also found without the link"
-        assert project(phone).path("report") == real / "report", (
+        assert project(phone).path("voice.json") == real / "voice.json", (
             "the whole analysis is in the real folder"
         )
         # with another ffmpeg, the next copy has another size: the edit would go aside

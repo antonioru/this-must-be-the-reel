@@ -133,7 +133,7 @@ Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads four f
 
 | message | example | regular expression, on the message |
 |---|---|---|
-| a step starts | `step asr 4/7` | `^step ([a-z-]+) (\d+)/(\d+)$` |
+| a step starts | `step asr 4/6` | `^step ([a-z-]+) (\d+)/(\d+)$` |
 | a count within it | `drawn 120 of 1950 frames` | `^(\w[\w ]*?) (\d+) of (\d+) (frames\|seconds\|MB)$` |
 | a line for the user | `now drawing a coffee mug` | `^now (.+)$` |
 | the command ended well, always its last message | `done` | `^done$` |
@@ -143,7 +143,7 @@ A count belongs to the last step before it. `draw` has one every 5 % of its fram
 | kind | steps, in order | counts |
 |---|---|---|
 | `models` | `speech` `face`, and `person` but for macOS | MB |
-| `analyze` | `copy` (a phone's recording only) `probe` `audio` `sound` `asr` `visual` `detect` `report` | `copy` and `asr` seconds, `visual` frames |
+| `analyze` | `copy` (a phone's recording only) `probe` `audio` `sound` `asr` `visual` `detect` | `copy` and `asr` seconds, `visual` frames |
 | `creative` | `brief` `claude` `check` `finish` | in `claude`, what its last request was about; `now waiting for Claude` until it begins, `now quiet` when it gives no sign for long |
 | `check` | `check` | |
 | `export` | `draw` `sound` `captions` | `draw` frames |

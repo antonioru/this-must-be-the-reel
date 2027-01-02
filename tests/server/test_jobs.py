@@ -156,7 +156,7 @@ def test_engine_says_that_it_ended_well(tmp_path) -> None:
 
 def test_said() -> None:
     log = (
-        "12:00:00 INFO    asr: step asr 4/7\n"
+        "12:00:00 INFO    asr: step asr 4/6\n"
         "12:00:01 INFO    reel.x: transcribed 30 of 120 seconds\n"
         "120 of 120 seconds\n"
         "frame= 4 of 4 frames\r12:00:02 DEBUG   a: step nothing\n"
@@ -164,12 +164,12 @@ def test_said() -> None:
     )
     s = said(log)
     assert (s["step"], s["progress"], s["detail"]) == (
-        {"name": "asr", "i": 4, "n": 7},
+        {"name": "asr", "i": 4, "n": 6},
         0.25,
         " ",
     ), s
     # a count belongs to the step before it
-    assert said(log + "12:00:03 INFO    a: step visual 5/7\n")["progress"] is None
+    assert said(log + "12:00:03 INFO    a: step visual 5/6\n")["progress"] is None
     assert said("12:00:00 INFO    a: drawn 1 of 2 frames")["progress"] is None
     assert (
         said("12:00:00 INFO    a: step x 1/1\n12:00:00 INFO    a: drawn 0 of 0 frames")["progress"]
@@ -533,21 +533,29 @@ def test_refused() -> None:
 
 
 def test_an_earlier_version() -> None:
-    """What version 0.1.2 left of two kinds of jobs that are gone is in nobody's way, and one of
-    them that it still runs is waited for, as any other.
+    """What version 0.1.2 left of two kinds of jobs and of the analysis's reports, which are gone,
+    is in nobody's way. Such a job that it still runs is waited for, as any other.
     """
     with stand_in() as d, running() as call:
         folder, reel = make(d / "projects", "a-reel", scenes_saved_at="x"), "/api/projects/a-reel"
         for kind in ("sfx", "render"):
             old = jobs.State(kind=kind, state="running", started="x")
             jobs.save(folder / f"jobs/{kind}.json", old)
-        (folder / "exports").mkdir()
-        (folder / "exports/reel.mp4").write_bytes(b"its preview")
+        old = jobs.State(kind="analyze", state="done", started="x", ended=jobs.now())
+        jobs.save(folder / "jobs/analyze.json", old)
+        last = "12:00:00 INFO    engine.analysis.stages: step report 7/7\n"
+        (folder / "jobs/analyze.log").write_text(f"{last}12:00:25 INFO    reel: done\n")
+        for f in ("exports/reel.mp4", "analysis/report/timeline.md"):
+            (folder / f).parent.mkdir(parents=True)
+            (folder / f).write_text("of that version")
         held = {"project": "a-reel", "name": "A reel", "kind": "render", "started": "x"}
         fd = jobs._take()
         jobs._write(fd, held | {"pid": 1})
         now = like("jobs", call(f"{reel}/jobs"))
-        assert now["running"] == held and {j["state"] for j in now["jobs"].values()} == {"idle"}
+        assert now["running"] == held
+        was = now["jobs"].pop("analyze")
+        assert was["state"] == "done" and was["step"] == {"name": "report", "i": 7, "n": 7}
+        assert {j["state"] for j in now["jobs"].values()} == {"idle"}
         assert refused(call(f"{reel}/jobs/export", "POST"), 409, "busy").startswith(
             'A job of "A reel" is running.'
         )

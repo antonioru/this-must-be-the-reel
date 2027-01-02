@@ -2,7 +2,7 @@
 
   reel download-models             fetch the ASR + face models (once per machine)
   reel new --video REC.mov         make a reel of its own for a recording: its folder in projects/
-  reel analyze [INPUT_DIR]         the stages probe, audio, sound, asr, visual, detect and report
+  reel analyze [INPUT_DIR]         the stages probe, audio, sound, asr, visual and detect
   reel analyze --until asr         stop after a stage (cached stages are reused)
   reel analyze --force asr,visual  recompute cached stages
   reel evaluate --truth FILE       compare detected takes with a ground truth
@@ -165,7 +165,7 @@ def parser() -> argparse.ArgumentParser:
     )
     an.add_argument("--edit", type=Path, help="the edit it starts (default: output/edit)")
     an.add_argument("--config", type=Path, help="TOML settings file (see README)")
-    an.add_argument("--until", choices=STAGES, default="report", help="last stage to run")
+    an.add_argument("--until", choices=STAGES, default="detect", help="last stage to run")
     an.add_argument(
         "--force",
         type=_stages,

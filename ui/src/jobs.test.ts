@@ -4,7 +4,7 @@ import rules from "../../engine/language.py?raw";
 import tools from "../../engine/download_models.py?raw";
 import { api, ApiError } from "./api";
 import {
-  atWork, busy, coming, ended, failure, found, left, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where,
+  atWork, busy, coming, ended, failure, found, left, next, NO_MODELS, OTHER_LANGUAGE, prepares, STEPS, stepsOf, where,
 } from "./jobs";
 import type { Job, Jobs, Kind } from "./types";
 
@@ -38,12 +38,15 @@ test("how far a job is: the steps people see, by the time that they take", () =>
   for (const steps of Object.values(STEPS)) expect(steps.reduce((a, s) => a + s.takes, 0)).toBeCloseTo(1);
   expect(where({ ...jobs.analyze, step: null })).toEqual({ step: 0, share: 0 });
   expect(at("analyze", "asr", 0.5).step).toBe(1);
-  expect(at("analyze", "asr", 0.5).share).toBeCloseTo(0.14);
-  expect(at("analyze", "report").share).toBeCloseTo(0.91);
-  const phone = (name: string, progress: number | null = null) => ({ ...jobs.analyze, kind: "analyze", step: { name, i: 1, n: 8 }, progress }) as Job;
-  expect(stepsOf(phone("copy")).map(s => s.text)[0]).toBe("Preparing your video");
-  expect(stepsOf(phone("copy")).reduce((a, s) => a + s.takes, 0)).toBeCloseTo(1);
-  expect([where(phone("copy", 0.5)).share, where(phone("probe")).share, where(phone("probe")).step]).toEqual([0.4, 0.8, 1]);
+  expect(at("analyze", "asr", 0.5).share).toBeCloseTo(0.17);
+  expect(at("analyze", "detect").share).toBeCloseTo(0.98);
+  const step = (name: string, i: number, n: number, progress: number | null = null) => ({ ...jobs.analyze, step: { name, i, n }, progress }) as Job;
+  const copy = step("copy", 1, 7, 0.5), probe = step("probe", 2, 7);
+  expect(stepsOf(copy).map(s => s.text)[0]).toBe("Preparing your video");
+  expect(stepsOf(copy).reduce((a, s) => a + s.takes, 0)).toBeCloseTo(1);
+  expect([where(copy).share, where(probe).share, where(probe).step]).toEqual([0.4, 0.8, 1]);
+  // version 0.1.2 counted one step more, at the end
+  expect([step("asr", 4, 6), step("asr", 4, 7), step("asr", 5, 7), step("asr", 5, 8)].map(prepares)).toEqual([false, false, true, true]);
   expect([where({ ...jobs.models, step: { name: "speech", i: 1, n: 3 }, progress: 0.5 }).share, at("models", "person").step]).toEqual([0.47, 1]);
   const start = Date.parse("2026-12-20T10:00:00+00:00"), claude = [0, 5, 10, 40].map(min => at("creative", "claude", null, start + min * 60e3).share);
   expect(claude.every((s, i) => i === 0 || s > claude[i - 1]) && claude[0] < 0.04 && claude[3] < 0.98).toBe(true);

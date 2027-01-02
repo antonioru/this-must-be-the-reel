@@ -22,9 +22,9 @@
    "kind": "analyze",
    "state": "done",
    "step": {
-    "name": "report",
-    "i": 7,
-    "n": 7
+    "name": "detect",
+    "i": 6,
+    "n": 6
    },
    "progress": null,
    "detail": null,
@@ -32,7 +32,7 @@
    "ended": "2026-12-20T16:46:33+00:00",
    "error": null,
    "options": {},
-   "log": "17:46:31 INFO    stages: step report 7/7"
+   "log": "17:46:31 INFO    stages: step detect 6/6"
   },
   "creative": {
    "kind": "creative",
