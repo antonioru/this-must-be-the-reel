@@ -41,8 +41,8 @@ export type Look<T> = { now: T; steps: number; saving: boolean | null; error: st
 export const statusOf = ({ steps, saving, error }: Look<unknown>): string =>
   saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : "";
 
-/** `save` saves what there is then: true when it did, false when nothing had changed. It throws why it cannot be saved:
- *  then the changes stay on the page, and go with the next one. */
+/** `save` saves what there is then. It throws why it cannot be saved: then the changes stay on the page, and go with
+ *  the next one. */
 export class Edits<T> {
   before: T[] = []; // what undo goes back through
   readonly queue: Queue;
@@ -51,13 +51,13 @@ export class Edits<T> {
   private step: string | undefined; // of the last change
   private refused: string | null = null; // why what Claude changed was not taken
 
-  constructor(first: Look<T>, save: () => Promise<boolean>, wait: number, draw: (look: Look<T>) => void) {
+  constructor(first: Look<T>, save: () => Promise<unknown>, wait: number, draw: (look: Look<T>) => void) {
     this.look = first;
     this.draw = draw;
     this.queue = new Queue(async () => {
       try {
-        const did = await save();
-        this.show({ saving: did && this.queue.waiting }); // true: something has changed meanwhile
+        await save();
+        this.show({ saving: this.queue.waiting }); // true: something has changed meanwhile
         return true;
       } catch (e) {
         this.refuse((e as Error).message);
@@ -130,7 +130,7 @@ export class Edits<T> {
 /** The edits of a step for as long as it is open: what it draws, and what changes them. `error`: what it says at
  *  first. */
 export function useEdits<T>(
-  first: T, save: () => Promise<boolean>, wait: number, error: string | null = null,
+  first: T, save: () => Promise<unknown>, wait: number, error: string | null = null,
 ): [Look<T>, Edits<T>] {
   const [look, draw] = useState<Look<T>>({ now: first, steps: 0, saving: false, error });
   const newest = useRef(save);

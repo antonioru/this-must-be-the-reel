@@ -48,7 +48,7 @@ test("the queue: a second after the last change, never two at once", async () =>
 });
 
 /** Edits of a number, and what a step would draw: the number, the steps back, what its bar says, the message. */
-function open(save: (e: Edit<number>) => boolean | Promise<boolean>) {
+function open(save: (e: Edit<number>) => unknown) {
   const first: Look<number> = { now: 0, steps: 0, saving: false, error: null };
   let look = first;
   const e: Edit<number> = new Edits(first, async () => save(e), 200, l => { look = l; });
@@ -57,7 +57,7 @@ function open(save: (e: Edit<number>) => boolean | Promise<boolean>) {
 const later = () => vi.advanceTimersByTimeAsync(200), settle = () => vi.advanceTimersByTimeAsync(0);
 
 test("what the user changes is saved by itself, and taken back in steps", async () => {
-  const sent: number[] = [], { e, drawn } = open(() => { sent.push(e.now); return true; });
+  const sent: number[] = [], { e, drawn } = open(() => sent.push(e.now));
   e.undo(); // there is nothing to take back
   await later();
   expect([sent, drawn()]).toEqual([[], [0, 0, "", null]]);
@@ -80,7 +80,6 @@ test("what cannot be saved stays on the page, and goes with the next change", as
   const sent: number[] = [], { e, drawn } = open(() => {
     sent.push(e.now);
     if (wrong) throw new Error("No connection.");
-    return true;
   });
   e.change(1);
   await later();
@@ -96,16 +95,16 @@ test("what cannot be saved stays on the page, and goes with the next change", as
   expect([sent, drawn()]).toEqual([[1, 2, 3], [3, 3, "Saved", null]]);
 });
 
-test("it is saving for as long as something waits, and not when nothing had changed", async () => {
-  const answers: ((did: boolean) => void)[] = [], { e, drawn } = open(() => new Promise(done => answers.push(done)));
+test("it is saving for as long as something waits", async () => {
+  const answers: (() => void)[] = [], { e, drawn } = open(() => new Promise<void>(done => answers.push(done)));
   e.change(1);
   await later();
   e.change(2); // while the first is on its way
-  answers[0](true);
+  answers[0]();
   await settle();
   expect(drawn()).toEqual([2, 2, "Saving…", null]);
   await later();
-  answers[1](false);
+  answers[1]();
   await settle();
   expect(drawn()).toEqual([2, 2, "Saved", null]);
 });
@@ -116,7 +115,6 @@ test("Claude hears when its change is saved, or why it was not taken", async () 
       e.refuse("Too much.");
       e.show({ now: 5 });
     }
-    return true;
   });
   expect(await e.told(() => e.change(3))).toBe(null);
   expect(await e.told(() => e.change(9))).toBe("Too much.");
@@ -125,8 +123,8 @@ test("Claude hears when its change is saved, or why it was not taken", async () 
 });
 
 test("nobody leaves with something unsaved, and what cannot be saved holds them once", async () => {
-  let answer = (_did: boolean) => {}, lost = (_why: Error) => {};
-  const { e } = open(() => new Promise((done, fail) => { answer = done; lost = fail; }));
+  let answer = () => {}, lost = (_why: Error) => {};
+  const { e } = open(() => new Promise<void>((done, fail) => { answer = done; lost = fail; }));
   const asks = () => { // whether the browser asks before it closes the page
     const preventDefault = vi.fn();
     on.beforeunload({ preventDefault });
@@ -139,7 +137,7 @@ test("nobody leaves with something unsaved, and what cannot be saved holds them 
   go("/p/tide/export");
   await settle();
   expect([went, asks()]).toEqual([[], true]); // it is on its way
-  answer(true);
+  answer();
   await settle();
   expect([went, asks()]).toEqual([["/p/tide/export"], false]);
   go("/p/tide/scenes");

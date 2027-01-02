@@ -140,15 +140,14 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     edits.refuse(why);
     edits.show({ now: doc });
   };
-  const save = async (): Promise<boolean> => {
+  const save = async (): Promise<void> => {
     const sent = edits.now, { c, doc: was } = asSaved.current;
-    if (same(sent, was)) return false;
+    if (same(sent, was)) return;
     try {
       const answer = await api.saveCreative(slug, body(sent, c.rev)), is = open(answer, sent);
       accept(answer, is);
       edits.show({ now: rekeyed(edits.now, sent, is) });
       reload();
-      return true;
     } catch (e) {
       const { code, message } = e as ApiError;
       if (code === "refused") {
