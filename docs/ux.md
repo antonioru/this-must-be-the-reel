@@ -100,7 +100,6 @@ The scenes in their order, beside the video, which stays while they move (in one
 | a scene was changed, and the user went past Creative to Export. Or the scenes were worked out again while Export is open | the ideas are drawn again by themselves, once, with "Updating the preview…" in the bar. Then they stand where the finished video has them |
 | a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
-| one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |
 | no conversation hears the page | what needs Claude gives the sentence to write there, with Copy |
 | the app was closed | a note over the bar at the bottom says so, and goes when it answers again |
 

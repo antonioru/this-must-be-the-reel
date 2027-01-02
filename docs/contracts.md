@@ -237,15 +237,14 @@ All JSON, all under `/api/`, on 127.0.0.1. Host check on every request; every me
 Every error is an `ApiFailure`: a sentence (`error`), and a `code`, which is one of ux.md's, or `invalid` when the sentence says all. `entries` are the
 entries that a save refuses. One of an invalid format has its `name` and `key: ""`. The status is 400 (what was sent is wrong), 403 (host, origin,
 `not_readable`), 404, 409 (not now: `busy`, `changed_elsewhere`, `not_analysed`, `scenes_first` …), 413, 500 (`cut_off` when a program
-failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`disk_full`). Three answers mean something more:
+failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`disk_full`). Two answers mean something more:
 
 - 404 of GET `…/cut`: nothing is picked yet.
-- 409 of `/api/page`: this server has one edit only, and the page stops asking.
 - 409 of `/api/claude/…`: nothing was done, and `tell` puts the request back into its file.
 
 | method and path | body → answer |
 |---|---|
-| GET `/api/projects` | → `Projects` (`output`: an edit is in `output/edit/`; `languages`: all 25, and whether the speech model for each is on this computer). Its header `Reels-Folder` is the system's number for the folder of the reels: a second start shows the editor that is open only when both have the same. Single mode has none |
+| GET `/api/projects` | → `Projects` (`output`: an edit is in `output/edit/`; `languages`: all 25, and whether the speech model for each is on this computer). Its header `Reels-Folder` is the system's number for the folder of the reels: a second start shows the editor that is open only when both have the same |
 | POST `/api/projects` | `NewProject` → 201 `Card`. Starts nothing |
 | GET `/api/projects/<p>` | → `Detail` |
 | GET `/api/projects/<p>/thumb.jpg` | image |
@@ -278,7 +277,7 @@ failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`d
 | GET `/api/projects/<p>/exports/<file>` | the video, `.srt` or `.jpg`, with ranges; `?download=1` as an attachment |
 | POST `/api/projects/<p>/exports/<file>/reveal` | shows it in the Finder (`open -R`) → 204. Only on a Mac |
 | DELETE `/api/projects/<p>/exports/<file>` | the video, its `.srt`, `.captions.md` and `.jpg` → 204 |
-| GET, PUT `/api/projects/<p>/cover` | → `CoverState`; PUT a `Cover`: draws it (seconds, no job), then saves it; 400 with why it cannot be drawn. Also for one edit |
+| GET, PUT `/api/projects/<p>/cover` | → `CoverState`; PUT a `Cover`: draws it (seconds, no job), then saves it; 400 with why it cannot be drawn |
 | POST `/api/projects/<p>/cover/auto` | Claude, in the conversation, chooses a moment, a headline and a sticker → `CoverState`, drawn, and `plain`: whether nobody heard, so that it is one with the reel's first words |
 | GET `/api/projects/<p>/cover/cover.jpg` | the picture; `?download=1` as an attachment |
 | POST `/api/projects/<p>/cover/reveal` | as an export's |
@@ -314,10 +313,6 @@ Worked out by the server from files alone, first row that fits:
 | | done / ready | an export exists / none |
 
 The stage that a project opens at is `firstStage` in `ui/src/route.ts`. A request for a stage that is blocked is answered 409 with that reason.
-
-**Single mode**: `reel-ui --analysis A --edit E` serves one pseudo-project, slug `edit`, `single: true`: Scenes works in full;
-Export offers 4K only, `reel render --4k --edit E --out <E's parent>/reel-4k.mp4`, log beside it; Analysis and Creative are blocked with "Only for reels made in this
-page." Its job state is `<E's parent>/jobs/`. `reel-ui` with neither option serves `projects_dir()`.
 
 ## C12. Tests both sides hold to
 

@@ -215,8 +215,6 @@ class Asks(Model):
 
 def page(request: Handler) -> None:
     """POST /api/page: what the page is to do next, or nothing, and then it asks again."""
-    if request.single:
-        raise RequestError(409, "invalid", projects.SINGLE)
     q = request.model(Asks)
     with _turn:
         if q.said and q.said.id in _answers:
@@ -376,15 +374,9 @@ def _wait(request: Handler, since: float, early: bool) -> str:
 # ---------- the news links ----------
 
 
-def _links_file(place: Place) -> Path:
-    if place.root is None:
-        raise RequestError(409, "invalid", projects.SINGLE)
-    return place.links
-
-
 def links(place: Place) -> Links:
     """The news articles that the user linked for a reel."""
-    return read(_links_file(place), Links)
+    return read(place.links, Links)
 
 
 def open_links(place: Place) -> list[Link]:
@@ -424,7 +416,7 @@ def put_links(request: Handler) -> None:
     with _turn:
         why = {x.url: x.why for x in links(request.place).links}
         new.links = [Link(url=u, why=why.get(u)) for u in dict.fromkeys(x.url for x in new.links)]
-        save(_links_file(request.place), new)
+        save(request.place.links, new)
     get_links(request)
 
 
@@ -433,7 +425,7 @@ def show_links(request: Handler) -> None:
     request.body()
     with _turn:
         was, place = news(request.place), request.place
-        save(_links_file(place), Links(links=[Link(url=x.url) for x in links(place).links]))
+        save(place.links, Links(links=[Link(url=x.url) for x in links(place).links]))
         # pressed twice, it is one wish
         if {*(now := [x.url for x in open_links(place)])} - {*was}:
             _news[place.slug] = time.time(), now
@@ -458,7 +450,7 @@ def _leave(place: Place, link: str, why: str | None = None) -> None:
                 for x in now.links
             ]
         )
-        save(_links_file(place), now)
+        save(place.links, now)
 
 
 # ---------- Claude ----------
@@ -469,8 +461,6 @@ def tell(request: Handler, word: str) -> None:
 
     Its answer has the words for Claude in "text".
     """
-    if request.single:
-        raise RequestError(409, "invalid", projects.SINGLE)
     global _spoke
     sent = json.loads(request.body() or b"{}")
     since, asked = float(sent.get("since") or 0), sent.get("asked")

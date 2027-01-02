@@ -92,13 +92,10 @@ _unwritten: dict[tuple[Path, str], State] = {}
 
 def models_place() -> Place:
     """Where the `models` job is kept, which is about no reel."""
-    d = projects_dir() / ".jobs"
-    return Place("", "", d, None, d, d)
+    return Place("", "", projects_dir(), ".jobs")
 
 
 def _log(place: Place, kind: str) -> Path:
-    if place.root is None and kind == "export":  # single mode: beside its video, as it always was
-        return place.exports / "reel-4k.log"
     return place.jobs / f"{kind}.log"
 
 
@@ -124,18 +121,6 @@ def command(kind: str, place: Place, options: dict) -> list[str]:
     o = _with_defaults(kind, options)
     if kind == "models":
         return [*ENGINE, "download-models", "--language", o["language"]]
-    if place.root is None:
-        if kind != "export" or o["size"] != "4k":
-            raise ValueError("Only a 4K export can be made here.")
-        return [
-            *ENGINE,
-            "render",
-            "--4k",
-            "--edit",
-            str(place.edit),
-            "--out",
-            str(place.exports / "reel-4k.mp4"),
-        ]
     of = ["--project", str(place.root)]
     if kind == "creative":
         return [*ENGINE, "creative", "run", *of, "--icons", o["icons"]]

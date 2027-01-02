@@ -27,11 +27,9 @@ from shared import (
     Language,
     Model,
     Project,
-    Reel,
     Scenes,
     input_dir,
     iso,
-    load,
     now,
     os_differences,
     projects_dir,
@@ -45,27 +43,12 @@ from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
-SINGLE = "Only for reels made in this page."
 # bytes to leave free beside a recording: its analysis and an export need some
 ROOM = 2_000_000_000
 # how long `reel new` may take: seconds, as it reads the head of a recording and one picture,
 # however long that is
 NEW_S = 120
 _writing = threading.Lock()  # of project.json: two requests would each write back what they read
-
-
-def single(analysis: Path, edit: Path) -> Place:
-    """The one reel of single mode, slug "edit".
-
-    It is an analysis and its edit in folders of your own.
-    """
-    scenes = Reel(None, edit, analysis).scenes
-    if not scenes.exists():
-        raise FileNotFoundError(f"{scenes} not found: run `reel analyze` first")
-    video = Path(load(scenes, Scenes).source.path)
-    if not video.exists():
-        raise FileNotFoundError(f"source video {video} not found")
-    return Place("edit", video.stem[:80], edit.parent / "jobs", None, edit, analysis)
 
 
 def place(slug: str) -> Place | None:
@@ -78,9 +61,7 @@ def place(slug: str) -> Place | None:
     root = projects_dir() / slug
     if not (root / "project.json").is_file():
         return None
-    return Place(
-        slug, Project.load(root).name, root / "jobs", root, root / "edit", root / "analysis"
-    )
+    return Place(slug, Project.load(root).name, root)
 
 
 def existing(slug: str) -> Place:
@@ -106,22 +87,15 @@ def recording(place: Place) -> Path:
     Of a phone's, the ordinary copy that the analysis has made (engine/analysis/phone_video.py),
     once there is one: it has the same times, and every browser plays it.
     """
-    if place.root:
-        p = Project.load(place.root)
-        if wrong := _problem(place, p):
-            raise RequestError(409, *wrong)
-        # copy_of is there only beside a copy that is whole, and of this recording
-        return place.copy if place.copy_of.is_file() else Path(p.recording.path)
-    video = Path(load(place.scenes, Scenes).source.path)
-    if not video.is_file():
-        raise RequestError(409, "recording_moved", path=video)
-    return video
+    p = Project.load(place.root)
+    if wrong := _problem(place, p):
+        raise RequestError(409, *wrong)
+    # copy_of is there only beside a copy that is whole, and of this recording
+    return place.copy if place.copy_of.is_file() else Path(p.recording.path)
 
 
 def ready_for(place: Place, kind: str) -> None:
     """Fail with what a job still waits for: the analysis, the saved scenes, or the recording."""
-    if place.root is None:
-        return
     p = Project.load(place.root)
     if kind not in ("models", "analyze"):
         if not place.cut.exists():
@@ -143,15 +117,12 @@ def _newest(*files: Path) -> float:
 
 def exports(place: Place) -> list[Path]:
     """The exported videos, the newest first (not the preview, exports/reel.mp4)."""
-    if place.root is None:
-        found = [place.exports / "reel-4k.mp4"]
-    else:
-        found = [
-            f
-            for f in place.exports.glob("reel-*.mp4")
-            if re.fullmatch(r"reel-(4k|1080)(-\d{8}-\d{6})?\.mp4", f.name)
-        ]
-    return sorted((f for f in found if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
+    found = [
+        f
+        for f in place.exports.glob("reel-*.mp4")
+        if re.fullmatch(r"reel-(4k|1080)(-\d{8}-\d{6})?\.mp4", f.name) and f.is_file()
+    ]
+    return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 
 
 def stale(place: Place, video: Path) -> bool:
@@ -200,8 +171,6 @@ def undecided(place: Place) -> tuple[int, int]:
 
 def script_source(place: Place) -> str:
     """Where the reel's script is from: "given", "generated" by the analysis, or "none" yet."""
-    if place.root is None:
-        return "none"
     if Project.load(place.root).script:
         return "given"
     return "generated" if place.made_script.exists() else "none"
@@ -226,13 +195,6 @@ def _stages(place: Place) -> dict:
         if stale(place, done[0])
         else is_("done")
     )
-    if place.root is None:  # its scenes are what it is for: it opens there
-        return {
-            "analysis": is_("blocked", SINGLE),
-            "scenes": is_("ready", "Choose the takes"),
-            "creative": is_("blocked", SINGLE),
-            "export": ex,
-        }
     saved, found = Project.load(place.root).scenes_saved_at, place.scenes
     job = jobs.read(place, "analyze")
     wrong = {
@@ -288,26 +250,19 @@ def _stages(place: Place) -> dict:
 
 def card(place: Place) -> dict:
     """A reel as the list shows it."""
-    if place.root is None:
-        src = load(place.scenes, Scenes).source
-        problem, seconds = None, src.duration_s
-        if not Path(src.path).is_file():
-            problem = "recording_moved", TEXT["recording_moved"].format(path=src.path)
-        changed = _newest(*place.edit.glob("*.json"), place.scenes)
-    else:
-        p = Project.load(place.root)
-        problem, seconds = _problem(place, p), p.recording.duration_s
-        changed = _newest(
-            place.root / "project.json",
-            place.scenes,
-            *place.edit.glob("*.json"),
-            *place.jobs.glob("*.json"),
-            *place.creative.glob("*.json"),
-        )
+    p = Project.load(place.root)
+    problem = _problem(place, p)
+    changed = _newest(
+        place.root / "project.json",
+        place.scenes,
+        *place.edit.glob("*.json"),
+        *place.jobs.glob("*.json"),
+        *place.creative.glob("*.json"),
+    )
     return {
         "slug": place.slug,
         "name": place.name,
-        "duration_s": seconds,
+        "duration_s": p.recording.duration_s,
         "changed_at": iso(changed),
         "problem": problem and dict(zip(("code", "text"), problem)),
         "stages": _stages(place),
@@ -340,15 +295,13 @@ def detail(place: Place) -> dict:
             "left_out": sum(len(s.excluded) for s in sc.scenes),
             "analysed_at": sc.generated_at,
         }
-    p = Project.load(place.root) if place.root else None
-    r = p.recording if p else sc and sc.source
-    assert r  # single mode has an analysis (single)
+    p = Project.load(place.root)
+    r = p.recording
     return card(place) | {
-        "single": place.root is None,
         "script": script_source(place),
         "summary": summary,
-        "language": p.language if p else "en",
-        "language_sure": p is None or p.language_sure,
+        "language": p.language,
+        "language_sure": p.language_sure,
         "recording": {"path": r.path, "width": r.width, "height": r.height, "fps": r.fps},
     }
 
@@ -380,21 +333,17 @@ def frame(place: Place, at: float) -> Path:
 
 
 def _change(place: Place, **what: str | bool) -> None:
-    assert place.root  # in single mode, nobody comes here
     with _writing:
         Project.load(place.root).model_copy(update=what).save(place.root)
 
 
 def scenes_saved(place: Place) -> None:
     """The user has said yes to the scenes: Creative and Export open."""
-    if place.root:
-        _change(place, scenes_saved_at=now())
+    _change(place, scenes_saved_at=now())
 
 
 def set_language(place: Place, language: Language) -> dict:
     """What the user answered when the analysis asked which one it is."""
-    if place.root is None:
-        raise RequestError(409, "invalid", SINGLE)
     _change(place, language=language, language_sure=True)
     return detail(place)
 
@@ -408,8 +357,6 @@ def script(place: Place) -> dict:
 
 def save_script(place: Place, text: str) -> dict:
     """The user's script, or the generated one confirmed: from now on it is the reel's own."""
-    if place.root is None:
-        raise RequestError(409, "invalid", SINGLE)
     # ponytail: roughly what the engine takes for spoken (script.parse): not comments, headings
     # and [directions]
     if not re.search(

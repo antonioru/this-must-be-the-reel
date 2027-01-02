@@ -25,13 +25,9 @@ TYPES = {"mp4": "video/mp4", "srt": "text/plain; charset=utf-8", "jpg": "image/j
 def file(place: Place, name: str, *kinds: str) -> Path:
     """An export by its file's name, of one of these kinds (TYPES)."""
     m = EXPORT.fullmatch(name)
-    if not m or m[3] not in kinds or place.root is None and m[1] not in ("reel", "reel-4k"):
+    if not m or m[3] not in kinds:
         raise RequestError(404, "invalid", "There is no such export.")
-    return (
-        files.inside(place.root, "exports", name)
-        if place.root
-        else files.inside(place.edit.parent, name)
-    )
+    return files.inside(place.root, "exports", name)
 
 
 def _captions(video: Path) -> dict | None:
@@ -80,8 +76,6 @@ def _open_items(place: Place, now: ideas.Edited) -> list[dict]:
 
     problem = projects.card(place)["problem"]
     out = [item("problem", problem["text"], "analysis")] if problem else []
-    if place.root is None:
-        return out
     entries = [*now.overlays, *now.effects]
     if projects.script_source(place) == "generated":
         out.append(item("script", "The script was never confirmed", "analysis"))

@@ -22,7 +22,6 @@ From the repository root:
 ```bash
 ./start.sh                                     # every reel of projects/, at http://127.0.0.1:8765/; the first time it sets up .venv
 uv run reel-ui --port 8766 --no-browser        # the same without the set-up; both take these options
-uv run reel-ui --analysis output/analysis --edit output/edit    # one edit in folders of your own: its scenes and its 4K export
 uv run pytest tests/server                     # the server's tests, with stand-ins for the engine and for Claude
 ```
 
@@ -139,7 +138,7 @@ second server, or the next one after a crash, never runs two. Another start is r
 - What Claude asks for (`tell`) is data in a fixed form, checked like what the page sends: it reaches `reel ask` on its standard input, a drawing in it may hold
   shapes and nothing else, and no address in it is opened but those of the user's own news links. Every request under `/api/claude/` is a POST, which another site
   cannot send.
-- It writes in `projects/` only, or for one edit in its folder and beside it; the uploads into `input/`, the files you add into `library/`, and what
+- It writes in `projects/` only; the uploads into `input/`, the files you add into `library/`, and what
   it and Claude hand each other into `~/.this-must-be-the-reel/`. Its port, and an ffmpeg that it fetched, are in the folder `REEL_DATA`.
 
 ## Layout

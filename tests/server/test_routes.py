@@ -1,6 +1,5 @@
 """Checks of the page's server: byte ranges, who may ask, the page's files, round trips of the cut,
-the colour and the sound on scratch analysis and edit folders, each answer against its example
-(test_fixtures.py).
+the colour and the sound on a scratch reel, each answer against its example (test_fixtures.py).
 """
 
 import errno
@@ -21,13 +20,11 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from made_up import recording, shot
+from made_up import make, write_scenes
 from test_fixtures import fixture, same_shape
 
 from server import routes
 from server.errors import TEXT, RequestError
-from server.projects import single
-from server.reel_folder import Place
 from server.routes import byte_range, make_server
 from shared import (
     ROOT,
@@ -35,9 +32,8 @@ from shared import (
     Color,
     Crop,
     Cut,
-    Scene,
+    Project,
     Scenes,
-    SceneTake,
     Shots,
     Sound,
     color_tables,
@@ -68,57 +64,10 @@ def test_byte_range() -> None:
     assert first > last  # unsatisfiable: the server answers 416
 
 
-def scratch(d: str) -> tuple[Path, Path]:
-    """An analysis (scenes.json of one scene, its 'video' 1 KiB of bytes) and the edit's folder, in
-    `d`.
-    """
-    analysis, edit = Path(d) / "analysis", Path(d) / "edit"
-    analysis.mkdir()
-    video = Path(d) / "rec.mov"
-    video.write_bytes(bytes(range(256)) * 4)
-    t = SceneTake(
-        take="T01",
-        start=1,
-        end=6,
-        text="hi",
-        coverage=1,
-        fidelity=1,
-        score=1,
-        rank=1,
-        pace=4,
-        speed=1.0,
-        clips=[(1, 6)],
-        shots=[shot(1, 6)],
-    )
-    sc = Scenes(
-        generated_at="2026-01-01T00:00:00+00:00",
-        analysis="analysis.json",
-        source=recording(10, path=str(video)),
-        output=(720, 1280),
-        eye_target=(0.5, 0.5),
-        pace_target=4.0,
-        max_speed=1.2,
-        sound=Sound(low_gain=2.5),
-        scenes=[
-            Scene(
-                id="G01",
-                paragraphs=["P1"],
-                sentences=["P1.S1"],
-                script_text="hi",
-                auto="T01",
-                takes=[t],
-                excluded=[],
-            )
-        ],
-    )
-    (analysis / "scenes.json").write_text(sc.model_dump_json())
-    return analysis, edit
-
-
 @contextmanager
-def running(place: Place | None):
+def running():
     """A server on a free port, as call(path, method, body, **headers) -> (status, answer)."""
-    httpd = make_server(place, port=0)
+    httpd = make_server(port=0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_address[1]}"
 
@@ -145,6 +94,16 @@ def running(place: Place | None):
         close()
 
 
+@pytest.fixture
+def analysed(tmp_path, monkeypatch):
+    """A server on a reel "edit" that was analysed, and the reel's folder."""
+    monkeypatch.setenv("REEL_PROJECTS_DIR", str(tmp_path / "projects"))
+    folder = make(tmp_path / "projects", "edit")
+    write_scenes(folder)
+    with running() as call:
+        yield call, folder
+
+
 def refused(answer: tuple[int, bytes], status: int, code: str) -> str:
     """The error's sentence, once it is what every error has to be."""
     e = json.loads(answer[1])
@@ -165,67 +124,67 @@ def like(name: str, answer: tuple[int, bytes]) -> dict:
     return real
 
 
-def test_who_may_ask() -> None:
-    with tempfile.TemporaryDirectory() as d, running(single(*scratch(d))) as call:
-        for path in ("/", "/api/color/default", "/api/projects/edit/video"):
-            # a page reaching us through another name
-            refused(call(path, Host="evil.example"), 403, "invalid")
-        before = sorted(Path(d).rglob("*"))
-        for method, path in (
-            ("PUT", "cut"),
-            ("PUT", "color"),
-            ("PUT", "sound"),
-            ("POST", "exports/reel-4k.mp4/reveal"),
-            ("DELETE", "exports/reel-4k.mp4"),
-            ("PUT", "creative"),
-            ("PUT", "cover"),
-            ("POST", "cover/reveal"),
-            ("PUT", "shots"),
-            ("PUT", "links"),
-            ("POST", "links/show"),
-            ("POST", "cover/auto"),
-        ):
-            for origin in ("http://evil.example", "null", "http://127.0.0.1:1", ""):
-                refused(
-                    call(f"/api/projects/edit/{path}", method, {"exposure": 1}, Origin=origin),
-                    403,
-                    "invalid",
-                )
+def test_who_may_ask(analysed) -> None:
+    call, folder = analysed
+    for path in ("/", "/api/color/default", "/api/projects/edit/video"):
+        # a page reaching us through another name
+        refused(call(path, Host="evil.example"), 403, "invalid")
+    before = sorted(folder.rglob("*"))
+    for method, path in (
+        ("PUT", "cut"),
+        ("PUT", "color"),
+        ("PUT", "sound"),
+        ("POST", "exports/reel-4k.mp4/reveal"),
+        ("DELETE", "exports/reel-4k.mp4"),
+        ("PUT", "creative"),
+        ("PUT", "cover"),
+        ("POST", "cover/reveal"),
+        ("PUT", "shots"),
+        ("PUT", "links"),
+        ("POST", "links/show"),
+        ("POST", "cover/auto"),
+    ):
+        for origin in ("http://evil.example", "null", "http://127.0.0.1:1", ""):
             refused(
-                call(f"/api/projects/edit/{path}", method, {"exposure": 1}, Host="evil.example"),
+                call(f"/api/projects/edit/{path}", method, {"exposure": 1}, Origin=origin),
                 403,
                 "invalid",
             )
-        for path in ("page", "claude/look", "claude/wait", "claude/wish", "claude/ideas"):
-            refused(call(f"/api/{path}", "POST", {}, Origin="http://evil.example"), 403, "invalid")
-        assert sorted(Path(d).rglob("*")) == before
-        for slug in ("..", "../edit", "%2e%2e", "edit%2f..", "Edit", "other", ""):
-            for rest in ("scenes", "cut", "video", "creative", "exports/x.mp4", "media/sfx/x.wav"):
-                refused(call(f"/api/projects/{slug}/{rest}"), 404, "invalid")
-        assert "1.0 MB" in refused(
-            call("/api/projects/edit/color", "PUT", b" " * 1_000_001), 413, "too_large"
+        refused(
+            call(f"/api/projects/edit/{path}", method, {"exposure": 1}, Host="evil.example"),
+            403,
+            "invalid",
         )
-        refused(call("/api/projects/edit/color", "PUT", b"not json"), 400, "invalid")
-        refused(call("/api/projects/edit/color", "PUT", b"[" * 100_000), 400, "invalid")
-        refused(call("/api/nothing"), 404, "invalid")
-        refused(call("/api/projects/edit/video", "PUT"), 404, "invalid")
-        refused(call("/", "PATCH"), 501, "invalid")
-        for method, path in (
-            ("GET", "projects/edit/creative/x"),
-            ("PUT", "projects/edit/exports"),
-            ("DELETE", "library"),
-            ("POST", "library/logos/a.svg"),
-            ("GET", "library/logos"),
-            ("POST", "projects/edit/exports/reel.mp4"),
-        ):
-            refused(call(f"/api/{path}", method), 404, "invalid")
+    for path in ("page", "claude/look", "claude/wait", "claude/wish", "claude/ideas"):
+        refused(call(f"/api/{path}", "POST", {}, Origin="http://evil.example"), 403, "invalid")
+    assert sorted(folder.rglob("*")) == before
+    for slug in ("..", "../edit", "%2e%2e", "edit%2f..", "Edit", "other", ""):
+        for rest in ("scenes", "cut", "video", "creative", "exports/x.mp4", "media/sfx/x.wav"):
+            refused(call(f"/api/projects/{slug}/{rest}"), 404, "invalid")
+    assert "1.0 MB" in refused(
+        call("/api/projects/edit/color", "PUT", b" " * 1_000_001), 413, "too_large"
+    )
+    refused(call("/api/projects/edit/color", "PUT", b"not json"), 400, "invalid")
+    refused(call("/api/projects/edit/color", "PUT", b"[" * 100_000), 400, "invalid")
+    refused(call("/api/nothing"), 404, "invalid")
+    refused(call("/api/projects/edit/video", "PUT"), 404, "invalid")
+    refused(call("/", "PATCH"), 501, "invalid")
+    for method, path in (
+        ("GET", "projects/edit/creative/x"),
+        ("PUT", "projects/edit/exports"),
+        ("DELETE", "library"),
+        ("POST", "library/logos/a.svg"),
+        ("GET", "library/logos"),
+        ("POST", "projects/edit/exports/reel.mp4"),
+    ):
+        refused(call(f"/api/{path}", method), 404, "invalid")
 
 
 def test_burst() -> None:
     """A page's requests arrive together: those the server has not come to yet wait, and none is
     let go of.
     """
-    httpd = make_server(None, port=0)
+    httpd = make_server(port=0)
     at, socks = httpd.server_address, []
     try:
         for _ in range(48):  # all before the first is taken
@@ -244,7 +203,7 @@ def test_burst() -> None:
 @mock.patch.object(routes.tell, "projects_dir", lambda: HERE)
 def test_open_already() -> None:
     """A second start shows the app that is open; another program at the port is said."""
-    httpd, seen, was = make_server(None, port=0), [], routes.webbrowser.open
+    httpd, seen, was = make_server(port=0), [], routes.webbrowser.open
     port, thread = httpd.server_address[1], threading.Thread(target=httpd.serve_forever)
     thread.start()
     routes.webbrowser.open = seen.append
@@ -257,7 +216,7 @@ def test_open_already() -> None:
             tempfile.TemporaryDirectory() as d,
             mock.patch.dict(os.environ, REEL_DESK=f"{d}/desk", REEL_DATA=""),
         ):
-            routes.serve(None, port)
+            routes.serve(port)
             assert Path(f"{d}/desk/port").read_text() == str(port), (
                 "Claude finds it again, also when another one was open meanwhile"
             )
@@ -282,7 +241,7 @@ def test_open_already() -> None:
 
             threading.Thread(target=answer).start()
             with pytest.raises(OSError, match=f"{port}.*--port"):
-                routes.serve(None, port, False)
+                routes.serve(port, False)
 
     # on Windows, where another program has the port for itself alone
     alone = PermissionError(
@@ -293,36 +252,29 @@ def test_open_already() -> None:
         mock.patch.object(routes, "make_server", side_effect=alone),
         pytest.raises(OSError, match=f"{port}.*--port"),
     ):
-        routes.serve(None, port, False)
+        routes.serve(port, False)
 
 
 def test_whose_reels() -> None:
     """The editor that is open is the one to show only when it has the same reels, in whatever way
     their folder is written.
     """
-    with tempfile.TemporaryDirectory() as d:
-        for place, its, same in (
-            (None, HERE, True),
-            (None, HERE / ".." / HERE.name, True),
-            (None, HERE.parent, False),
-            (None, HERE / "gone", False),
-            # that one shows one edit alone
-            (single(*scratch(d)), HERE, False),
+    for its, same in (
+        (HERE, True),
+        (HERE / ".." / HERE.name, True),
+        (HERE.parent, False),
+        (HERE / "gone", False),
+    ):
+        # the second start asks from this thread, and the editor answers from others
+        with (
+            running() as call,
+            mock.patch.object(
+                routes.tell,
+                "projects_dir",
+                lambda: HERE if threading.current_thread() is threading.main_thread() else its,
+            ),
         ):
-            httpd = make_server(place, port=0)
-            threading.Thread(target=httpd.serve_forever, daemon=True).start()
-            try:  # the second start asks from this thread, and the editor answers from others
-                with mock.patch.object(
-                    routes.tell,
-                    "projects_dir",
-                    lambda: HERE if threading.current_thread() is threading.main_thread() else its,
-                ):
-                    assert (
-                        routes.tell.is_open(f"http://127.0.0.1:{httpd.server_address[1]}/") is same
-                    ), (place, its)
-            finally:
-                httpd.shutdown()
-                httpd.server_close()
+            assert routes.tell.is_open(f"http://127.0.0.1:{call.port}/") is same, its
 
 
 def test_dropped() -> None:
@@ -372,9 +324,9 @@ def test_kept_out() -> None:
                     mock.patch.object(routes.webbrowser, "open", side_effect=opened),
                     pytest.raises(OSError) as e,
                 ):
-                    routes.serve(None, 0)
+                    routes.serve(0)
                 assert str(e.value) == words
-            with running(None) as call:
+            with running() as call:
                 assert refused(call("/api/models", "POST", {}), 403, "not_readable") == TEXT[
                     "not_readable"
                 ].format(name=d)
@@ -414,7 +366,7 @@ def test_full_disk() -> None:
 def test_page() -> None:
     was = routes.DIST
     try:
-        with tempfile.TemporaryDirectory() as d, running(single(*scratch(d))) as call:
+        with tempfile.TemporaryDirectory() as d, running() as call:
             routes.DIST = Path(d) / "dist"
             for path in ("/", "/p/edit/scenes"):
                 assert call(path) == (503, TEXT["no_page"].encode())
@@ -443,17 +395,11 @@ def test_page() -> None:
         routes.DIST = was
 
 
-def test_edit() -> None:
-    with tempfile.TemporaryDirectory() as d:
-        analysis, edit = scratch(d)
-        with running(single(analysis, edit)) as call:
-            check_edit(call, "/api/projects/edit", analysis, edit)
-
-
-def check_edit(call, reel: str, analysis: Path, edit: Path) -> None:
-    """The scenes, the cut, the colour, the sound and the video of a reel, on the folders that
-    scratch makes.
-    """
+def test_edit(analysed) -> None:
+    """The scenes, the cut, the colour, the sound and the video of a reel."""
+    call, folder = analysed
+    reel, analysis, edit = "/api/projects/edit", folder / "analysis", folder / "edit"
+    (edit / "cut.json").unlink()
     t = Scenes.model_validate_json((analysis / "scenes.json").read_text()).scenes[0].takes[0]
     color = edit / "color.json"
 
@@ -609,27 +555,30 @@ def check_edit(call, reel: str, analysis: Path, edit: Path) -> None:
         refused(call(f"{reel}/sound-level"), 504, "too_slow")
 
 
-def test_frame() -> None:
-    with tempfile.TemporaryDirectory() as d, running(single(*scratch(d))) as call:
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-f",
-                "lavfi",
-                "-i",
-                "testsrc=s=540x960:d=2",
-                f"{d}/rec.mov",
-            ],
-            check=True,
-        )
-        code, pic = call("/api/projects/edit/frame?at=1.04")
-        assert (
-            code == 200
-            and pic[:3] == b"\xff\xd8\xff"
-            and [f.name for f in Path(d, "frames").iterdir()] == ["1.0.jpg"]
-        )
-        assert call("/api/projects/edit/frame?at=1.0") == (200, pic)
-        refused(call("/api/projects/edit/frame?at=99"), 404, "invalid")
+def test_frame(analysed) -> None:
+    call, folder = analysed
+    p = Project.load(folder)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=540x960:d=2",
+            p.recording.path,
+        ],
+        check=True,
+    )
+    p.recording.size_bytes = Path(p.recording.path).stat().st_size
+    p.save(folder)
+    code, pic = call("/api/projects/edit/frame?at=1.04")
+    assert (
+        code == 200
+        and pic[:3] == b"\xff\xd8\xff"
+        and [f.name for f in (folder / "frames").iterdir()] == ["1.0.jpg"]
+    )
+    assert call("/api/projects/edit/frame?at=1.0") == (200, pic)
+    refused(call("/api/projects/edit/frame?at=99"), 404, "invalid")

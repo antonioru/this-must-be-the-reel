@@ -2,8 +2,6 @@
 
 reel-ui
     http://127.0.0.1:8765/, for the reels of projects/.
-reel-ui --analysis output/analysis --edit output/edit
-    For one edit ("single mode"): its scenes and its 4K export.
 
 The page is what `pnpm build` makes of ui/, in dist/. All else is JSON under /api/ (ROUTES;
 docs/contracts.md, C10, says what each does, and ui/src/types.ts has the formats). A reel's
@@ -140,7 +138,6 @@ def kept_out(e: OSError) -> RequestError:
 class Handler(BaseHTTPRequestHandler):
     """Answers the requests: ROUTES says which method answers which."""
 
-    single: Place | None  # single mode's reel; None: the reels of projects_dir()
     hosts: frozenset[str]
     # of the request:
     route: str
@@ -215,16 +212,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == self.command and (m := re.fullmatch(pattern, self.route)):
                 found = {k: unquote(v) for k, v in m.groupdict().items()}
                 if "slug" in found:
-                    self.place = self._place(found.pop("slug"))
+                    self.place = projects.existing(found.pop("slug"))
                 return do(self, **found)
         raise RequestError(404, "invalid", "There is nothing at this address.")
-
-    def _place(self, slug: str) -> Place:
-        if not self.single:
-            return projects.existing(slug)
-        if slug == self.single.slug:
-            return self.single
-        raise RequestError(404, "invalid", "There is no such reel.")
 
     def _refuse(self, e: RequestError) -> None:
         try:
@@ -351,31 +341,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_projects(self) -> None:
         """Every reel, the job that runs, and which languages can be understood already."""
-        # for tell.is_open, not for the page
-        whose = {} if self.single else {"Reels_Folder": tell.reels()}
         self.json(
             {
-                "projects": [projects.card(self.single)] if self.single else projects.cards(),
+                "projects": projects.cards(),
                 "output": (ROOT / "output/edit/cut.json").exists(),
                 "running": jobs.running(),
                 "languages": {x: understands(x) for x in get_args(Language)},
             },
-            200,
-            **whose,
+            Reels_Folder=tell.reels(),  # for tell.is_open, not for the page
         )
-
-    def _many(self) -> None:
-        if self.single:
-            raise RequestError(409, "invalid", projects.SINGLE)
 
     def post_project(self) -> None:
         """Make a reel from a recording on this computer."""
-        self._many()
         self.json(projects.create(self.model(projects.New)), 201)
 
     def post_upload(self) -> None:
         """Take a recording that the page sends, in pieces, as it is large."""
-        self._many()
 
         def chunks() -> Iterator[bytes]:
             while self.unread > 0 and (chunk := self.rfile.read(min(CHUNK, self.unread))):
@@ -390,8 +371,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_thumb(self) -> None:
         """The picture of a reel in the list."""
-        f = self.place.root and self.place.root / "thumb.jpg"
-        if not (f and f.is_file()):
+        f = self.place.root / "thumb.jpg"
+        if not f.is_file():
             raise RequestError(404, "invalid", "There is no picture of this reel.")
         self.send(200, f.read_bytes(), "image/jpeg")
 
@@ -514,8 +495,6 @@ class Handler(BaseHTTPRequestHandler):
     def _job(self, kind: str) -> None:
         if kind not in jobs.KINDS or kind == "models":  # its own address: it is about no reel
             raise RequestError(400, "invalid", f"There is no job {kind!r} of a reel.")
-        if self.place.root is None and kind != "export":
-            raise RequestError(409, "invalid", projects.SINGLE)
 
     def get_models(self) -> None:
         """How the download of the models stands."""
@@ -574,19 +553,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_creative(self) -> None:
         """The overlays and the sounds of a reel, with what the last check says of each."""
-        self._many()
         ideas.require_open(self.place)
         self.json(ideas.creative(self.place))
 
     def put_creative(self) -> None:
         """Save what the user decided on them."""
-        self._many()
         ideas.require_open(self.place)
         self.json(ideas.save_creative(self.place, self.body()))
 
     def get_media(self, area: str, name: str) -> None:
         """A file that an overlay or a sound of the edit names, or a picture of the check."""
-        self._many()
         folder, types = MEDIA[area]
         self._asset(files.inside(self.place.home, folder, area, name), types)
 
@@ -657,9 +633,7 @@ class Handler(BaseHTTPRequestHandler):
     def delete_export(self, name: str) -> None:
         """Delete an exported video and the files beside it."""
         self.body()
-        video = exports.file(self.place, name, "mp4")
-        self._many()  # single mode's are the terminal's files
-        exports.delete(video)
+        exports.delete(exports.file(self.place, name, "mp4"))
         self.send(204, b"", "application/json")
 
     def _give(self, f: Path, name: str) -> None:
@@ -685,7 +659,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 _P, _NAME, _KIND = "/api/projects/(?P<slug>[^/]+)", "(?P<name>[^/]+)", "(?P<kind>logos|sfx|memes)"
-# method, path, what answers it; a slug is looked up first (Handler._place)
+# method, path, what answers it; a slug is looked up first (Handler._answer)
 ROUTES: list[tuple[str, str, Callable[..., None]]] = [
     ("GET", "/api/projects", Handler.get_projects),
     ("POST", "/api/projects", Handler.post_project),
@@ -752,15 +726,14 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = not os_differences.WINDOWS
 
 
-def make_server(place: Place | None, port: int = 8765) -> ThreadingHTTPServer:
-    """The server on 127.0.0.1 (port 0: any free port).
+def make_server(port: int = 8765) -> ThreadingHTTPServer:
+    """The server on 127.0.0.1 (port 0: any free port), for every reel of projects_dir().
 
-    It is for one edit (projects.single) or, with None, for every reel of projects_dir(), where
-    nothing has to exist yet.
+    Nothing has to exist there yet.
     """
 
     class PageHandler(Handler):
-        single = place
+        """That of this server: each has names of its own (hosts)."""
 
     httpd = Server(("127.0.0.1", port), PageHandler)
     port = httpd.server_address[1]
@@ -768,16 +741,16 @@ def make_server(place: Place | None, port: int = 8765) -> ThreadingHTTPServer:
     return httpd
 
 
-def serve(place: Place | None, port: int = 8765, open_browser: bool = True) -> None:
+def serve(port: int = 8765, open_browser: bool = True) -> None:
     """Serve the page until Ctrl+C or SIGTERM. When it is open already, show that one."""
     url = f"http://127.0.0.1:{port}/"
     try:
-        httpd = make_server(place, port)
+        httpd = make_server(port)
     except OSError as e:
         # EACCES: on Windows, when the other one has it for itself alone, or Windows does
         if e.errno not in (errno.EADDRINUSE, errno.EACCES):
             raise
-        if place or not tell.is_open(url):
+        if not tell.is_open(url):
             raise OSError(
                 f"another program is using port {port}: choose another one, as in --port "
                 f"{port + 1}"
@@ -787,24 +760,20 @@ def serve(place: Place | None, port: int = 8765, open_browser: bool = True) -> N
         if open_browser:
             webbrowser.open(url)
         return
-    if not place:
-        # now, not when their video has gone up: Windows' protection against ransomware keeps
-        # programs that it does not know out of the videos
-        try:
-            # and what an upload left there that was cut off goes now
-            for d in (projects_dir(), input_dir()):
-                d.mkdir(parents=True, exist_ok=True)
-                with os_differences.making(d):
-                    pass
-        except OSError as e:
-            log.error("%s", e)
-            raise OSError(
-                TEXT["disk_full"] if FULL.search(str(e)) else kept_out(e).error
-            ) from None
+    # now, not when their video has gone up: Windows' protection against ransomware keeps
+    # programs that it does not know out of the videos
+    try:
+        # and what an upload left there that was cut off goes now
+        for d in (projects_dir(), input_dir()):
+            d.mkdir(parents=True, exist_ok=True)
+            with os_differences.making(d):
+                pass
+    except OSError as e:
+        log.error("%s", e)
+        raise OSError(TEXT["disk_full"] if FULL.search(str(e)) else kept_out(e).error) from None
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-    if not place:
-        claude.open_desk(httpd.server_address[1], open_browser)
-    log.info("%s, at %s (Ctrl+C to stop)", f"editing {place.edit}" if place else "your reels", url)
+    claude.open_desk(httpd.server_address[1], open_browser)
+    log.info("your reels, at %s (Ctrl+C to stop)", url)
     if open_browser:
         webbrowser.open(url)
 

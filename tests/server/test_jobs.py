@@ -20,13 +20,14 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from test_routes import like, refused, running, scratch
+from made_up import make
+from test_routes import like, refused, running
 
 from server import jobs
 from server.errors import TEXT, RequestError
 from server.jobs import command, said
-from server.projects import place, single
-from shared import Project, Recording, os_differences
+from server.projects import place
+from shared import os_differences
 
 REAL = list(jobs.ENGINE)
 # STAND says how it behaves; every run adds its command line to $STAND_DIR/runs
@@ -49,25 +50,6 @@ until = time.monotonic() + (60 if how in ("child", "stubborn", "long") else 0.6)
 while time.monotonic() < until: time.sleep(0.05)
 say("step sound 2/3"); say("done")
 """  # noqa: E501
-
-
-def make(root: Path, slug: str, **kw) -> Path:
-    """A project with the edit that the analysis starts, of a 'recording' of 4 bytes."""
-    video = root.parent / f"{slug}.mov"
-    video.write_bytes(b"1234")
-    folder = root / slug
-    (folder / "edit").mkdir(parents=True)
-    (folder / "edit" / "cut.json").write_text("{}")
-    Project(
-        slug=slug,
-        name=slug.replace("-", " ").capitalize(),
-        made_at="2026-01-01T00:00:00+00:00",
-        **kw,
-        recording=Recording(
-            path=str(video), size_bytes=4, mtime=0, duration_s=10, width=1080, height=1920, fps=25
-        ),
-    ).save(folder)
-    return folder
 
 
 @contextmanager
@@ -274,16 +256,6 @@ def test_commands() -> None:
             assert re.fullmatch(
                 re.escape(str(root / f"exports/reel-{size}-")) + r"\d{8}-\d{6}\.mp4", out
             ), out
-        one = single(*scratch(d))
-        assert command("export", one, {}) == [
-            *run,
-            "render",
-            "--4k",
-            "--edit",
-            str(d / "edit"),
-            "--out",
-            str(d / "reel-4k.mp4"),
-        ]
         for kind, options in (
             ("rm", {}),
             ("creative", {"icons": "neon"}),
@@ -297,13 +269,10 @@ def test_commands() -> None:
         ):
             with pytest.raises(ValueError):
                 command(kind, p, options)
-        for kind, options in (("analyze", {}), ("export", {"size": "1080"})):
-            with pytest.raises(ValueError):
-                command(kind, one, options)
 
 
 def test_each_kind() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel", scenes_saved_at="2026-01-01T00:00:00+00:00")
         reel = "/api/projects/a-reel/jobs"
         first = like("jobs", call(reel))
@@ -362,7 +331,7 @@ def test_each_kind() -> None:
 
 
 def test_failed() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         path = "/api/projects/a-reel/jobs/analyze"
         tools = jobs.TOOLS
@@ -404,7 +373,7 @@ def test_full_disk() -> None:
 
     Without an answer all the same, the page shows it running for ever.
     """
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         reel = make(d / "projects", "a-reel", scenes_saved_at="x")
         path = "/api/projects/a-reel/jobs"
         real = jobs.save
@@ -465,7 +434,7 @@ def test_full_disk() -> None:
 
 
 def test_stop() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         path = "/api/projects/a-reel/jobs/render"
         # nothing runs: nothing happens
@@ -490,7 +459,7 @@ def test_stop() -> None:
 
 
 def test_one_at_a_time() -> None:
-    with stand_in() as d, running(None) as call, running(single(*scratch(d))) as other:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel", scenes_saved_at="x")
         make(d / "projects", "b-reel")
         got = []
@@ -507,7 +476,6 @@ def test_one_at_a_time() -> None:
         assert all(refused(g, 409, "busy") == text for g in got if g[0] == 409)
         like("error", (200, next(b for c, b in got if c == 409)))
         assert refused(call("/api/projects/b-reel/jobs/analyze", "POST"), 409, "busy") == text
-        assert refused(other("/api/projects/edit/jobs/export", "POST"), 409, "busy") == text
         # not that one's to stop
         assert (
             json.loads(call("/api/projects/b-reel/jobs/analyze", "DELETE")[1])["state"] == "idle"
@@ -520,7 +488,7 @@ def test_one_at_a_time() -> None:
 
 def test_check_makes_room() -> None:
     """It is for the preview alone: what else starts in its reel does not wait for it."""
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         for slug in ("a-reel", "b-reel"):
             make(d / "projects", slug, scenes_saved_at="x")
         reel = "/api/projects/a-reel/jobs"
@@ -535,27 +503,8 @@ def test_check_makes_room() -> None:
         assert ended(call, f"{reel}/export")["state"] == "done"
 
 
-def test_single() -> None:
-    with stand_in() as d, running(single(*scratch(d))) as call:
-        reel = "/api/projects/edit/jobs"
-        like("job-start", call(f"{reel}/export", "POST"))
-        assert ended(call, f"{reel}/export")["state"] == "done"
-        assert (
-            (d / "reel-4k.log").exists()
-            and (d / "jobs" / "export.json").exists()
-            and "--edit" in runs(d)[0]
-        )
-        refused(call(f"{reel}/export", "POST", {"size": "1080"}), 400, "invalid")
-        for kind in ("analyze", "creative", "check", "render"):
-            assert (
-                refused(call(f"{reel}/{kind}", "POST"), 409, "invalid")
-                == "Only for reels made in this page."
-            )
-        assert len(runs(d)) == 1
-
-
 def test_refused() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         reel = "/api/projects/a-reel/jobs"
         for kind in ("rm", "models"):
@@ -613,7 +562,7 @@ def ask(url: str, method: str = "GET") -> dict:
 
 
 def test_servers_come_and_go() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         os.environ["STAND"] = "child"
         path = "/api/projects/a-reel/jobs/render"

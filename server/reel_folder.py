@@ -8,15 +8,12 @@ from shared import Reel
 
 
 class Place(Reel):
-    """A reel as the server knows it: where its files are, what it is called, and its jobs.
+    """A reel as the server knows it: where its files are, what it is called, and its jobs."""
 
-    In single mode (`reel-ui --analysis A --edit E`) there is no project: `root` is None.
-    """
+    root: Path  # the project's folder
 
-    def __init__(
-        self, slug: str, name: str, jobs: Path, root: Path | None, edit: Path, analysis: Path
-    ) -> None:
-        super().__init__(root, edit, analysis)
+    def __init__(self, slug: str, name: str, root: Path, jobs: str = "jobs") -> None:
+        super().__init__(root, root / "edit", root / "analysis")
         self.slug = slug
         self.name = name
-        self.jobs = jobs  # state and logs of its jobs
+        self.jobs = root / jobs  # state and logs of its jobs

@@ -91,9 +91,8 @@ def write(place: Place, cover: Cover) -> dict:
     with _drawing, tempfile.TemporaryDirectory() as d:
         settings, picture = Path(d) / "cover.json", Path(d) / "cover.jpg"
         save(settings, cover)
-        of = ["--project", str(place.root)] if place.root else ["--edit", str(place.edit)]
+        of = ("--project", str(place.root), "--from", str(settings), "--out", str(picture))
         try:
-            of += ["--from", str(settings), "--out", str(picture)]
             heights = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["heights"]
         except subprocess.TimeoutExpired:
             raise RequestError(
@@ -145,8 +144,6 @@ def auto(place: Place, listening: Callable[[], bool]) -> dict:
     When they are used up, new ones, if a conversation hears that we want some (listening). Else a
     plain one, without Claude: "plain" says so.
     """
-    if place.root is None:
-        raise RequestError(409, "invalid", projects.SINGLE)
     _cut(place)
     projects.ready_for(place, "cover")
     kept = _ideas(place)

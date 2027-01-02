@@ -38,7 +38,6 @@ export type Card = {
 export type Projects = { projects: Card[]; output: boolean; running: Running | null; languages: Record<string, boolean> }; // output: an edit is in output/edit/. languages: whether each one's speech model is here
 export type NewProject = { video: string; name?: string; script?: { name: string; text: string }; language?: string };
 export type Detail = Card & {
-  single: boolean;
   script: "given" | "generated" | "none";
   language: string;
   language_sure: boolean; // the user has said so, when asked

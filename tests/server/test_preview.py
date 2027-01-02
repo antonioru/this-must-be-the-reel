@@ -418,9 +418,10 @@ def test_cards_that_wait(tmp_path) -> None:
             for edit in edits
         ],
     )
+    (tmp_path / "edit").mkdir()
+    place = Place("x", "", tmp_path)
     for edit, want in zip(edits, waits, strict=True):
-        (tmp_path / "overlays.json").write_text(json.dumps({"overlays": edit["overlays"]}))
-        (tmp_path / "sfx.json").write_text(json.dumps({"effects": edit["effects"]}))
-        place = Place("x", "", tmp_path, None, tmp_path, tmp_path)
+        place.overlays.write_text(json.dumps({"overlays": edit["overlays"]}))
+        place.sfx.write_text(json.dumps({"effects": edit["effects"]}))
         assert undecided(place)[1] == want, edit
     assert len(set(waits)) > 5

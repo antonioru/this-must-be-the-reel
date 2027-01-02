@@ -20,6 +20,11 @@ from shared import (
     Overlay,
     Overlays,
     PlannedShot,
+    Project,
+    Recording,
+    Scene,
+    Scenes,
+    SceneTake,
     Shot,
     Shots,
     Sound,
@@ -118,6 +123,72 @@ def film(*scenes: CutScene, source: Source | None = None, saved_at: str = "") ->
         saved_at=saved_at,
         scenes=scenes,
     )
+
+
+def make(projects: Path, slug: str, **kw) -> Path:
+    """A project with the edit that the analysis starts, of a 'recording' of 1 KiB of bytes."""
+    video = projects.parent / f"{slug}.mov"
+    video.write_bytes(bytes(range(256)) * 4)
+    folder = projects / slug
+    (folder / "edit").mkdir(parents=True)
+    (folder / "edit" / "cut.json").write_text("{}")
+    Project(
+        slug=slug,
+        name=slug.replace("-", " ").capitalize(),
+        made_at="2026-01-01T00:00:00+00:00",
+        **kw,
+        recording=Recording(
+            path=str(video),
+            size_bytes=1024,
+            mtime=0,
+            duration_s=10,
+            width=1080,
+            height=1920,
+            fps=25,
+        ),
+    ).save(folder)
+    return folder
+
+
+def write_scenes(project: Path) -> None:
+    """What the analysis found in the recording of a project: one scene, with one take."""
+    take = SceneTake(
+        take="T01",
+        start=1,
+        end=6,
+        text="hi",
+        coverage=1,
+        fidelity=1,
+        score=1,
+        rank=1,
+        pace=4,
+        speed=1.0,
+        clips=[(1, 6)],
+        shots=[shot(1, 6)],
+    )
+    found = Scenes(
+        generated_at="2026-01-01T00:00:00+00:00",
+        analysis="analysis.json",
+        source=recording(10),
+        output=(720, 1280),
+        eye_target=(0.5, 0.5),
+        pace_target=4.0,
+        max_speed=1.2,
+        sound=Sound(low_gain=2.5),
+        scenes=[
+            Scene(
+                id="G01",
+                paragraphs=["P1"],
+                sentences=["P1.S1"],
+                script_text="hi",
+                auto="T01",
+                takes=[take],
+                excluded=[],
+            )
+        ],
+    )
+    (project / "analysis").mkdir()
+    save(project / "analysis/scenes.json", found)
 
 
 def write_edit(project: Path, cut: Cut, faces: Sequence[tuple[float, ...]] = ()) -> None:

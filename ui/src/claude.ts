@@ -2,7 +2,7 @@
 // something: to say what the user has in front of them, to make changes as its own buttons do, to go to a step, or to read something again. Then it
 // asks anew, with what came of it.
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { api, type ApiError } from "./api";
+import { api } from "./api";
 import { go, parse, stagePath } from "./route";
 import type { About, Change, Said, Stage, Told } from "./types";
 
@@ -64,8 +64,7 @@ export async function listen(): Promise<void> {
     try {
       told = await api.page({ page, used: used / 1000, said }, asking.signal);
       said = null;
-    } catch (e) {
-      if ((e as ApiError).status === 409) return; // a server for one edit: nobody has it opened from a conversation
+    } catch {
       if (!asking.signal.aborted) await pause(3000);
     }
     asking = null;

@@ -5,19 +5,19 @@ new`), how each stage stands, the script, and a reel's edit on scratch folders.
 import json
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import quote
 
 import pytest
-from test_jobs import make, runs, stand_in
-from test_routes import check_edit, like, refused, running, scratch
+from made_up import make, write_scenes
+from test_jobs import runs, stand_in
+from test_routes import like, refused, running
 
 from server import projects
 from server.errors import TEXT, RequestError
-from server.projects import place, single
+from server.projects import place
 from shared import Project, speech_model
 
 # the app leaves 2 GB free beside a recording: its tests must run on a computer that has less
@@ -53,7 +53,7 @@ def test_upload() -> None:
     """A recording goes into input/, in a folder of its own and under a name without surprises; one
     that is no good leaves nothing.
     """
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         (d / "stand.py").write_text(NEW)
         top = d / "input"
 
@@ -98,7 +98,7 @@ def test_upload() -> None:
 
 
 def test_new() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         (d / "stand.py").write_text(NEW)
         video = Path(
             like("recording-check", call("/api/uploads?name=clip.mov", "POST", b"fine"))["path"]
@@ -177,7 +177,7 @@ def test_language() -> None:
     """Which ones this computer understands, and the one that the user says a video is in when the
     analysis asks.
     """
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         os.environ["REEL_MODELS_DIR"] = str(d / "models")
         try:
             (d / "models" / speech_model("it")).mkdir(parents=True)
@@ -206,7 +206,7 @@ def test_language() -> None:
 
 def test_stages() -> None:
     """Every row of C11."""
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         (folder / "edit" / "cut.json").unlink()
 
@@ -241,9 +241,7 @@ def test_stages() -> None:
         ):
             job("analyze", state)
             assert stage("analysis") == ("attention", note)
-        (d / "one").mkdir()
-        analysis, _ = scratch(str(d / "one"))
-        analysis.rename(folder / "analysis")
+        write_scenes(folder)
         scenes = folder / "analysis" / "scenes.json"
         # analysed since it failed
         assert stage("analysis") == ("done", "") and stage("scenes") == (
@@ -304,7 +302,7 @@ def test_stages() -> None:
 
 
 def test_list() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         # nothing has to be there
         assert (
             json.loads(call("/api/projects")[1])["projects"] == []
@@ -332,9 +330,8 @@ def test_list() -> None:
         ]
         assert cards[0]["changed_at"] == "1970-01-01T00:16:42+00:00"
         one = like("project", call("/api/projects/moved"))
-        assert (one["single"], one["script"], one["summary"]) == (False, "none", None) and {
-            k: one[k] for k in cards[1]
-        } == cards[1]
+        assert (one["script"], one["summary"]) == ("none", None)
+        assert {k: one[k] for k in cards[1]} == cards[1]
         refused(call("/api/projects/moved/video"), 409, "recording_moved")
         refused(call("/api/projects/newer/thumb.jpg"), 404, "invalid")
         (d / "projects/newer/thumb.jpg").write_bytes(b"jpg")
@@ -389,7 +386,7 @@ def test_list() -> None:
 
 
 def test_script() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         path = "/api/projects/a-reel/script"
         assert like("script", call(path)) == {"text": "", "source": "none"}
@@ -418,28 +415,19 @@ def test_script() -> None:
 
 
 def test_edit() -> None:
-    """What test_routes checks on one edit, on a reel; and its cut opens Creative and Export."""
-    with stand_in() as d, running(None) as call:
+    """Nothing to edit before the analysis; and the saved cut opens Creative and Export."""
+    with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         reel = "/api/projects/a-reel"
         (folder / "edit" / "cut.json").unlink()
         refused(call(f"{reel}/scenes"), 409, "not_analysed")
         refused(call(f"{reel}/sound"), 409, "not_analysed")
         refused(call(f"{reel}/cut", "PUT", {"picks": {}}), 409, "not_analysed")
-        (d / "one").mkdir()
-        analysis, _ = scratch(str(d / "one"))
-        analysis.rename(folder / "analysis")
-        (d / "a-reel.mov").write_bytes(bytes(range(256)) * 4)
-        refused(call(f"{reel}/video"), 409, "recording_changed")
-        p = Project.load(folder)
-        p.model_copy(
-            update={"recording": p.recording.model_copy(update={"size_bytes": 1024})}
-        ).save(folder)
+        write_scenes(folder)
         # kept as the user goes
         like("cut", call(f"{reel}/cut", "PUT", {"picks": {"G01": "T01"}, "draft": True}))
         assert not Project.load(folder).scenes_saved_at
-        (folder / "edit" / "cut.json").unlink()
-        check_edit(call, reel, folder / "analysis", folder / "edit")
+        like("cut", call(f"{reel}/cut", "PUT", {"picks": {"G01": "T01"}}))
         one = like("project", call(reel))
         assert one["summary"] == {
             "scenes": 1,
@@ -448,35 +436,12 @@ def test_edit() -> None:
             "analysed_at": "2026-01-01T00:00:00+00:00",
         }
         assert one["stages"]["scenes"]["state"] == "done" and Project.load(folder).scenes_saved_at
-        assert (d / "a-reel.mov").read_bytes() == bytes(range(256)) * 4
+        video = d / "a-reel.mov"
+        assert video.read_bytes() == bytes(range(256)) * 4
+        video.write_bytes(b"another one")
+        refused(call(f"{reel}/video"), 409, "recording_changed")
         # scenes of another version of the app: the reel opens as one without them, and the page
         # then analyses it again
         scenes = folder / "analysis" / "scenes.json"
         scenes.write_text(json.dumps(json.loads(scenes.read_text()) | {"no_such_field": 1}))
         assert like("project", call(reel))["summary"] is None
-
-
-def test_single() -> None:
-    with tempfile.TemporaryDirectory() as d, running(single(*scratch(d))) as call:
-        one = like("project", call("/api/projects/edit"))
-        assert one["single"] and one["name"] == "rec" and one["recording"]["fps"] == 25
-        assert {k: v["state"] for k, v in one["stages"].items()} == {
-            "analysis": "blocked",
-            "scenes": "ready",
-            "creative": "blocked",
-            "export": "ready",
-        }
-        assert one["stages"]["creative"]["note"] == "Only for reels made in this page."
-        assert [c["slug"] for c in like("projects", call("/api/projects"))["projects"]] == ["edit"]
-        for method, path, body in (
-            ("POST", "projects", {"video": "/x.mov"}),
-            ("POST", "uploads?name=x.mov", {}),
-            ("PUT", "projects/edit/script", {"text": "Hi"}),
-            ("GET", "projects/edit/links", None),
-            ("POST", "page", {}),
-            ("POST", "claude/look", {}),
-            ("POST", "projects/edit/cover/auto", {}),
-        ):
-            refused(call(f"/api/{path}", method, body), 409, "invalid")
-        (Path(d) / "reel-4k.mp4").write_bytes(b"4k")
-        assert json.loads(call("/api/projects/edit")[1])["stages"]["export"]["state"] == "done"

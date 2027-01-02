@@ -7,7 +7,6 @@ import json
 import os
 import stat
 import sys
-import tempfile
 import threading
 import time
 import urllib.request
@@ -16,14 +15,13 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from unittest import mock
 
-from made_up import film, put, recording
+from made_up import film, make, put, recording
 from test_fixtures import fixture, same_shape
-from test_jobs import ended, make, stand_in, until
-from test_routes import like, refused, running, scratch
+from test_jobs import ended, stand_in, until
+from test_routes import like, refused, running
 
 from server import cover, library, projects, routes
 from server.errors import TEXT
-from server.projects import single
 from shared import (
     Added,
     Amount,
@@ -162,7 +160,7 @@ def studio():
             (p / f"creative/check/{entry_key(e)}.jpg").write_bytes(b"\xff\xd8\xff")
         checked(p, SUN, CAT, HI, POP)
         try:
-            with running(None) as call:
+            with running() as call:
                 yield d, p, call
         finally:
             for k in ("REEL_LIBRARY_DIR", "STAND_CAPTIONS"):
@@ -1041,40 +1039,3 @@ def test_credits() -> None:
             for c in json.loads(call(f"{API}/exports")[1])["credits"]
         ]
         assert like("creative", call(f"{API}/creative"))["report"]["summary"] == ""
-
-
-def test_single() -> None:
-    """One edit in folders of its own: its 4K export and its preview, to play and to download; the
-    rest is for projects.
-    """
-    with tempfile.TemporaryDirectory() as d, stand_in():
-        d = Path(d).resolve()
-        with running(single(*scratch(str(d)))) as call:
-            for method, path in (
-                ("GET", "creative"),
-                ("PUT", "creative"),
-                ("GET", "media/overlays/x.svg"),
-            ):
-                refused(
-                    call(f"/api/projects/edit/{path}", method, b"" if method == "PUT" else None),
-                    409,
-                    "invalid",
-                )
-            assert like("exports", call("/api/projects/edit/exports"))["exports"] == []
-            for f in ("reel-4k.mp4", "reel-4k.srt", "reel.mp4", "reel-1080.mp4"):
-                (d / f).write_bytes(b"0123")
-            got = like("exports", call("/api/projects/edit/exports"))
-            assert (
-                [x["file"] for x in got["exports"]] == ["reel-4k.mp4"]
-                and got["preview"]["file"] == "reel.mp4"
-                and got["open"] == []
-            )
-            with answer_of(call, "/api/projects/edit/exports/reel-4k.mp4?download=1") as r:
-                assert r.read() == b"0123" and "attachment" in r.headers["Content-Disposition"]
-            assert call("/api/projects/edit/exports/reel-4k.mp4", Range="bytes=1-2") == (
-                206,
-                b"12",
-            )
-            refused(call("/api/projects/edit/exports/reel-1080.mp4"), 404, "invalid")
-            refused(call("/api/projects/edit/exports/reel-4k.mp4", "DELETE"), 409, "invalid")
-            assert (d / "reel-4k.mp4").exists()

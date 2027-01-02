@@ -242,11 +242,12 @@ def test_one_story() -> None:
     ] == check["amount"]["seconds"]
     # counted as the server counts them: a picture and its sounds are one
     with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "edit").mkdir()
         for name, part in (("overlays", "overlays"), ("sfx", "effects")):
-            (Path(d) / f"{name}.json").write_text(
+            (Path(d) / f"edit/{name}.json").write_text(
                 json.dumps({part: [x["entry"] for x in c[part]]})
             )
-        _, todo = undecided(Place(slug, "", Path(d), None, Path(d), Path(d)))
+        _, todo = undecided(Place(slug, "", Path(d)))
     assert (
         next(o["text"] for o in exports["open"] if o["code"] == "not_reviewed")
         == f"{todo} proposals not reviewed"

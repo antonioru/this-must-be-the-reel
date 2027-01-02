@@ -33,7 +33,7 @@ NEWS = [f"https://news.test/{x}" for x in "abc"]
 @contextmanager
 def empty():
     """No reel yet, and an engine that makes one."""
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         (d / "stand.py").write_text(NEW)
         yield d, None, call
 

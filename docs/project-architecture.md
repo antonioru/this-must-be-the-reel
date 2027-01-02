@@ -204,7 +204,7 @@ What you can delete when no job runs:
   with this protection.
 - Some functions have more than 100 lines, for example `align` in `match_script.py` and `brief` in `brief.py`. They operate correctly, and a
   split can cause errors. Before you move a part of one to its own function, write a test for that part.
-- A reel in `output/` does not become a project. Open it with `reel-ui --analysis output/analysis --edit output/edit`.
+- A reel in `output/` does not become a project, and the editor does not open it.
 
 ## 9. More documents
 
