@@ -14,7 +14,7 @@ import { News, useNews } from "./News";
 import { busy, failure, useJobsNow } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, go, setGuard, stagePath } from "../../route";
-import { Queue } from "../../saving";
+import { statusOf, useEdits } from "../../saving";
 import { editList, load, type Film } from "../scenes/edit";
 import { noFrame } from "../upload/start";
 import type { Creative as Answer, CreativeChange, IconStyle, Job, SoundEffect, Wanted } from "../../types";
@@ -115,81 +115,57 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   onStyle: (style: IconStyle) => void; onAgain: () => void; onReload: (why: string) => void;
 }) {
   const { slug, detail, reload } = useReel(), { jobs, running, heard: hears, refresh } = useJobsNow();
-  const [doc, setDoc] = useState(() => open(first)), [saved, setSaved] = useState(() => ({ c: first, doc })), [steps, setSteps] = useState(0);
+  const [saved, setSaved] = useState(() => ({ c: first, doc: open(first) }));
+  const asSaved = useRef(saved); // for what runs later than it was drawn
   const [wants, setWants] = useKept<Wanted>(`wants:${slug}`), [given, setGiven] = useKept<string>(`given:${slug}`);
-  const [saving, setSaving] = useState<boolean | null>(false), [error, setError] = useState<string | null>(wrong), [current, setCurrent] = useState<number | null>(null), [again, setAgain] = useState(false);
-  const viewer = useRef<Handle>(null!), history = useRef<Doc[]>([]), refused = useRef<string | null>(null), latest = useRef({ doc, saved }); // latest: for what runs later than it was drawn
+  const [current, setCurrent] = useState<number | null>(null), [again, setAgain] = useState(false);
+  const viewer = useRef<Handle>(null!);
   const { c } = saved, { check, report } = c;
 
   // ---------- changing, and saving by itself ----------
 
-  const show = (next: Doc) => setDoc(latest.current.doc = next);
-  const accept = (c: Answer, is: Doc) => setSaved(latest.current.saved = { c, doc: is });
+  const accept = (c: Answer, doc: Doc) => setSaved(asSaved.current = { c, doc });
   /** The server refused some of it: that goes back to what it was, and the rest is saved without it. */
   const refuse = (sent: Doc, e: ApiError) => {
-    const { doc: now, saved: { doc: was } } = latest.current;
-    const { doc, which, why } = refusal(now, sent, was, e.entries ?? [], e.message);
-    history.current = history.current.map(h => takeBack(h, was, which));
-    setError(refused.current = why);
-    show(doc);
+    const was = asSaved.current.doc, { doc, which, why } = refusal(edits.now, sent, was, e.entries ?? [], e.message);
+    edits.before = edits.before.map(h => takeBack(h, was, which));
+    edits.refuse(why);
+    edits.show({ now: doc });
   };
-  const send = useRef(async () => true), queue = useRef<Queue>(null!);
-  send.current = async () => {
-    for (;;) {
-      const sent = latest.current.doc, { c, doc: was } = latest.current.saved;
-      if (same(sent, was)) { setSaving(false); return true; }
-      try {
-        const answer = await api.saveCreative(slug, body(sent, c.rev)), is = open(answer, sent);
-        accept(answer, is);
-        show(rekeyed(latest.current.doc, sent, is));
-        setSaving(queue.current.waiting);
-        reload();
-        return true;
-      } catch (e) {
-        const x = e as ApiError;
-        if (x.code === "refused") { refuse(sent, x); continue; }
-        setError(refused.current = x.message);
-        setSaving(null); // it could not be saved
-        if (x.code === "changed_elsewhere") { show(was); onReload(x.message); }
-        return false;
+  const save = async (): Promise<boolean> => {
+    const sent = edits.now, { c, doc: was } = asSaved.current;
+    if (same(sent, was)) return false;
+    try {
+      const answer = await api.saveCreative(slug, body(sent, c.rev)), is = open(answer, sent);
+      accept(answer, is);
+      edits.show({ now: rekeyed(edits.now, sent, is) });
+      reload();
+      return true;
+    } catch (e) {
+      const { code, message } = e as ApiError;
+      if (code === "refused") {
+        refuse(sent, e as ApiError);
+        return save();
       }
+      if (code === "changed_elsewhere") {
+        edits.show({ now: was });
+        onReload(message);
+      }
+      throw e;
     }
   };
-  queue.current ??= new Queue(() => send.current(), 400);
-  const decide = (next: Doc) => {
-    if (same(next, latest.current.doc)) return;
-    history.current.push(latest.current.doc);
-    setSteps(history.current.length);
-    setError(null); setSaving(true);
-    show(next);
-    queue.current.put();
-  };
-  const undo = () => {
-    const was = history.current.pop();
-    if (!was) return;
-    setSteps(history.current.length);
-    setError(null); setSaving(true);
-    show(undone(latest.current.doc, was));
-    queue.current.put();
-  };
-  const make = async (changes: CreativeChange[]): Promise<string | null> => {
-    const was = both(latest.current.doc), asks = changes.filter(c => c.do === "picture");
-    if (asks.length) setWants([...wants.filter(w => !asks.some(a => a.name === w.name)), ...asks]);
-    refused.current = null;
-    if (changes.some(c => c.do === "undo")) undo();
-    decide(made(latest.current.doc, latest.current.saved.c.check, changes.filter(c => c.do !== "undo" && c.do !== "picture")));
-    due.current = changes.some(c => ["change", "add", "back"].includes(c.do)) ? both(latest.current.doc).find(x => !was.includes(x))?.id ?? null : null;
-    await queue.current.flush();
-    return refused.current;
-  };
+  const [look, edits] = useEdits(saved.doc, save, 400, wrong), { now: doc, steps, saving, error } = look;
+  const setError = (error: string | null) => edits.show({ error }), undo = () => edits.undo(undone);
+  const decide = (next: Doc) => { if (!same(next, edits.now)) edits.change(next); };
   const due = useRef<number | null>(null); // what Claude changed: it is played once it is drawn
-  const tried = useRef(false);
-  useEffect(() => {
-    const q = queue.current, warn = (e: BeforeUnloadEvent) => { if (q.waiting || q.busy) { e.preventDefault(); e.returnValue = ""; } };
-    setGuard(async on => { if (await q.flush() || tried.current) { setGuard(null); on(); } else tried.current = true; }); // what cannot be saved is said once
-    addEventListener("beforeunload", warn);
-    return () => { q.stop(); setGuard(null); removeEventListener("beforeunload", warn); };
-  }, []);
+  const make = (changes: CreativeChange[]): Promise<string | null> => edits.told(() => {
+    const was = both(edits.now), asks = changes.filter(c => c.do === "picture");
+    if (asks.length) setWants([...wants.filter(w => !asks.some(a => a.name === w.name)), ...asks]);
+    if (changes.some(c => c.do === "undo")) undo();
+    decide(made(edits.now, asSaved.current.c.check, changes.filter(c => c.do !== "undo" && c.do !== "picture")));
+    const shows = changes.some(c => ["change", "add", "back"].includes(c.do));
+    due.current = shows ? both(edits.now).find(x => !was.includes(x))?.id ?? null : null;
+  });
 
   // ---------- the check draws what changed, and all of it when the scenes did ----------
 
@@ -198,10 +174,10 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   useEffect(() => { // it has ended: how it stands now
     if (ended === looked.current) return;
     looked.current = ended;
-    queue.current.idle().then(() => api.creative(slug)).then(now => {
-      if (now.rev !== latest.current.saved.c.rev) return;
-      accept(now, latest.current.saved.doc);
-      const x = cards(latest.current.doc, now.check).find(k => k.id === due.current || k.sounds.some(s => s.id === due.current));
+    edits.queue.idle().then(() => api.creative(slug)).then(now => {
+      if (now.rev !== asSaved.current.c.rev) return;
+      accept(now, asSaved.current.doc);
+      const x = cards(edits.now, now.check).find(k => k.id === due.current || k.sounds.some(s => s.id === due.current));
       if (x && x.state !== "removed") watch(x);
     }).catch((e: ApiError) => setError(e.message));
   }, [ended, slug]);
@@ -225,14 +201,25 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     return frames.current.get(x.id) ?? null;
   };
   const watch = (x: Idea) => { due.current = null; setCurrent(x.id); if (x.start !== null) viewer.current.play(Math.max(0, x.start - 0.8), x.end! + 0.6); };
-  const keepAll = () => decide(todo.reduce((d, x) => keep(d, x), latest.current.doc));
-  const next = async () => { if (todo.length) keepAll(); if (await queue.current.flush()) { setGuard(null); go(stagePath(slug, "export")); } };
+  const drop = (x: Idea) => {
+    if (x.id === current) setCurrent(null);
+    decide(remove(edits.now, x));
+  };
+  const keepAll = () => decide(todo.reduce((d, x) => keep(d, x), edits.now));
+  const next = async () => {
+    if (todo.length) keepAll();
+    if (!await edits.queue.flush()) return;
+    setGuard(null);
+    go(stagePath(slug, "export"));
+  };
   // files that only the user has: what Claude asks for now, and what its last run did
   const asks = [...wants, ...(report?.asks ?? []).filter(a => a.kind !== "clip" && !given.includes(a.name)).map(wantedOf)];
   const settle = (w: Wanted) => (wants.includes(w) ? setWants(wants.filter(x => x !== w)) : setGiven([...given, w.name]));
   const give = async (w: Wanted, f: File) => {
     try {
-      const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name)), like = latest.current.doc.effects.find(s => latest.current.doc.overlays.some(({ entry: o }) => o.type === "icon" && o.asset === s.entry.overlay))?.entry;
+      const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name)), { overlays, effects } = edits.now;
+      const like = effects.find(s =>
+        overlays.some(({ entry: o }) => o.type === "icon" && o.asset === s.entry.overlay))?.entry;
       const its = w.sound ?? ("type" in w.entry && w.entry.type === "icon" ? like : undefined); // an icon comes in with a sound, as the others do
       const wrong = w.entry.words || w.entry.at !== undefined ? await make([{ do: "add", entry: { ...w.entry, asset } as never }, ...(its ? [{ do: "add" as const, entry: { ...its, overlay: asset, nth: 1, by: "user" } as SoundEffect }] : [])])
         : `${w.name} is in your library now. Tell Claude in the chat where you want it.`;
@@ -242,7 +229,8 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       setError((e as ApiError).message);
     }
   };
-  useHands({ stage: "creative", ready: () => queue.current.flush(), make: c => make(c as CreativeChange[]), reload: news.read,
+  useHands({ stage: "creative", ready: () => edits.queue.flush(), make: c => make(c as CreativeChange[]),
+    reload: news.read,
     about: () => { const w = viewer.current.now(); return { ...(w && { at: w.source }), ...(card && { key: (card.overlay ?? card.sounds[0]).key }) }; } });
   const shows = (url: string) => here.find(x => x.overlay?.entry.note.includes(url));
   useKeys({ " ": () => viewer.current.toggle(), "mod+z": undo });
@@ -252,7 +240,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     <Wizard stage="creative" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
       title={here.length === 1 ? "One idea" : here.length ? `${here.length} ideas` : "No ideas yet"}
       about={here.length ? "Tap an idea to see its moment in the video. Keep what you like, and remove the rest." : "Have Claude look for some, or say in the chat what you want to see."}
-      status={drawing ? "Updating the preview…" : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
+      status={drawing ? "Updating the preview…" : statusOf(look)}
       back={<Button variant="default" disabled={!steps} onClick={undo} leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
       next={<Button size="md" onClick={next} rightSection={<IconArrowRight size={18} />}>Next: export</Button>}
       preview={<Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} laid={laid} heard={heard} onFail={setError} />}>
@@ -267,15 +255,17 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       <Fold title="News articles" note="Paste a link, and it shows on a split screen while you speak about it" open={news.links.length > 0}>
         <News news={news} heard={hears} find={shows} onWatch={watch} /></Fold>
       <ul className="ideas">{here.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={x.id === current} onOpen={() => watch(x)}
-        onKeep={() => decide(keep(latest.current.doc, x))} onRemove={() => { if (x.id === current) setCurrent(null); decide(remove(latest.current.doc, x)); }} />)}</ul>
+        onKeep={() => decide(keep(edits.now, x))} onRemove={() => drop(x)} />)}</ul>
       {gone.length > 0 && <Fold title={`Removed (${gone.length})`}>
-        <ul className="ideas">{gone.map(x => <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={false} onBack={() => decide(putBack(latest.current.doc, x, deck))} />)}</ul></Fold>}
+        <ul className="ideas">{gone.map(x =>
+          <Moment key={x.id} x={x} kind={kindOf((x.overlay ?? x.sounds[0]).entry, drawn)} src={frame(x)} open={false}
+            onBack={() => decide(putBack(edits.now, x, deck))} />)}</ul></Fold>}
       <Modal title="More ideas?" opened={again} onClose={() => setAgain(false)}>
         <Stack>
           <Text>What you kept stays. The ideas you did not decide on make room for new ones. It takes 10 to 15 minutes, and Claude works on it beside your chat.</Text>
           <Style value={style} onChange={onStyle} />
           <Group justify="space-between"><Button variant="default" data-autofocus onClick={() => setAgain(false)}>Not now</Button>
-            <Button onClick={async () => { setAgain(false); if (await queue.current.flush()) onAgain(); }}>Analyze again</Button></Group>
+            <Button onClick={async () => { setAgain(false); if (await edits.queue.flush()) onAgain(); }}>Analyze again</Button></Group>
         </Stack>
       </Modal>
     </Wizard>

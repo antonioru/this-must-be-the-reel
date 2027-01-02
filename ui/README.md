@@ -14,7 +14,7 @@ pnpm install && pnpm build      # checks the types, and builds into server/dist/
 REEL_UI_PORT=8766 pnpm dev      # the page at http://127.0.0.1:5173/, redrawn as you change it, on the reel-ui running at that port (else 8765)
 pnpm mock                       # the page without a server, on the example answers of tests/server/fixtures/api/ (no video or sound);
                                 # /?job=running, failed or done, with &kind=analyze, creative…, sets how its last job stands
-pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent, the example answers against types.ts,
+pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent and when, the example answers against types.ts,
                                 # and of theme.ts and styles.css (look.test.ts) that the colours can be read on all they stand on, that
                                 # the page is written for a phone first, and that a finger can press what it draws
 ```
@@ -77,7 +77,7 @@ ui/
     App.tsx, route.ts, api.ts, jobs.ts    which step, the addresses, the server's routes, the running job
     types.ts       what the server answers
     claude.ts      what Claude has the page do: say what is open, make changes, open a step
-    saving.ts      how a step saves by itself what the user changes
+    saving.ts      what the user changes in a step: as it is now, what can be taken back, and how it is saved by itself
     steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its
                    changes, and what is saved of them, are in the .ts files, without React
     components/    what they share: the frame of a step (Wizard), the player (Viewer), a choice of cards, a fold, keys, what to write to Claude
