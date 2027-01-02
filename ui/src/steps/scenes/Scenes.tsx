@@ -80,6 +80,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
         setError(refused.current = message);
         if (part !== "shots" || status !== 400) { setSaving(null); return false; } // null: it could not be saved
         history.current.pop(); // it cannot be done: as before
+        tag.current = null; // a slider that goes on from there is a step of its own
         setSteps(history.current.length);
         setEdit(latest.current.edit = { ...latest.current.edit, shots: JSON.parse(saved.shots) });
       }
@@ -143,6 +144,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
         setEdit(film.edit);
       });
       history.current = []; // the takes may be numbered anew
+      tag.current = null;
       setSteps(0);
       if (job.state !== "done") {
         await api.saveScript(slug, was);
