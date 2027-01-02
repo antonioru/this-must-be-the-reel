@@ -20,11 +20,12 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 | `output/edit/faces.json` | `Faces` | engine | `reel render` (to place the overlays by the head) |
 | `output/edit/sfx.json` | `SoundEffects` | `reel sfx` and `reel creative run` (their proposals), server, you or an AI agent (engine: an empty one, for a new edit) | `reel render`, `reel sfx` (to keep yours), server |
 | `projects/<slug>/project.json` | `Project` | `reel new`, then server | engine (`--project`), server |
-| `projects/<slug>/creative/check.json` | `Check` | `reel creative check` and `run` | server |
+| `projects/<slug>/cover/cover.json` | `Cover` | server (the cover you set, or Claude's) | `reel cover`, `reel render` (an export gets its picture), server |
+| `projects/<slug>/creative/check.json` | `Check` | `reel creative check` and `run`, server (for ideas that it had checked before it saved them) | server, `reel ask`, `reel creative check` (to draw only what changed) |
 | `projects/<slug>/creative/report.json` | `Report` | `reel creative run` | server |
-| `projects/<slug>/creative/removed.json` | `Removed` | server | server, `reel creative brief` |
+| `projects/<slug>/creative/removed.json` | `Removed` | server | server, `reel creative brief` and `run`, `reel ask` |
 | `projects/<slug>/creative/asks.json` | a list of `Ask` | Claude, in `reel creative run` | `reel creative run` (into the report) |
-| `projects/<slug>/creative/links.json` | `Links` | server (the news links that the user pasted, and why one is not shown) | `reel creative run`, `reel ask` |
+| `projects/<slug>/creative/links.json` | `Links` | server (the news links that the user pasted, and why one is not shown) | server, `reel creative run`, `reel ask` |
 | `shared/defaults/color.json` | `Color` | you, by hand | `house_look()`: the engine (a new edit), server ("default") |
 
 `output/edit/` is the edit: one description of the reel in six files, nothing in them repeated elsewhere. With
@@ -240,7 +241,7 @@ A program in Node would get its types from the models' JSON Schema (`Scenes.mode
 ## Layout
 
 Each module of `shared/` has one format, or a few that belong together: the first lines of [`__init__.py`](__init__.py) list them.
-Every name can be imported from `shared` itself.
+The names that it imports can be imported from `shared` itself.
 
 ```
 tests/shared/

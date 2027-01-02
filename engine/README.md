@@ -314,6 +314,7 @@ a second, and keep the entries you changed (`"by": "user"`). An unreadable file 
 | `report/sheets/boundaries_*.jpg` | each take boundary: last frame before, middle of the gap, first frame after |
 | `report/review.html` | the video with a button per take and per boundary: play a take, hear a cut |
 | `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots). One that cannot be read, such as one of another version of the app, is made again |
+| `recording.mp4`, `recording.json` | the ordinary copy of a phone's recording, and what it was made from. Only when one is needed (see [copy](#how-detection-works)) |
 | `audio16k.wav`, `audio_envelope.npy`, `scenedetect_stats.csv` | intermediate data kept for inspection |
 
 What `analysis.json` holds, with times in seconds of the source and frames at the source frame rate:

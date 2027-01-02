@@ -133,12 +133,14 @@ second server, or the next one after a crash, never runs two. Another start is r
   through a link. Pictures and sounds go out with headers that let an SVG opened by itself run nothing.
 - A file for the library must be what its name says, by its content; it never replaces one that is there.
 - A reel's name in an address is checked (small letters, digits, single dashes) before it becomes a path.
-- It runs nothing but the engine's commands. Of what the page sends, only the reel's slug, options from fixed lists
-  (`OPTIONS` in `jobs.py`) and the path of an existing video file reach a command line, never through a shell.
+- It runs the engine's commands, ffmpeg and ffprobe, curl to fetch these two when they are missing, and on a Mac `open -R`, which shows a file in the
+  Finder. Of what the page sends, only the reel's slug, options from fixed lists (`OPTIONS` in `jobs.py`), numbers that were checked and the path of a
+  file that is there reach a command line, never through a shell.
 - What Claude asks for (`tell`) is data in a fixed form, checked like what the page sends: it reaches `reel ask` on its standard input, a drawing in it may hold
   shapes and nothing else, and no address in it is opened but those of the user's own news links. Every request under `/api/claude/` is a POST, which another site
   cannot send.
-- It writes in `projects/` only, or for one edit in its folder and beside it; the uploads into `input/`, and the files you add into `library/`.
+- It writes in `projects/` only, or for one edit in its folder and beside it; the uploads into `input/`, the files you add into `library/`, and what
+  it and Claude hand each other into `~/.this-must-be-the-reel/`. Its port, and an ffmpeg that it fetched, are in the folder `REEL_DATA`.
 
 ## Layout
 
@@ -159,6 +161,7 @@ server/
   files.py           files by a name that the page sent, and files that a command made: they are looked at before they are used
   install_ffmpeg.py  finds an ffmpeg on this computer that can do what the app asks, or fetches one
   dist/              the built page: `pnpm build` makes it, git does not have it
+  LICENSE-LGPL-2.1.txt   of two files in the built page (NOTICE.md)
 ```
 
 `tests/server/` has a file for each part, and `fixtures/`: an example of each answer.

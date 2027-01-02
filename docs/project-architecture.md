@@ -125,6 +125,7 @@ projects/<reel>/
   cover/           the cover
   exports/         the finished videos
   jobs/            the state and the log of each job
+  frames/          small pictures of the recording, for the page
 output/            the same folders for a command without --project
 ```
 
@@ -133,6 +134,7 @@ These variables select a different folder:
 | Variable | Folder |
 |---|---|
 | `REEL_HOME` | the folder that contains `input/`, `library/` and `projects/` |
+| `REEL_INPUT_DIR`, `REEL_LIBRARY_DIR`, `REEL_PROJECTS_DIR` | one of these three, for the tests |
 | `REEL_MODELS_DIR` | the speech and face models |
 | `REEL_DESK` | the files that Claude and the server exchange. Usually `~/.this-must-be-the-reel/`. Nothing must stay in it |
 | `REEL_DATA` | what the start script installed. The start script sets this variable |
@@ -153,7 +155,7 @@ What you can delete when no job runs:
 | Folder or file | Result |
 |---|---|
 | a full folder `projects/<reel>/` | the reel is gone. The recording stays in `input/` |
-| `exports/`, `jobs/`, `creative/check/` | the app can make them again |
+| `exports/`, `jobs/`, `frames/`, `creative/check/` | the app can make them again |
 | `creative/history/` | the app does not know the licence of a sound that only an old idea had |
 | `analysis/` | the scenes need a new analysis. Keep `script.generated.md`: the user can have corrected it |
 | `.data/` (with the models), `.venv/` | the app downloads them again (2 GB) |
