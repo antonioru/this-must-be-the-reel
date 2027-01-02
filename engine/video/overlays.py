@@ -24,7 +24,8 @@ confetti
 memes
     A GIF, read by ffmpeg, or a still PNG, over its layout's part of the frame (AREA), which it
     covers. Over the top half, it pushes the picture down until the face is in the middle of the
-    lower half; the caption goes up to its edge.
+    lower half; the caption goes up to its edge. Where its picture is clear, its pattern shows:
+    a picture side by side, which moves to the lower right all the time (DRIFT).
 """
 
 from __future__ import annotations
@@ -292,28 +293,40 @@ AREA = {
 }
 # from a caption's place up to the top half's edge
 SEAM = captions.Painter.BASELINE - captions.Painter.CAP / 2 - 0.5
+# how far a meme's pattern goes in a second, to the right and down, as shares of its own width:
+# it is back where it began after 25 s. Slow, as it is behind words that somebody reads
+DRIFT = (0.04, 0.04)
 
 
-def _meme(file: Path, fps: float, n: int) -> list[np.ndarray]:
+def _on_white(img: np.ndarray) -> np.ndarray:
+    """A picture in three colours (BGR): what is transparent in it is white."""
+    if img.shape[2] == 3:
+        return img
+    a = img[..., 3:] / 255
+    return (img[..., :3] * a + 255 * (1 - a)).round().astype(np.uint8)
+
+
+def _meme(file: Path, fps: float, n: int, clear: bool = False) -> list[np.ndarray]:
     """What a meme shows on each of the reel's next n frames, at its own pace and size.
 
-    BGR; what is transparent in it is white. Fewer than n when it is over before, as a still is
-    after one. An article (news_article.py), a PNG that moves once, has all n: it stays as it ends.
+    BGR; what is transparent in it is white, or stays so (BGRA) for its pattern to show: `clear`.
+    Fewer than n when it is over before, as a still is after one. An article (news_article.py), a
+    PNG that moves once, has all n: it stays as it ends.
     """
     if file.suffix.lower() == ".png":
         data = file.read_bytes()
         if b"acTL" in data[: max(0, data.find(b"IDAT"))]:
             moving = cv2.imdecodeanimation(np.frombuffer(data, np.uint8))[1]
-            if moving.loop_count == 1 and moving.frames and moving.frames[0].shape[2] == 3:
+            if moving.loop_count == 1 and moving.frames:
+                frames = moving.frames if clear else [_on_white(f) for f in moving.frames]
                 moves = [
                     f
-                    for f, ms in zip(moving.frames, moving.durations)
+                    for f, ms in zip(frames, moving.durations)
                     for _ in range(round(ms * fps / 1000))
                 ]
-                return [*moves, *[moving.frames[-1]] * n][:n]
+                return [*moves, *[frames[-1]] * n][:n]
         img = draw_icon(file, 0)
-        a = img[..., 3:] / 255
-        return [(img[..., :3] * a + 255 * (1 - a)).round().astype(np.uint8)]
+        return [img if clear else _on_white(img)]
     head = file.read_bytes()[:10]
     if head[:3] != b"GIF":  # sites send WebP, or a web page, under that name
         raise ValueError("it is not a GIF, whatever its name says")
@@ -338,7 +351,7 @@ def cover_area(pic: np.ndarray, w: int, h: int) -> np.ndarray:
     """The picture scaled until it covers w x h px, and cropped to that, alike on both sides.
 
     It is scaled as much in width as in height. As _picture gives it: colour times alpha, then
-    alpha.
+    alpha, which is 1 all over for a picture in three colours.
     """
     ph, pw = pic.shape[:2]
     k = max(w / pw, h / ph)
@@ -346,10 +359,52 @@ def cover_area(pic: np.ndarray, w: int, h: int) -> np.ndarray:
     m = np.array(
         [[k, 0, (w - 1 - k * (pw - 1)) / 2], [0, k, (h - 1 - k * (ph - 1)) / 2]], np.float32
     )
+    clear = pic.shape[2] == 4
+    if clear:  # times alpha before it is scaled: what is clear has no colour to bleed
+        pic = pic.astype(np.float32)
+        pic[..., 3] /= 255
+        pic[..., :3] *= pic[..., 3:]
     # ponytail: nothing smooths a picture it makes smaller: fine down to half its size; INTER_AREA
     # first for larger stills
     out = cv2.warpAffine(pic, m, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    if clear:
+        return out
     return cv2.merge([out.astype(np.float32), np.ones((h, w), np.float32)])
+
+
+def drift(seconds: float) -> tuple[float, float]:
+    """How far a pattern has gone after so long, to the right and down: shares of its width."""
+    return DRIFT[0] * seconds, DRIFT[1] * seconds
+
+
+def _tile(edit: Path, name: str, px: int) -> np.ndarray:
+    """A pattern of the edit as it is repeated: BGR, px wide. A ValueError when there is none."""
+    if not (edit / name).is_file():
+        raise ValueError(f"there is no file {name} in this reel")
+    data = (edit / name).read_bytes()
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
+    if img is None:
+        raise ValueError(f"its pattern {name} is not a picture")
+    return cv2.resize(
+        img,
+        (px, max(1, round(img.shape[0] * px / img.shape[1]))),
+        interpolation=cv2.INTER_AREA if img.shape[1] > px else cv2.INTER_CUBIC,
+    )
+
+
+def _on_pattern(pic: np.ndarray, tile: np.ndarray, seconds: float) -> None:
+    """Put its pattern behind a meme's picture, as far as it has gone after so long: in place.
+
+    pic: as cover_area gives it. The tile goes on where it ends, in both directions, and between
+    two pixels too: so it moves evenly, however slowly.
+    """
+    h, w = pic.shape[:2]
+    high, wide = tile.shape[:2]
+    right, down = (d * wide for d in drift(seconds))
+    move = np.array([[1, 0, right % wide], [0, 1, down % high]], np.float32)
+    ground = cv2.warpAffine(tile, move, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    pic[..., :3] += ground * (1 - np.clip(pic[..., 3:], 0, 1))
+    pic[..., 3] = 1
 
 
 # ---------- on the reel ----------
@@ -421,6 +476,7 @@ class Shown:
     pics: list[np.ndarray]  # what its file shows, frame after frame: one, but for a GIF
     # how much larger than o.width it was drawn: tracking a head that comes closer, it stays sharp
     most: float
+    tile: np.ndarray | None = None  # a meme's pattern, as wide as its part of the frame
 
     def __str__(self) -> str:
         """Say when it shows, where, and how it comes in."""
@@ -482,12 +538,15 @@ class Drawer:
         if _where(o) == "tracking":
             widths = self._heads(start, end)[:, 2]
             most = float(widths.max() / widths[0])
-        pics = (
-            _meme(file_of(o, self.edit), self.tl.fps, round((end - start) * self.tl.fps))
-            if isinstance(o, Meme)
-            else [_picture(o, max(2, round(o.width * self.tl.width * most)), self.edit)]
-        )
-        self.shown.append(Shown(o, start, end, pics, most))
+        tile = None
+        if isinstance(o, Meme):
+            frames = round((end - start) * self.tl.fps)
+            pics = _meme(file_of(o, self.edit), self.tl.fps, frames, o.pattern is not None)
+            if o.pattern:
+                tile = _tile(self.edit, o.pattern, round(AREA[o.layout][2] * self.tl.width))
+        else:
+            pics = [_picture(o, max(2, round(o.width * self.tl.width * most)), self.edit)]
+        self.shown.append(Shown(o, start, end, pics, most, tile))
         return self.shown[-1]
 
     def _need_face(self) -> None:
@@ -659,6 +718,8 @@ class Drawer:
                     up = self._make_room(img, p, t)
                 *_, w, h = AREA[p.o.layout]
                 pic = cover_area(pic, round(w * width), round(h * height))
+                if p.tile is not None:
+                    _on_pattern(pic, p.tile, t - p.start)
             x, y, k, a = self.pose(p, t)
             _paste(img, pic, x * width, y * height, k / p.most, a)
         return up

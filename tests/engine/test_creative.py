@@ -208,6 +208,24 @@ def test_not_converted(tmp_path) -> None:
     assert not [*(tmp_path / "overlays").iterdir()]
 
 
+def test_check_brings_the_pattern() -> None:
+    """The pattern behind a meme comes into the reel as its picture does, from the library; one
+    that is nowhere is said.
+    """
+    with studio() as (d, p):
+        (d / "library/patterns").mkdir()
+        cv2.imwrite(str(tile := d / "library/patterns/dots.png"), np.full((8, 8, 3), 90, np.uint8))
+        on = JOKE.model_copy(update={"pattern": "overlays/pattern-dots.png"})
+        none = JOKE.model_copy(update={"words": "two", "pattern": "overlays/pattern-none.png"})
+        put(p, on, none)
+        got = check(p, "--frames", "none")
+        assert [(r["key"], r["error"]) for r in got["refused"]] == [
+            (entry_key(none), "there is no file overlays/pattern-none.png in this reel")
+        ], got["refused"]
+        assert [x["key"] for x in got["overlays"]] == [entry_key(on)]
+        assert (p / "edit/overlays/pattern-dots.png").read_bytes() == tile.read_bytes()
+
+
 def test_check_in_words() -> None:
     """The lines that a person and Claude read, in the order of the edit."""
     late = Text(type="text", text="L", words="six", until="one")
@@ -765,17 +783,22 @@ overlay(text="fine", words="two")
 
 def test_news() -> None:
     """The links that the user pasted: Claude is told of them, and an article that nobody has the
-    time to read is refused, and what lies over it.
+    time to read is refused, and what lies over it. The article comes into the reel with the
+    pattern that it lies on, which Claude does not name.
     """
     with studio() as (d, p):
         save(
             p / "creative/links.json",
             Links(links=[Link(url=f"https://news.test/{x}") for x in "ab"]),
         )
+        (d / "library/patterns").mkdir()
+        for name, grey in (("dots.png", 90), ("stars.png", 160)):
+            cv2.imwrite(str(d / "library/patterns" / name), np.full((8, 8, 3), grey, np.uint8))
         page = news_article.draw(
             news_article.Article(
                 outlet="The Daily Acme", headline="Robots' notes go unread", highlight="go unread"
-            )
+            ),
+            clear=True,
         )
         (d / "page.png").write_bytes(page)
         with helper(
@@ -805,11 +828,16 @@ else:
             and (p / "edit" / shown["asset"]).read_bytes() == page
             and not report(p)["refused"]
         )
-        # one that the user kept is not wanted once more
+        assert (
+            shown["pattern"] == "overlays/pattern-dots.png"
+            and (p / "edit" / shown["pattern"]).read_bytes()
+            == (d / "library/patterns/dots.png").read_bytes()
+        ), shown
+        # one that the user kept is not wanted once more: Claude has it as it is, on its pattern
         d_ = json.loads((p / "edit/overlays.json").read_text())
         d_["overlays"][0]["by"] = "user"
         (p / "edit/overlays.json").write_text(json.dumps(d_))
-        with helper(d) as seen:
+        with helper(d, 'assert (edit / "overlays/pattern-dots.png").is_file()') as seen:
             run(p)
         assert "\n  https://news.test/b\n" in seen()[0] and "https://news.test/a" not in seen()[0]
 

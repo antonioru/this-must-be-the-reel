@@ -357,7 +357,13 @@ type ByHead = AnyOverlay & {
 
 export type Icon = ByHead & { type: 'icon', asset: string, confetti: boolean }
 export type Text = ByHead & { type: 'text', text: string }
-export type Meme = AnyOverlay & { type: 'meme', asset: string, layout: 'full-screen' | 'top-half' | 'centred' }
+/** pattern: the picture that shows where the meme is clear, side by side, and moves ("overlays/pattern-stars.png"). */
+export type Meme = AnyOverlay & {
+  type: 'meme'
+  asset: string
+  layout: 'full-screen' | 'top-half' | 'centred'
+  pattern: string | null
+}
 export type Overlay = Icon | Text | Meme
 
 export type SoundEffect = {

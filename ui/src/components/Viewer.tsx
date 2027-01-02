@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { api, at } from '../api'
 import { captionPages, CAPTION, drawCaption, type Page } from '../preview/captions'
 import { setBlur, setGrade } from '../preview/grade'
-import { confetti, isArticle, poseAt, type Shown } from '../preview/overlays'
+import { confetti, driftAt, isArticle, poseAt, type Shown } from '../preview/overlays'
 import { length, out, placeAt, Player, windowOf, type Clip } from '../preview/player'
 import { SoundPreview } from '../preview/sound'
 import { useReel } from '../reel'
@@ -12,8 +12,8 @@ import { minutes } from './format'
 import { Under } from './Frame'
 import { Grade } from './Grade'
 
-/** What lies on the picture: its picture's address, too. */
-export type Laid = Shown & { src: string }
+/** What lies on the picture: its picture's address, too, and that of the pattern behind a meme. */
+export type Laid = Shown & { src: string, ground?: string }
 export type Heard = { url: string, start: number, end: number } // seconds of the video
 export type Now = { scene: string, take: string, playing: boolean }
 
@@ -116,8 +116,11 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
           visible.set(img, s.src)
           if (isArticle(s.entry) || /\.gif/.test(s.src)) restart(img, s.src)
         }
+        // its pattern, behind the picture where that is clear: as wide as it, side by side, and as far along as the export has it now
+        const [right, below] = driftAt(s, m.at).map(far => `${100 * far * pose.w}cqw`)
+        const ground = s.ground ? `; background: url("${s.ground}") ${right} ${below} / 100% auto` : ''
         img.style.cssText = `visibility: visible; left: ${100 * pose.x}%; top: ${100 * pose.y}%; `
-          + `width: ${100 * pose.w}%; height: ${100 * pose.h}%; opacity: ${pose.opacity}`
+          + `width: ${100 * pose.w}%; height: ${100 * pose.h}%; opacity: ${pose.opacity}${ground}`
         down = Math.max(down, pose.down)
         up = Math.max(up, pose.up)
       })

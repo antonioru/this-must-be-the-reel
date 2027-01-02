@@ -511,17 +511,15 @@ class Maker:
         self._keep(to, tones=tones)
         return f"sfx/{to.name} is made, {seconds:.2f} s long.", None
 
-    def quote(
-        self, pages: dict[str, str], behind: list[Path], **page: Any
-    ) -> tuple[str, np.ndarray]:
+    def quote(self, pages: dict[str, str], clear: bool, **page: Any) -> tuple[str, np.ndarray]:
         """An article as a page over the top half.
 
-        It is word for word what `pages`, the texts by their addresses, have.
+        It is word for word what `pages`, the texts by their addresses, have. clear: it lies on
+        a pattern, which its entry gets when the ideas come into the reel (ideas.py).
         """
         a = news.Article.model_validate(page)
         url = news.source(a, pages)
-        n = len(list(self.edit.glob(f"overlays/{news.PREFIX}*.png")))
-        data = news.draw(a, behind[n % len(behind)] if behind else None)
+        data = news.draw(a, clear)
         (to := self._at(news.PREFIX + plain_name(a.highlight), "overlays", ".png")).write_bytes(
             data
         )

@@ -1,10 +1,11 @@
-// What lies on the picture, in the live preview, as the export draws it: the engine's overlays.Drawer, ported (its _motion, pose and _make_room).
+// What lies on the picture, in the live preview, as the export draws it: the engine's overlays.Drawer, ported (its _motion, pose, _make_room and drift).
 import type { Overlay, ShownEntry, SoundEffect } from '../types'
 import { CAPTION } from './captions.ts' // with its ending: a check runs this file in node as it is
 
 const FPS = 25
 const LANDED = 0.8
 const SEAM = CAPTION.baseline - CAPTION.cap / 2 - 0.5 // from a caption's place up to the top half's edge
+const DRIFT = [0.04, 0.04] // how far a meme's pattern goes in a second, to the right and down: shares of its width
 export type Shown = { entry: Overlay, at: ShownEntry }
 /** Its centre and size in shares of the frame; `down`: how far the picture goes down under it, `up`: the caption up. */
 export type Pose = { x: number, y: number, w: number, h: number, opacity: number, down: number, up: number }
@@ -42,6 +43,9 @@ export const poseAt = (s: Shown, all: Shown[], t: number): Pose | null => {
   }
   return { x, y, w, h, opacity: o.enter === 'fade-in' ? Math.min(a, u) : a, down: moved * down, up: moved * SEAM }
 }
+
+/** How far the pattern behind a meme has gone at second `t` of the reel, to the right and down, as shares of its width. */
+export const driftAt = (s: Shown, t: number): [number, number] => [DRIFT[0] * (t - s.at.start), DRIFT[1] * (t - s.at.start)]
 
 // ---------- confetti ----------
 

@@ -54,7 +54,7 @@ from shared import (
     understands,
     with_own_shots,
 )
-from shared.library import SOUND_TYPES
+from shared.library import PATTERN_TYPES, SOUND_TYPES
 
 from . import claude, cover, edit, exports, files, ideas, jobs, library, projects, tell
 from .errors import FULL, TEXT, RequestError
@@ -74,7 +74,11 @@ TYPES = {
 }
 # the folder each area is in, and what it serves
 MEDIA = {
-    "overlays": ("edit", {".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif"}),
+    # the pictures of the overlays, and the patterns behind the memes
+    "overlays": (
+        "edit",
+        {".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif"} | PATTERN_TYPES,
+    ),
     "sfx": ("edit", SOUND_TYPES),
     "check": ("creative", {".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav"}),
 }

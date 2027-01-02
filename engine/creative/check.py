@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 
 from engine.ffmpeg import RATE
-from engine.video.overlays import Drawer, NotInReelError, Shown, file_of
+from engine.video.overlays import Drawer, NotInReelError, Shown
 from engine.video.sfx import Heard, Mixer
 from engine.video.timeline import Timeline
 from shared import (
@@ -55,7 +55,7 @@ from shared import (
     save,
     writing,
 )
-from shared.library import comes_from, copy_as, folders_for, pick
+from shared.library import comes_from, copy_as, files_of, folders_for, pattern_of, pick
 
 from .brief import Stills, files_in, lines, played, write_picture
 
@@ -116,12 +116,17 @@ def how_much(a: Amount, shown: list[Shown]) -> str:
 # ---------- the check ----------
 
 
-def _from_library(e: Icon | Meme | SoundEffect, library: Path, to: Path) -> bool:
-    """Copy the library's file that the entry names into `to`, in the format the name asks for.
+def _from_library(e: Icon | Meme | SoundEffect, name: str, library: Path, to: Path) -> bool:
+    """Copy the library's file that the entry calls `name` into `to`, in the format it asks for.
 
-    False when the library has none.
+    That is its picture or its sound, or else the pattern behind it. False when the library has
+    none.
     """
-    src = pick((f for d in folders_for(e) for f in files_in(library / d)), to)
+    src = (
+        pick((f for d in folders_for(e) for f in files_in(library / d)), to)
+        if name == e.asset
+        else pattern_of(name, library)
+    )
     if src is None:
         return False
     to.parent.mkdir(parents=True, exist_ok=True)
@@ -137,23 +142,24 @@ def _from_library(e: Icon | Meme | SoundEffect, library: Path, to: Path) -> bool
 
 
 def fetch(e: Overlay | SoundEffect, library: Path, to: Path, edit: Path | None = None) -> None:
-    """The file an entry names, into the folder `to` when it is not there.
+    """The files an entry names, into the folder `to` when they are not there.
 
-    It comes from the edit, or else from the library. A ValueError says what is wrong with the
+    Each comes from the edit, or else from the library. A ValueError says what is wrong with a
     name, or that there is no such file.
     """
     if isinstance(e, Text):
         return
     home = "sfx" if isinstance(e, SoundEffect) else "overlays"
-    if e.asset != f"{home}/{Path(e.asset).name}":  # nothing from elsewhere
-        raise ValueError(f"its file goes in {home}/")
-    if (to / e.asset).exists():
-        return
-    if edit and (edit / e.asset).exists():
-        (to / home).mkdir(parents=True, exist_ok=True)
-        shutil.copy2(edit / e.asset, to / e.asset)
-    elif not _from_library(e, library, to / e.asset):
-        file_of(e, to)  # says that there is none
+    for name in files_of(e):
+        if name != f"{home}/{Path(name).name}":  # nothing from elsewhere
+            raise ValueError(f"its file goes in {home}/")
+        if (to / name).exists():
+            continue
+        if edit and (edit / name).exists():
+            (to / home).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(edit / name, to / name)
+        elif not _from_library(e, name, library, to / name):
+            raise ValueError(f"there is no file {name} in this reel")
 
 
 def _wav(x: np.ndarray, to: Path) -> None:

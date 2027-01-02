@@ -365,6 +365,19 @@ def test_overlays(tmp_path) -> None:
         assert g and max(abs(a - b) for a, b in zip(g, w)) < 2e-3, (entries[i], t, g, w)
 
 
+def test_pattern() -> None:
+    """How far the pattern behind a meme has gone: the page's port (driftAt) against the render's
+    (overlays.drift), which draws it so on each frame.
+    """
+    start, times = 2.5, [2.5, 2.54, 3.0, 9.25, 40.0]
+    got = in_page(
+        "preview/overlays.ts",
+        "given[1].map(t => page.driftAt(given[0], t))",
+        [{"entry": {}, "at": {"start": start}}, times],
+    )
+    assert got == [pytest.approx(overlays.drift(t - start)) for t in times] and got[1][0] > 0
+
+
 def test_library_files() -> None:
     """What a file of the library is called in an edit: the page's name for it
     (steps/creative/doc.ts, assetOf) is the check's.

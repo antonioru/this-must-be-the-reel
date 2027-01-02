@@ -4,16 +4,19 @@ It shows who published it, its headline and a few of its words, on a page over t
 frame, with a marker that goes over the words that matter.
 
 It is a picture over the top half like any other (OVERLAYS.md, Memes): a PNG that moves once and
-then stays, drawn here one time and kept in the edit. What it shows is a quotation: `source` lets
-no word through that the article does not have.
+then stays, drawn here one time and kept in the edit. It is clear around its page, where the
+pattern that its entry names shows, and moves. What it shows is a quotation: `source` lets no word
+through that the article does not have.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from functools import cache
 from html import escape
+from itertools import count
 from pathlib import Path
 from typing import TypeGuard
 
@@ -22,9 +25,10 @@ import numpy as np
 from pydantic import Field
 
 from engine.video import captions
-from engine.video.overlays import cover_area, draw_svg, span
+from engine.video.overlays import draw_svg, span
 from engine.video.timeline import Timeline
 from shared import Link, Links, Meme, Model, Overlay, Reel, os_differences, read
+from shared.library import pattern_asset
 
 # the name of every article's file begins so: is_article goes by it, and the page (doc.ts)
 PREFIX = "article-"
@@ -81,6 +85,17 @@ class Article(Model):
 def is_article(o: Overlay) -> TypeGuard[Meme]:
     """Whether an overlay is a news article."""
     return isinstance(o, Meme) and Path(o.asset).name.startswith(PREFIX)
+
+
+def on_patterns(overlays: Iterable[Overlay], patterns: list[Path], before: int = 0) -> None:
+    """Name the pattern that it lies on in each article that names none: the next one each time.
+
+    before: how many articles the reel has already.
+    """
+    turn = count(before)
+    for o in overlays:
+        if patterns and is_article(o):
+            o.pattern = o.pattern or pattern_asset(patterns[next(turn) % len(patterns)])
 
 
 def too_short(start: float, end: float) -> bool:
@@ -183,10 +198,11 @@ def _lines(text: str, size: float, weight: int) -> list[list[tuple[int, str, flo
     return lines
 
 
-def draw(a: Article, behind: Path | None = None) -> bytes:
+def draw(a: Article, clear: bool = False) -> bytes:
     """The page as a PNG that moves: the marker goes over the highlight, once.
 
-    behind: the picture that the card lies on.
+    clear: nothing is around the card, as the pattern of its entry shows there. Else a plain
+    colour is.
     """
     text, weight = (a.excerpt, 400) if a.excerpt else (a.headline, 700)
     marked = re.search(r"\W+".join(map(re.escape, re.findall(r"\w+", a.highlight))), text, re.I)
@@ -253,7 +269,8 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
     left, top = (W - CARD) / 2, MIDDLE - y / 2
 
     def page(inside: str) -> np.ndarray:
-        return draw_svg(
+        """What is drawn of it: colour times alpha, then alpha (0-1)."""
+        pic = draw_svg(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
             f'font-family="{FAMILY}"><filter id="s"><feDropShadow dx="0" dy="8" '
             f'stdDeviation="16" flood-opacity="0.4"/></filter><g transform="translate({left} '
@@ -261,18 +278,16 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
             skip_system_fonts=True,
             font_files=list(FONTS.values()),
         ).astype(np.float32)
+        pic[..., 3] /= 255
+        pic[..., :3] *= pic[..., 3:]
+        return pic
 
     def lay(img: np.ndarray, pic: np.ndarray) -> np.ndarray:
-        alpha = pic[..., 3:] / 255
-        return img * (1 - alpha) + pic[..., :3] * alpha
+        return pic + img * (1 - pic[..., 3:])
 
-    data = behind.read_bytes() if behind and behind.is_file() else b""
-    pattern = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
-    ground = (
-        np.full((H, W, 3), PLAIN, np.float32)
-        if pattern is None
-        else cover_area(pattern, W, H)[..., :3]
-    )
+    ground = np.zeros((H, W, 4), np.float32)
+    if not clear:
+        ground[:] = (*PLAIN, 1)
     ground = lay(
         ground, page(f'<rect width="{CARD}" height="{y}" rx="24" fill="#fff" filter="url(#s)"/>')
     )
@@ -284,10 +299,14 @@ def draw(a: Article, behind: Path | None = None) -> bytes:
             if ink > 0:
                 x0, y0 = round(left + mx), round(top + my)
                 cv2.rectangle(
-                    img, (x0, y0), (round(x0 + min(ink, mw)), round(y0 + mh)), YELLOW, -1
+                    img, (x0, y0), (round(x0 + min(ink, mw)), round(y0 + mh)), (*YELLOW, 1), -1
                 )
             ink -= mw
-        frames.append(lay(img, words).round().astype(np.uint8))
+        img = lay(img, words)
+        if clear:  # a PNG has the colour as it is, not times alpha
+            alpha = img[..., 3:]
+            img = np.concatenate([img[..., :3] / np.maximum(alpha, 1e-3), alpha * 255], 2)
+        frames.append(np.clip(img[..., : 3 + clear], 0, 255).round().astype(np.uint8))
     moving = cv2.Animation()
     moving.frames = frames
     moving.durations = [WAIT_MS] + [STEP_MS] * (steps - 1) + [1000]

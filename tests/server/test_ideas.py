@@ -280,6 +280,11 @@ def test_change() -> None:
         new["effects"].append(ding.model_dump())
         if os_differences.MAC:
             os.chflags(d / "library/logos/acme.svg", stat.UF_IMMUTABLE)  # "Locked" in the Finder
+        # the pattern behind a meme comes from the library too, as it is
+        (d / "library/patterns").mkdir()
+        (d / "library/patterns/Dots 1.JPG").write_text("dots")
+        on = CAT.model_copy(update={"words": "four", "pattern": "overlays/pattern-Dots 1.JPG"})
+        new["overlays"].append(on.model_dump())
         saved = like("creative", call(f"{API}/creative", "PUT", new))
         assert (
             checks(d) == 1 and saved["check"]["made_at"] == "now" and not saved["check_stale"]
@@ -287,6 +292,10 @@ def test_change() -> None:
         assert (p / "edit/overlays/acme.svg").read_text() == SVG and (
             p / "edit/sfx/ding.wav"
         ).read_text() == "x"
+        assert (p / "edit/overlays/pattern-Dots 1.JPG").read_text() == "dots"
+        assert saved["overlays"][-1]["entry"]["pattern"] == on.pattern
+        with answer_of(call, f"{API}/media/overlays/pattern-Dots%201.JPG") as r:
+            assert r.headers["Content-Type"] == "image/jpeg" and r.read() == b"dots"
         assert (p / "edit/sfx/pop.wav").read_text() == "0123456789", (
             "a file of the edit was written over"
         )
@@ -342,6 +351,18 @@ def test_refused() -> None:
             "there is no file",
         )
         no(lambda x: x["overlays"][0].update(colour="red"), "overlays/sun.svg", "colour")
+        cat = CAT.model_dump() | {"words": "four"}
+        no(
+            lambda x: x["overlays"].append(cat | {"pattern": "overlays/pattern-none.png"}),
+            "overlays/cat.gif",
+            "there is no file overlays/pattern-none.png in this reel",
+        )
+        for pattern in ("overlays/../cut.png", "sfx/x.png", "overlays/x.svg", "x.png"):
+            no(
+                lambda x: x["overlays"].append(cat | {"pattern": pattern}),
+                "overlays/cat.gif",
+                "pattern: ",
+            )
         no(lambda x: x["overlays"][2].update(width=3), "Hi", "width: ")
         no(lambda x: x["removed"]["overlays"].append({"type": "icon"}), "An entry", "")
         no(lambda x: x["overlays"][2].update(words="never said"), "Hi", "is not said in the reel")

@@ -35,10 +35,11 @@ from shared import (
     SoundEffects,
     Text,
     entry_key,
+    library_dir,
     name_of,
     save,
 )
-from shared.library import copy_as, folders_for, pick
+from shared.library import copy_as, files_of, folders_for, pattern_of, pick
 
 from . import files, jobs, library
 from .errors import TEXT, RequestError
@@ -234,7 +235,10 @@ def save_creative(place: Place, body: bytes) -> dict:
             for e in entries
             if not isinstance(e, Text)
             and entry_key(e) not in known
-            and not (e.asset.startswith(f"{home}/") and files.is_plain(e.asset[len(home) + 1 :]))
+            and not all(
+                name.startswith(f"{home}/") and files.is_plain(name[len(home) + 1 :])
+                for name in files_of(e)
+            )
         ]
         if elsewhere:
             raise _refuse(elsewhere)
@@ -344,22 +348,29 @@ def _candidate(place: Place, new: Edited) -> Check:
 
 
 def _fetch(place: Place, e: Overlay | SoundEffect) -> None:
-    """Put the library's file that an entry names into the edit when it is not there.
+    """Put the library's files that an entry names into the edit when they are not there.
 
-    As the check does it (check.fetch).
+    Its picture or its sound, and the pattern behind a meme: as the check does it (check.fetch).
     """
-    if isinstance(e, Text) or os.path.lexists(to := place.edit / e.asset):
+    if isinstance(e, Text):
         return
-    src = pick((f for kind in folders_for(e) for f in library.listed(kind)), to)
-    to.parent.mkdir(exist_ok=True)
-    if src is None or to.parent.resolve() != place.edit.resolve() / to.parent.name:
-        raise _refuse(
-            [
-                Refused(
-                    key=entry_key(e),
-                    name=e.asset,
-                    error=f"there is no file {e.asset} in this reel",
-                )
-            ]
+    for name in files_of(e):
+        if os.path.lexists(to := place.edit / name):
+            continue
+        src = (
+            pick((f for kind in folders_for(e) for f in library.listed(kind)), to)
+            if name == e.asset
+            else pattern_of(name, library_dir())
         )
-    copy_as(src, to)
+        to.parent.mkdir(exist_ok=True)
+        if src is None or to.parent.resolve() != place.edit.resolve() / to.parent.name:
+            raise _refuse(
+                [
+                    Refused(
+                        key=entry_key(e),
+                        name=e.asset,
+                        error=f"there is no file {name} in this reel",
+                    )
+                ]
+            )
+        copy_as(src, to)

@@ -1,7 +1,7 @@
 {
   "name": "this-must-be-the-reel",
   "displayName": "This Must Be The Reel",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turns a raw video of someone talking to the camera into a finished vertical reel, in a simple editor on your own computer.",
   "author": { "name": "Effortless Technologies" },
   "homepage": "https://github.com/antonioru/this-must-be-the-reel",

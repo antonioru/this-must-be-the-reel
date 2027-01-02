@@ -31,6 +31,42 @@ SOUND_TYPES = {
 }
 
 
+# the pictures that a pattern can be, which the render and a browser both read: the same list as
+# Meme.pattern has
+PATTERN_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+PATTERN = "pattern-"  # the name of a pattern's copy in an edit begins so
+
+
+def patterns(library: Path) -> list[Path]:
+    """The patterns that an article's page lies on: the pictures of library/patterns/, by name."""
+    folder = library / "patterns"
+    return sorted(
+        f
+        for f in (folder.iterdir() if folder.is_dir() else ())
+        if f.is_file() and not f.name.startswith(".") and f.suffix.lower() in PATTERN_TYPES
+    )
+
+
+def pattern_asset(file: Path) -> str:
+    """What a pattern is called in an edit, as Meme.pattern names it."""
+    return f"overlays/{PATTERN}{file.name}"
+
+
+def pattern_of(asset: str, library: Path) -> Path | None:
+    """The pattern that an edit calls so, to copy there as it is. None when there is none."""
+    return next((f for f in patterns(library) if pattern_asset(f) == asset), None)
+
+
+def files_of(e: Icon | Meme | SoundEffect) -> list[str]:
+    """The files of its edit that an entry names: its own, and the pattern behind a meme."""
+    return [e.asset, *([e.pattern] if isinstance(e, Meme) and e.pattern else [])]
+
+
 def folders_for(e: Icon | Meme | SoundEffect) -> tuple[str, ...]:
     """The folders of the library that an entry's file can come from."""
     if isinstance(e, SoundEffect):

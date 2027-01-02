@@ -150,7 +150,8 @@ uv run reel creative check --project rec    # what the render would say of its p
   frames) and `memes/` (pictures of the logos).
 - `check` says which entries of `overlays.json` and `sfx.json` the render would refuse, which it would leave out, when each
   one shows and how much they show in all, without rendering. It copies the library files they name into the edit (an
-  icon from `library/logos/`, then `memes/`; a meme from `memes/`; a sound from `sfx/`), writes `creative/check.json`
+  icon from `library/logos/`, then `memes/`; a meme from `memes/`, and its pattern from `patterns/`; a sound from `sfx/`),
+  writes `creative/check.json`
   ([`shared.Check`](../shared/README.md)) and draws the reel with each overlay in place into
   `creative/check/<key>.jpg`, a meme's end too: only the frames that are missing or show something else than now, and all
   of them once the scenes, the framing or the colour changed. When it refuses
@@ -187,6 +188,9 @@ a place, on a split screen for at least 3 s, or says why it has none, which is w
   no more there (a subscription, a robot check), it does not go round that: it asks the user for the words, or leaves the link with that reason.
 - **An article is a quotation.** Its headline, excerpt and marked words must stand on the page, or in the words that were handed in, letter by letter
   (`news_article.py`), or the picture is not made. It is drawn here, as a sheet with the newspaper's name, the date and the marker: no screenshot, and no picture of theirs.
+- **Its background moves.** The picture is clear around the sheet, and the entry names the `pattern` that shows there: a picture of
+  `library/patterns/`, the next one for each article of a reel (`news_article.on_patterns`), which the render lays side by side and moves to
+  the lower right on every frame ([OVERLAYS.md](video/OVERLAYS.md#articles)). With no pattern in the library, a plain colour is part of the picture.
 - **Nothing lies over its words.** An icon, a text or a meme that shows while an article does is refused, with its name and its times (`news_article.covered`): Claude
   then takes it out or moves one of the two. Only a user who wants both gets both.
 - The entry's note ends with the address, by which the page knows where a link shows.
@@ -1263,7 +1267,7 @@ engine/
     render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the skin smoothing, the colour, the sound, the overlays, the captions
     captions.py        the captions: their pages, the drawing and the .srt
     check_captions.py  the check of the captions: a fresh transcription of the finished reel
-    overlays.py        the overlays: their pictures and GIFs, places by the head, entrances and confetti, as overlays.json says
+    overlays.py        the overlays: their pictures and GIFs, places by the head, entrances, confetti and the moving pattern behind a meme, as overlays.json says
     sfx.py             the sound effects: what the library's sounds go with, and mixing them over the voice, as sfx.json says
     OVERLAYS.md        how to write an overlay, how they are drawn, and what the reference reels do
     SFX.md             how to write sound effects, how they are mixed, and the library's sounds and licences

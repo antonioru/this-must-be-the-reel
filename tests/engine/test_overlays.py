@@ -1,7 +1,8 @@
 """Overlays (shared.Icon, shared.Text, shared.Meme, engine/video/overlays.py): what
 overlays.json may say, when the words and cuts it names are, where each position puts an overlay by
 the head, its entrance and its end, the pictures, the confetti, and the memes: how they fit, play
-and make room (no media needed; the emoji need a font of the system that has them).
+and make room, and how the pattern behind one moves (no media needed; the emoji need a font of the
+system that has them).
 """
 
 import json
@@ -47,6 +48,14 @@ def drawer(*entries: dict, gif: bytes = b"") -> overlays.Drawer:
         (Path(d) / "red.svg").write_text(RED)
         cv2.imwrite(f"{d}/red.png", np.full((10, 20, 4), (0, 0, 255, 255), np.uint8))
         cv2.imwrite(f"{d}/hole.png", np.hstack([plain("R"), plain("clear"), plain("R")]))
+        half = plain("R", 90, 80)  # clear on the left, but for its edge: nothing of it is cut off
+        half[:, 1:45] = 0
+        cv2.imwrite(f"{d}/half.png", half)
+        # a pattern: blue and green over red and white, as high as wide
+        (Path(d) / "overlays").mkdir()
+        four = [[plain(c, 180, 180)[..., :3] for c in row] for row in ("BG", "RW")]
+        cv2.imwrite(f"{d}/overlays/pattern-four.png", np.vstack([np.hstack(r) for r in four]))
+        (Path(d) / "overlays/pattern-text.png").write_text("not a picture")
         (Path(d) / "text.png").write_text("not a picture")
         (Path(d) / "text.svg").write_text("<svg")
         (Path(d) / "empty.png").touch()
@@ -97,9 +106,13 @@ def gif(*pictures: np.ndarray) -> bytes:
 def plain(colour: str, w: int = 40, h: int = 30) -> np.ndarray:
     return np.full(
         (h, w, 4),
-        dict(R=(0, 0, 255, 255), G=(0, 255, 0, 255), B=(255, 0, 0, 255), clear=(0, 0, 0, 0))[
-            colour
-        ],
+        dict(
+            R=(0, 0, 255, 255),
+            G=(0, 255, 0, 255),
+            B=(255, 0, 0, 255),
+            W=(255, 255, 255, 255),
+            clear=(0, 0, 0, 0),
+        )[colour],
         np.uint8,
     )
 
@@ -144,10 +157,15 @@ def test_format() -> None:
         (meme(asset="red.svg"), "asset"),
         (meme(position="above"), "position"),
         (meme(enter="none"), "enter"),
+        (meme(pattern="pattern-four.png"), "pattern"),  # a picture in overlays/
+        (meme(pattern="overlays/../four.png"), "pattern"),
+        (meme(pattern="overlays/four.gif"), "pattern"),
+        (icon(pattern="overlays/pattern-four.png"), "pattern"),  # memes only
     ):
         with pytest.raises(ValueError, match=f"(?s)overlays.0.*{word}"):
             drawer(bad)
     emoji = "use an emoji, or an icon" if overlays.EMOJI_FILE else "has no emoji: use an icon"
+    on = dict(asset="half.png")
     for bad, why in (
         (icon(asset="no.svg"), r"\(no.svg\): there is no file no.svg in this reel"),
         (icon(asset="no.png"), r"\(no.png\): there is no file no.png in this reel"),
@@ -156,6 +174,14 @@ def test_format() -> None:
         (icon(asset="text.svg"), r"\(text.svg\): it is not a picture that can be drawn"),
         (meme(), r"\(meme.gif\): there is no file meme.gif in this reel"),
         (meme(asset="text.png"), r"\(text.png\).*not a PNG"),
+        (
+            meme(**on, pattern="overlays/pattern-none.png"),
+            r"\(half.png\): there is no file overlays/pattern-none.png in this reel",
+        ),
+        (
+            meme(**on, pattern="overlays/pattern-text.png"),
+            r"\(half.png\): its pattern overlays/pattern-text.png is not a picture",
+        ),
         (dict(type="text", text="中", at=10), rf"\(中\): there is no 中.*{emoji}"),
     ):
         with pytest.raises(ValueError, match=f"overlays.1 {why}"):
@@ -493,6 +519,44 @@ def test_meme_fits() -> None:
         assert (
             box(still) == (x, y, x + w, y + h) and (still[y + h // 2, x + w // 2] == 255).all()
         ), layout
+
+
+def test_meme_on_its_pattern() -> None:
+    """Where a meme's picture is clear, its pattern shows: as wide as the meme's part of the frame,
+    side by side, and further to the lower right on each frame.
+    """
+    on = dict(layout="top-half", asset="half.png", dur=3.9, exit_dur=0)
+    d = drawer(meme(**on, pattern="overlays/pattern-four.png"))
+    # 1.25 s apart: at 0.04 of its width a second, a twentieth of it, which is 36 px
+    a, b = (frame(d, t)[:640].astype(int) for t in (2.5, 3.75))
+    assert overlays.drift(2.5) == (0.1, 0.1) and overlays.drift(25) == (1, 1)
+    for img in (a, b):  # the picture covers it: red on the right, as it was
+        assert (img[:, 380:] == (0, 0, 255)).all()
+    # one pattern from edge to edge, 72 px along after 2.5 s: its colours meet there, and the
+    # right and lower ones come in again at the left and on top
+    green, blue, white, red = (0, 255, 0), (255, 0, 0), (255, 255, 255), (0, 0, 255)
+    assert [tuple(a[y, x]) for y in (150, 500) for x in (40, 100, 300)] == [
+        *(green, blue, blue),
+        *(white, red, red),
+    ]
+    assert [tuple(a[y, 100]) for y in (30, 420, 444)] == [red, blue, red]
+    # it moves, as it is, to the right and down
+    assert np.abs(b[36:, 60:340] - a[:-36, 24:304]).max() <= 1
+    assert np.abs(b - a)[:, 24:340].max() == 255
+    # after 25 s it is where it began, and goes on from there
+    tile, clear = d.shown[0].tile, np.zeros((640, 720, 4), np.float32)
+    at = [clear.copy() for _ in range(3)]
+    for pic, seconds in zip(at, (2.5, 27.5, 52.5)):
+        overlays._on_pattern(pic, tile, seconds)
+    assert np.abs(at[0] - at[1]).max() < 0.01 and np.abs(at[0] - at[2]).max() < 0.01
+    assert (at[0][..., 3] == 1).all() and (at[0][..., :3].round() == a)[:, 24:340].all()
+    # without one, what is clear is white, as before
+    assert (frame(drawer(meme(**on)), 2.5)[:640, 24:340] == 255).all()
+    # and a picture that is clear nowhere shows nothing of it
+    full = drawer(
+        meme(layout="top-half", pattern="overlays/pattern-four.png"), gif=gif(plain("G"))
+    )
+    assert (frame(full, 0.6)[:640].argmax(2) == 1).all()
 
 
 def test_meme_plays() -> None:

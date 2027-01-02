@@ -71,7 +71,7 @@ from shared import (
     save_text,
     writing,
 )
-from shared.library import SOUND_TYPES
+from shared.library import SOUND_TYPES, files_of, patterns
 
 from . import brief, check, make_assets, news_article, web_search
 
@@ -178,12 +178,9 @@ def _stage(s: Path, reel: Reel, library: Path) -> None:
     save(to.overlays, Overlays(overlays=ovl), exclude_none=True)
     save(to.sfx, SoundEffects(effects=sfx), exclude_none=True)
     for e in (*ovl, *sfx):
-        if (
-            not isinstance(e, Text)
-            and (reel.edit / e.asset).is_file()
-            and (to.edit / e.asset).parent.is_dir()
-        ):
-            shutil.copyfile(reel.edit / e.asset, to.edit / e.asset)
+        for name in () if isinstance(e, Text) else files_of(e):
+            if (reel.edit / name).is_file() and (to.edit / name).parent.is_dir():
+                shutil.copyfile(reel.edit / name, to.edit / name)
     if reel.sounds.exists():
         shutil.copyfile(reel.sounds, to.sounds)
     for part in ("storyboard", "memes", "make"):
@@ -626,8 +623,8 @@ def _into_edit(got: Proposal, pictures: Path, reel: Reel) -> list[Path]:
             shutil.copy2(f, history)
     # the files first: the edit never names one that is not there
     for e in (*got.overlays, *got.sounds):
-        if not isinstance(e, Text):
-            _put(pictures / e.asset, reel.edit / e.asset, history)
+        for name in () if isinstance(e, Text) else files_of(e):
+            _put(pictures / name, reel.edit / name, history)
     made = [reel.creative / "make" / f.name for f in got.make]
     for f, to in zip(got.make, made):
         _put(f, to, history)
@@ -681,6 +678,10 @@ def _run(s: Path, reel: Reel, icons: IconStyle) -> Report:
             (pictures := Path(d) / str(n)).mkdir()
             _only_plain(s)
             got = Proposal(s, reel)
+            # Claude's entries do not say which: each article lies on the next one
+            news_article.on_patterns(
+                got.overlays, patterns(s / "library"), sum(map(news_article.is_article, got.mine))
+            )
             got.copy(pictures)
             # with what it found on the web
             found, _ = check.examine(reel, tl, cut, *got.both(), s / "library", pictures)

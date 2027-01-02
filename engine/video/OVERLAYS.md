@@ -42,6 +42,7 @@ In a [project](../README.md#projects), read `projects/<slug>/edit/` for `output/
 | `type` | needed | `icon`, `text` or `meme` |
 | `asset` | needed for an icon and a meme | the picture, from the edit folder: `overlays/claude.svg`. An `.svg` or a `.png` for an icon, a `.gif` or a `.png` for a meme |
 | `layout` | needed for a meme | the part of the frame it covers: `full-screen`, `top-half` or `centred` ([Memes](#memes)) |
+| `pattern` | none | for a meme: what shows where its picture is clear, as around the page of an [article](#articles). A picture from the edit folder, `overlays/pattern-stars.png` (a `.png`, a `.jpg` or a `.webp`): as wide as the meme's part of the frame, side by side as often as it takes, and it moves to the lower right all the time |
 | `text` | needed for a text | one line in the captions' style: words, emoji or both. A character that is not in the captions' font nor an emoji (✓, ★, 你) is refused |
 | `words` | one of these two | when it appears: as these words start, said one after the other. Capitals and punctuation do not count. It stays on them whatever moves: another take, speed or trim |
 | `at` | | or a second **of the recording**, like every time in the edit, for what belongs to one take. When its scene plays another, the render leaves it out and says so |
@@ -82,8 +83,8 @@ A meme is an animated GIF, or a still picture (a PNG), over one part of the fram
   is cropped, as much on one side as on the other. So choose a GIF with its subject and its text in the middle, or crop
   the file first, as below.
 - **It plays from its first frame, at its own pace,** for as long as it is on screen: over again when it is shorter, cut
-  off when it is longer. To start it later, trim the file first, as below. What is transparent in it shows white.
-  A still stays as it is.
+  off when it is longer. To start it later, trim the file first, as below. What is transparent in it shows white, or
+  its `pattern` when the entry names one. A still stays as it is.
 - **`top-half` moves the picture down** with the GIF, until the face is in the middle of the lower half, as it would be
   behind the GIF otherwise. The caption goes up to the GIF's lower edge, off the eyes. Both go back during `exit_dur`.
   A `top-half` meme that begins on the frame where another ends with an `exit_dur` of `0` takes over from it: it is in
@@ -112,15 +113,21 @@ presenter in view below, and a marker that goes over the words that matter. It i
   and the sentence, with the newspaper's name.
 - **It is a quotation.** What is shown must be in the article, or in what you pasted, word for word (`…` stands for what is left out):
   anything else is refused. Give it the claim that it backs, 3 seconds or more, and a cut to go on.
-- **Its background** is a picture of `library/patterns/`, the next one for each article of a reel; without any, a plain colour.
-- **By hand**, draw the page, then add its entry:
+- **Its background moves.** The picture is clear around the page, and the entry's `pattern` shows there: a picture that lies side by side as
+  often as it takes and goes to the lower right all the time, slowly, so that the words stay easy to read. It is a picture of your
+  `library/patterns/` (a `.png`, a `.jpg` or a `.webp` that goes on where it ends, as a wallpaper does): the next one for each article
+  of a reel. The edit has its copy, `overlays/pattern-<its file name>`. With no pattern in the library, the page lies on a plain
+  colour, which is part of its picture. An article made before the patterns moved has its background in its picture too, and stays as
+  it is.
+- **By hand**, draw the page, clear around it, then add its entry with the pattern that it lies on. `reel creative check` copies that pattern
+  into the edit from `library/patterns/stars.png`:
 
   ```bash
-  uv run python -c "from pathlib import Path; from engine.creative.news_article import Article, draw; Path('output/edit/overlays/article-notes.png').write_bytes(draw(Article(outlet='The Daily Acme', date='1 May 2026', headline='Robots go unread', excerpt='Nobody checks what they write.', highlight='Nobody checks'), Path('library/patterns/1.jpg')))"
+  uv run python -c "from pathlib import Path; from engine.creative.news_article import Article, draw; Path('output/edit/overlays/article-notes.png').write_bytes(draw(Article(outlet='The Daily Acme', date='1 May 2026', headline='Robots go unread', excerpt='Nobody checks what they write.', highlight='Nobody checks'), clear=True))"
   ```
 
   ```json
-  {"type": "meme", "asset": "overlays/article-notes.png", "layout": "top-half", "words": "nobody checks", "until": "scene", "side": "top", "exit_dur": 0}
+  {"type": "meme", "asset": "overlays/article-notes.png", "pattern": "overlays/pattern-stars.png", "layout": "top-half", "words": "nobody checks", "until": "scene", "side": "top", "exit_dur": 0}
   ```
 
 `engine/creative/news_article.py` draws it, once: a PNG that moves, in Georgia, which macOS and Windows have, or else in the captions' Geist. It plays once
@@ -135,6 +142,10 @@ and stays as it ends.
   editing). The render takes it through the framing and zoom of the shot. Against a face detector run on every frame,
   the path was about 6 px off on a frame 720 px wide, in the two shots measured.
 - **Memes**: ffmpeg reads the GIF, as it reads the footage. Each layout's part of the frame is a line of `AREA`.
+- **Patterns**: the picture is scaled once to the width of the meme's part of the frame. On each frame OpenCV lays it side by side
+  from where it has got to, between two pixels too (`warpAffine` with `BORDER_WRAP`), so it moves evenly however slow it is: 4 % of its
+  width a second, to the right and down (`DRIFT`), back where it began after 25 seconds. The page's preview does the same with a CSS
+  background, from the same numbers.
 - **Confetti**: the colours and motion of [canvas-confetti](https://github.com/catdad/canvas-confetti) (ISC licence).
 - **No animation framework**, as three kinds of overlay and two entrances do not need one.
   [HyperFrames](https://github.com/heygen-com/hyperframes) and [Remotion](https://www.remotion.dev) draw web pages in a

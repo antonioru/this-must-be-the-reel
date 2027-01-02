@@ -160,7 +160,12 @@ the captions. `Overlays.overlays` is a list of `Icon` (an SVG or PNG, with or wi
 proposed and not decided, or `user`, kept or made by hand (the default, so also every entry written before the field was
 there). An icon or a text says where by the
 presenter's head (`position`, `offset`) or along a `path` of its own, and how wide (`width`); a meme, which part of the frame it covers (`layout`:
-`full-screen`, `top-half` or `centred`). Every field, with its default and an example, is in [OVERLAYS.md](../engine/video/OVERLAYS.md#adding-an-overlay).
+`full-screen`, `top-half` or `centred`), and what shows where its picture is clear (`pattern`: a picture of the edit's `overlays/`, which lies
+side by side there and moves, as behind the page of a news article). Every field, with its default and an example, is in
+[OVERLAYS.md](../engine/video/OVERLAYS.md#adding-an-overlay).
+
+`shared/library.py` says which file of the user's library an entry means and how it gets into the edit, for the check and for the server alike:
+its picture or its sound by its name, and a meme's pattern as `overlays/pattern-<the name of the file in library/patterns/>`.
 
 `faces.json` (`Faces`) is what places them: each face the analysis found, with its time, centre and size, as shares
 of the recording's frame. It is measured, not for editing.
@@ -244,6 +249,7 @@ The names that it imports can be imported from `shared` itself.
 ```
 tests/shared/
   test_formats.py          a project and its recording, entry_key, `by`, the memes used, the creative files
+  test_library.py          the patterns of the library, and the files that an entry names
   test_selection.py        what select() accepts and refuses, save(), the colour curves, the skin tables, the sound filters
   test_os_differences.py   a program's end with all that it started, the lock, making(), plain()
   test_start.py            the start script of the repository, with stand-ins for uv and curl
