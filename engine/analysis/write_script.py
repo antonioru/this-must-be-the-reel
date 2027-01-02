@@ -39,10 +39,7 @@ NO_SPEECH = (
 SAME, SAME_MIN = 0.7, 3
 # utterances back that a line is looked for: said again minutes later, it is said again on purpose
 NEAR = 15
-FULL = 0.85  # an attempt says a line in full from this share of its length
-# an attempt up to this many times longer than two others has a slip in it; beyond, those two are
-# not whole
-SLIP = 1.5
+FULL = 0.85  # what says this share of something says all of it
 SHORT = 3  # words: a piece this short says nothing by itself
 BREATH_S = 0.5  # a pause from which words stand apart, as in attempts.py
 # words: the longest remark. The others say as much in fewer words, most of them having no articles
@@ -65,9 +62,6 @@ class _Piece:
 class _Attempt:
     pieces: list[_Piece] = field(default_factory=list)
 
-    def said(self, line: int) -> int:
-        return sum(len(p.tokens) for p in self.pieces if p.line == line)
-
     @property
     def lines(self) -> set[int]:
         return {p.line for p in self.pieces}
@@ -82,6 +76,11 @@ def _same(a: list[str], b: list[str]) -> bool:
     shorter = min(len(a), len(b))
     runs = [m.size for m in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()]
     return max(runs) > 1 and sum(runs) >= max(min(SAME_MIN, shorter), SAME * shorter)
+
+
+def _pairs(tokens: list[str]) -> set[tuple[str, str]]:
+    """What is said, by two words in a row: a "the" is in every sentence, and twice in many."""
+    return set(zip(tokens, tokens[1:]))
 
 
 def _pieces(words: list[Word], gap_s: float) -> list[_Piece]:
@@ -210,18 +209,14 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
 def _in_full(line: int, attempts: list[_Attempt]) -> list[_Attempt]:
     """The attempts that say all of a line, and not much more.
 
-    The longest one sets its length, unless two others agree on a little less: then the rest of
-    that one is a slip ("The whole team just pull The whole team just bought…").
+    All of it: as many different words as any other. More: one that goes back in itself says some
+    of them again ("The whole team just pull The whole team just bought…").
     """
-
-    def near(n: int, m: int) -> bool:
-        return min(n, m) >= min(FULL * max(n, m), max(n, m) - 1)
-
-    sizes = sorted((n for a in attempts if (n := a.said(line))), reverse=True)
-    length = next(
-        (n for n in sizes if n * SLIP >= sizes[0] and sum(near(n, m) for m in sizes) > 1), sizes[0]
-    )
-    return [a for a in attempts if line in a.lines and near(a.said(line), length)]
+    said = {a: [p.tokens for p in a.pieces if p.line == line] for a in attempts if line in a.lines}
+    different = {a: len(set().union(*map(_pairs, its))) for a, its in said.items()}
+    size = {a: sum(map(len, its)) for a, its in said.items()}
+    whole = [a for a in said if different[a] >= FULL * max(different.values())]
+    return [a for a in whole if FULL * size[a] <= min(size[b] for b in whole)]
 
 
 def make(words: list[Word], gap_s: float) -> str:

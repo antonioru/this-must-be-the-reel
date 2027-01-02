@@ -235,6 +235,19 @@ def test_make_pieces() -> None:
     ), md
 
 
+def test_make_goes_back() -> None:
+    """Somebody who goes back in themselves says some of it twice. An attempt that says the line
+    whole, and once, goes first.
+    """
+    for last in (
+        "to everyone she sells warm bread",
+        "she sells warm bread to everyone in the village.",
+    ):
+        said = [(BREAD, 0), (f"On Mondays she sells warm bread {last}", 20)]
+        md = write_script.make(spoken(*said), 1.5)
+        assert passages(md) == [BREAD], md
+
+
 def test_make_once() -> None:
     """Nothing repeats: whatever is long enough is a passage, also sentences that are alike, and
     the short is listed.
