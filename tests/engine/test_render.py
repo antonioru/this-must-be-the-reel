@@ -1,10 +1,12 @@
-"""What is in the video that `reel render` makes: the zoom of a shot, and a sound effect. The
-recording is made with ffmpeg.
+"""What is in the video that `reel render` makes: the zoom of a shot, and a sound effect. And what
+is left of an export that fails. The recording is made with ffmpeg.
 """
 
 import os
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import numpy as np
@@ -15,6 +17,8 @@ from test_sfx import heard, tone, wav
 
 from engine import ffmpeg
 from engine.video import sfx
+from engine.video.render import render
+from engine.video.timeline import timeline
 from shared import Sound, SoundEffect
 
 
@@ -67,3 +71,27 @@ def test_sound_effect(video: Path) -> None:
     assert heard(sound[:, 0]) == [voice, effect]
     after = sound[round(1.25 * ffmpeg.RATE) :]
     assert sfx._loudest(after) == pytest.approx(Sound().loudness - 10, abs=0.5)
+
+
+def test_fails_midway(video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An export that fails midway leaves no ffmpeg at work, neither the one that reads the
+    recording nor the one that writes the video.
+    """
+    cut = film(scene("G1", [shot(0, 2)]), source=ffmpeg.probe(video))
+    start, started = subprocess.Popen, []
+
+    def popen(*args: Any, **how: Any) -> subprocess.Popen:
+        started.append(start(*args, **how))
+        return started[-1]
+
+    def overlay(picture: np.ndarray, second: float) -> float:
+        if second < 1:
+            return 0
+        raise ValueError("an overlay that fails")
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    with pytest.raises(ValueError, match="an overlay that fails") as failed:
+        render(timeline(cut), tmp_path / "reel.mp4", overlay)
+    # `failed` keeps all that render() had: only render() itself can have ended them
+    at_work = [process.args for process in started if process.poll() is None]
+    assert failed.tb and len(started) == 2 and not at_work
