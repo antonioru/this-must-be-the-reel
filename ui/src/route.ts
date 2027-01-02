@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type MouseEvent } from "react";
 import type { Detail, Stage } from "./types";
 
+/** The steps, in their order. */
 export const STAGES: Stage[] = ["analysis", "scenes", "creative", "export"];
 /** The wizard: `/` is its first step for a new video, `/p/<slug>/<stage>` a step of one. */
 export type Route = { at: "home" } | { at: "reel"; slug: string; stage: Stage | null };
