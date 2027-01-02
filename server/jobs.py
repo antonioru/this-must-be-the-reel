@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal, NamedTuple, get_args
 
 from shared import IconStyle, Language, Model, iso, now, os_differences, projects_dir, save
 
@@ -34,26 +34,26 @@ from .reel_folder import Place
 log = logging.getLogger(__name__)
 
 ENGINE = [sys.executable, "-m", "engine"]  # tests replace it with a stand-in
-OPTIONS: dict[str, dict[str, tuple]] = {  # each kind's options, and all the values they can have
-    "models": {"language": get_args(Language)},
-    "analyze": {},
-    "creative": {"icons": get_args(IconStyle)},
-    "check": {},
-    "sfx": {},
-    "render": {},
-    "export": {"size": ("4k", "1080")},
-}
-DEFAULTS = {"models": {"language": "en"}, "creative": {"icons": "hand"}, "export": {"size": "4k"}}
-NAMES = {
-    "models": "The download",
-    "analyze": "The analysis",
-    "creative": "The creative analysis",
-    "check": "The check",
-    "sfx": "The search for sounds",
-    "render": "The preview",
-    "export": "The export",
-}
 TERM_S, KILL_S = 10, 2  # how long a stopped job may take to clean up, and then to die
+
+
+class Kind(NamedTuple):
+    """A kind of job. Which command of the engine it runs is in `command`."""
+
+    name: str  # in a message to the user
+    # all the values that each can have. The first is taken when none is given
+    options: dict[str, tuple]
+
+
+KINDS = {
+    "models": Kind("The download", {"language": get_args(Language)}),
+    "analyze": Kind("The analysis", {}),
+    "creative": Kind("The creative analysis", {"icons": get_args(IconStyle)}),
+    "check": Kind("The check", {}),
+    "sfx": Kind("The search for sounds", {}),
+    "render": Kind("The preview", {}),
+    "export": Kind("The export", {"size": ("4k", "1080")}),
+}
 
 
 class BusyError(RequestError):
@@ -61,10 +61,11 @@ class BusyError(RequestError):
 
     def __init__(self, running: dict) -> None:
         self.running = running
+        kind = KINDS.get(running["kind"])
         super().__init__(
             409,
             "busy",
-            job=NAMES.get(running["kind"], "A job"),
+            job=kind.name if kind else "A job",
             project=running["name"] or "the models",
         )
 
@@ -101,22 +102,26 @@ def _log(place: Place, kind: str) -> Path:
     return place.jobs / f"{kind}.log"
 
 
+def _with_defaults(kind: str, options: dict) -> dict:
+    return {k: allowed[0] for k, allowed in KINDS[kind].options.items()} | options
+
+
 def command(kind: str, place: Place, options: dict) -> list[str]:
     """The command line of a job.
 
     ValueError for anything that is not in the lists: of what the page sends, only the reel's slug
     (in its folder's path) and these values get here.
     """
-    if kind not in OPTIONS:
+    if kind not in KINDS:
         raise ValueError(f"There is no job {kind!r}.")
     for k, v in options.items():
-        allowed = OPTIONS[kind].get(k, ())
-        if not any(type(v) is type(a) and v == a for a in allowed):  # 15, not "15", 15.0 or True
+        allowed = KINDS[kind].options.get(k, ())
+        if v not in allowed:
             raise ValueError(
                 f"{kind} does not take {k} = {v!r}"
                 + (f": one of {', '.join(map(str, allowed))}" if allowed else "")
             )
-    o = DEFAULTS.get(kind, {}) | options
+    o = _with_defaults(kind, options)
     if kind == "models":
         return [*ENGINE, "download-models", "--language", o["language"]]
     if place.root is None:
@@ -342,9 +347,7 @@ def start(place: Place, kind: str, options: dict) -> dict:
     cmd = command(kind, place, options)
     with guard:
         fd, proc = _take(), None
-        s = State(
-            kind=kind, state="running", started=now(), options=DEFAULTS.get(kind, {}) | options
-        )
+        s = State(kind=kind, state="running", started=now(), options=_with_defaults(kind, options))
         try:
             held = {
                 "project": place.slug,

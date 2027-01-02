@@ -316,9 +316,9 @@ def test_each_kind() -> None:
         assert (
             first["running"] is None
             and {j["state"] for j in first["jobs"].values()} == {"idle"}
-            and list(first["jobs"]) == list(jobs.OPTIONS)
+            and list(first["jobs"]) == list(jobs.KINDS)
         )
-        for kind in jobs.OPTIONS:
+        for kind in jobs.KINDS:
             path = "/api/models" if kind == "models" else f"{reel}/{kind}"
             job = like("job-start", call(path, "POST", {}))
             assert (
@@ -364,9 +364,7 @@ def test_each_kind() -> None:
             "render",
             "render",
         ]
-        assert (
-            json.loads(call(reel)[1])["jobs"]["creative"]["options"] == jobs.DEFAULTS["creative"]
-        )
+        assert json.loads(call(reel)[1])["jobs"]["creative"]["options"] == {"icons": "hand"}
 
 
 def test_failed() -> None:

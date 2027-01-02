@@ -480,7 +480,7 @@ class Handler(BaseHTTPRequestHandler):
             {
                 "jobs": {
                     k: jobs.read(jobs.models_place() if k == "models" else self.place, k)
-                    for k in jobs.OPTIONS
+                    for k in jobs.KINDS
                 },
                 "running": jobs.running(),
                 "claude": claude.heard(),
@@ -509,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
         self.json(jobs.stop(self.place, kind))
 
     def _job(self, kind: str) -> None:
-        if kind not in jobs.OPTIONS or kind == "models":  # its own address: it is about no reel
+        if kind not in jobs.KINDS or kind == "models":  # its own address: it is about no reel
             raise RequestError(400, "invalid", f"There is no job {kind!r} of a reel.")
         if self.place.root is None and kind != "export":
             raise RequestError(409, "invalid", projects.SINGLE)

@@ -508,7 +508,7 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
     if held and held["project"] == place.slug:
         begin, _ = _work()
         said.append(
-            f"{jobs.NAMES[held['kind']]} is at work for it, and the page shows how far it is."
+            f"{jobs.KINDS[held['kind']].name} is at work for it, and the page shows how far it is."
             if not begin or not QUIET_S < _quiet(begin) < float("inf")
             else (
                 f"The helper that makes its ideas has given no sign for {_quiet(begin) / 60:.0f} "
@@ -628,8 +628,8 @@ def _one(place: Place | None, where: str, at: dict, asked: list[dict]) -> list[s
         and (held["project"], held["kind"]) == (place.slug, MADE_BY.get(q.get("step", "")))
     ):
         return [
-            f"{jobs.NAMES[held['kind']]} is at work for that step, which takes no changes until "
-            "it is done. Tell the user, and that you can do it then."
+            f"{jobs.KINDS[held['kind']].name} is at work for that step, which takes no changes "
+            "until it is done. Tell the user, and that you can do it then."
         ]
     if do == "start":
         if q["job"] not in START:
