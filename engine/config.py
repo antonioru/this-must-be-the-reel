@@ -5,18 +5,14 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
-from shared import VIDEO_ENDINGS
+from shared import VIDEO_ENDINGS, Model
 
 SCRIPTS = (".md", ".markdown")  # those that are looked for in input/
 
 
-class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class ScoringWeights(_Strict):
+class ScoringWeights(Model):
     """Relative weight of each take-quality criterion (rank_takes.py). Normalised at use."""
 
     completeness: float = 0.30
@@ -28,7 +24,7 @@ class ScoringWeights(_Strict):
     sharpness: float = 0.05
 
 
-class FramingSettings(_Strict):
+class FramingSettings(Model):
     """Framing of every shot (engine/analysis/framing.py): a static crop at a framing level."""
 
     # where the midpoint between the eyes lands, as a share of the width
@@ -38,7 +34,7 @@ class FramingSettings(_Strict):
     max_zoom: float = Field(2.4, ge=1)  # more zoom means more upscaling, so a softer picture
 
 
-class Settings(_Strict):
+class Settings(Model):
     """Analysis knobs. Defaults suit a single presenter recorded in a quiet room."""
 
     # script
@@ -72,7 +68,7 @@ def load_settings(path: Path | None) -> Settings:
         return Settings.model_validate(tomllib.load(f))
 
 
-class Inputs(_Strict):
+class Inputs(Model):
     """What an analysis starts from."""
 
     video: Path

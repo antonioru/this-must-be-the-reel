@@ -39,14 +39,13 @@ from pathlib import Path
 from typing import get_args
 from urllib.parse import parse_qsl, unquote
 
-from pydantic import BaseModel, ConfigDict
-
 from shared import (
     ROOT,
     SKIN_BLUR,
     Color,
     Cover,
     Language,
+    Model,
     Shots,
     Sound,
     color_tables,
@@ -103,17 +102,15 @@ FONT = (
 )
 
 
-class ScriptRequest(BaseModel):
+class ScriptRequest(Model):
     """The script, as the user wrote or confirmed it."""
 
-    model_config = ConfigDict(extra="forbid")
     text: str
 
 
-class LanguageRequest(BaseModel):
+class LanguageRequest(Model):
     """What is spoken in the recording."""
 
-    model_config = ConfigDict(extra="forbid")
     language: Language
 
 
@@ -257,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
         n, self.unread = self.unread, 0
         return self.rfile.read(n)
 
-    def model[M: BaseModel](self, kind: type[M]) -> M:
+    def model[M: Model](self, kind: type[M]) -> M:
         """The body, checked."""
         return kind.model_validate_json(self.body())
 
@@ -279,7 +276,7 @@ class Handler(BaseHTTPRequestHandler):
             answer
             if isinstance(answer, bytes)
             else answer.model_dump_json().encode()
-            if isinstance(answer, BaseModel)
+            if isinstance(answer, Model)
             else json.dumps(answer).encode(),
             "application/json",
             **headers,

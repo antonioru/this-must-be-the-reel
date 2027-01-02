@@ -11,8 +11,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
-
 from shared import (
     CaptionWord,
     Cut,
@@ -39,10 +37,9 @@ log = logging.getLogger(__name__)
 LEVEL_S = 60  # how long a measure may take: under a second, as voice.wav has 90 s at the most
 
 
-class SaveRequest(BaseModel):
+class SaveRequest(Model):
     """The takes that the user picked."""
 
-    model_config = ConfigDict(extra="forbid")
     picks: dict[str, str]  # scene id -> take id
     speeds: dict[str, float] = {}  # scene id -> speed, where the user set one
     draft: bool = False  # kept as the user goes, before they say that the scenes are good

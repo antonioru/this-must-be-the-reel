@@ -18,13 +18,14 @@ from datetime import datetime
 from itertools import count
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from shared import (
     SCRIPT_ENDINGS,
     SLUG,
     VIDEO_ENDINGS,
     Language,
+    Model,
     Project,
     Reel,
     Scenes,
@@ -495,16 +496,14 @@ def upload(called: str, size: int, chunks: Iterable[bytes]) -> dict:
                 shutil.rmtree(folder, ignore_errors=True)
 
 
-class _Script(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Script(Model):
     name: str
     text: str
 
 
-class New(BaseModel):
+class New(Model):
     """What makes a new reel: a recording that is on this computer, and maybe its script."""
 
-    model_config = ConfigDict(extra="forbid")
     video: str
     name: str | None = Field(None, max_length=80)
     script: _Script | None = None
