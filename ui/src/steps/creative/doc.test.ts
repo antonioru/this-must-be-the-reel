@@ -5,6 +5,7 @@ import {
   add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, putIn,
   refusal, rekeyed, remove, said, same, say, takeBack, title, undone, wantedOf, type Doc,
 } from "./doc";
+import { undrawn } from "./laid";
 
 const C = file as unknown as Creative, check = C.check!;
 const hello = (words: string): Overlay => ({ ...C.overlays[1].entry, text: "Hello", words, by: "user" }) as Overlay;
@@ -198,6 +199,13 @@ test("a file that the user gives: an icon comes in with a sound, as the others d
   expect(entries(asked("meme"))).toMatchObject([{ ...icon, type: "meme" }]);
   const own = { ...asked("meme"), sound: tone(2, "sfx/own.wav") };
   expect(entries(own)).toMatchObject([{ ...icon, type: "meme" }, { ...sound, asset: "sfx/own.wav" }]);
+});
+
+test("the ideas have to be drawn: one has no picture yet, or no sound, or the scenes are others", () => {
+  const drawn = { ...check, overlays: check.overlays.map(x => ({ ...x, frame: "check/x.jpg" })) };
+  const mute = { ...drawn, sounds: check.sounds.map(x => ({ ...x, media: null })) };
+  const all = { ...C, check: drawn }, others = { ...all, check_stale: true };
+  expect([all, C, { ...C, check: mute }, others].map(undrawn)).toEqual([false, true, true, true]);
 });
 
 test("the links in what is pasted: a line each, or among words", () => {

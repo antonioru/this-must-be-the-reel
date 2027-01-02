@@ -10,7 +10,7 @@ import {
   body, cards, inEdit, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say, takeBack, title, undone,
   type Card as Idea, type Doc,
 } from "./doc";
-import { heardIn, laidOut } from "./laid";
+import { heardIn, laidOut, undrawn } from "./laid";
 import { News, useNews } from "./News";
 import { busy, coming, failure, useJobsNow } from "../../jobs";
 import { isArticle } from "../../preview/overlays";
@@ -172,8 +172,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
 
   // ---------- the check draws what changed, and all of it when the scenes did ----------
 
-  const need = inEdit(doc).length > 0
-    && (c.check_stale || !!check?.overlays.some(x => !x.frame) || !!check?.sounds.some(x => !x.media));
+  const need = inEdit(doc).length > 0 && undrawn(c);
   const drawing = running?.kind === "check" && running.project === slug;
   const ended = `${jobs!.check.ended} ${S.generated_at}`;
   const rev = `${c.rev} ${S.generated_at}`;

@@ -3,7 +3,7 @@ import { IconArrowLeft, IconCheck, IconDownload, IconFolderOpen, IconMovie, Icon
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, at } from "../../api";
 import { useHands } from "../../claude";
-import { heardIn, laidOut } from "../creative/laid";
+import { heardIn, laidOut, undrawn } from "../creative/laid";
 import { doubts, toPaste, unknown } from "./finished";
 import { busy, coming, failure, left, STEPS, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
@@ -20,24 +20,34 @@ const MAC = navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints; /
 
 /** Step 4: the video in 4K, and its cover. */
 export function Export() {
-  const { slug, detail } = useReel(), { jobs } = useJobsNow(), viewer = useRef<Handle>(null);
+  const { slug, detail } = useReel(), { jobs, running, refresh } = useJobsNow();
+  const viewer = useRef<Handle>(null), tried = useRef(false);
   const [film, setFilm] = useState<Film | null>(null), [c, setC] = useState<Creative | null>(null), [error, setError] = useState<string | null>(null);
-  const open = useCallback(() => {
-    setError(null);
+  const read = useCallback(() => {
     load(slug).then(setFilm, e => setError(e.message));
     if (!detail.single) api.creative(slug).then(setC, e => setError(e.message));
   }, [slug, detail.single]);
-  useEffect(open, [open]);
+  const drawing = running?.kind === "check" && running.project === slug;
+  useEffect(() => { // and again when a job has ended: the ideas are drawn then, or the scenes are others
+    if (running && !drawing) tried.current = false; // the check made room for that one, or was refused for it
+    if (!film || !running) read();
+  }, [read, running?.kind]);
+  useEffect(() => { // a scene was changed, and nobody looked at Creative since: then the ideas are drawn from here
+    if (!film || !c || !(c.overlays.length + c.effects.length) || !undrawn(c) || running || tried.current) return;
+    tried.current = true; // one that fails is not tried for ever
+    api.start(slug, "check").then(refresh, refresh);
+  }, [!film, c]); // only with a new reading: just after a check, `c` is still the old one, and it would be made twice
   const list = useMemo(() => (film ? editList(film.S, film.edit) : []), [film]);
   const laid = useMemo(() => (c ? laidOut(slug, c.overlays, c.check) : []), [slug, c]), heard = useMemo(() => (c ? heardIn(slug, c.effects, c.check) : []), [slug, c]);
   useKeys({ " ": () => viewer.current?.toggle() });
   const back = <Button component="a" variant="default" href={stagePath(slug, detail.single ? "scenes" : "creative")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>;
-  if (!film || !jobs) return <Opening stage="export" detail={detail} back={back} error={error} onAgain={open} />;
+  const again = () => { setError(null); read(); };
+  if (!film || !jobs) return <Opening stage="export" detail={detail} back={back} error={error} onAgain={again} />;
   return (
     <Wizard stage="export" detail={detail} notice={wrongIn(detail, error, () => setError(null))}
       title="Your finished video"
       about={detail.single ? "Watch it once more. Then make the finished video in 4K." : "Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."}
-      back={back}
+      back={back} status={drawing && "Updating the preview…"}
       preview={<Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />}>
       <Finished onFail={setError} onPlay={t => viewer.current?.play(Math.max(0, t - 0.7), t + 2)} />
       {!detail.single && <Cover onFail={setError} />}
@@ -58,7 +68,7 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
   const [data, setData] = useState<Exports | null>(null), [watching, setWatching] = useState(false);
   const [asked, setAsked] = useState<string | boolean>(false), starting = coming(asked, job);
   const read = useCallback(() => { api.exports(slug).then(setData, e => onFail(e.message)); }, [slug]);
-  useEffect(read, [read, job.state, job.started]); // one that ended is in the list
+  useEffect(read, [read, job.state, job.started, jobs!.check.ended]); // what was made, and what the check found
   const act = async (what: () => Promise<unknown>) => {
     onFail(null);
     try {

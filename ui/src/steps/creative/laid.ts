@@ -1,6 +1,10 @@
 import { at } from "../../api";
-import type { Check, Item, Overlay, SoundEffect } from "../../types";
+import type { Check, Creative, Item, Overlay, SoundEffect } from "../../types";
 import type { Heard, Laid } from "../../components/Viewer";
+
+/** Until the check has run again, the preview has some ideas at other moments than the video will, or not at all. */
+export const undrawn = ({ check, check_stale }: Creative): boolean =>
+  check_stale || !!check?.overlays.some(x => !x.frame) || !!check?.sounds.some(x => !x.media);
 
 const media = (slug: string, check: Check, file: string) => at(slug, `media/${file}`, check.made_at);
 /** What lies on the video, for the preview: where and when the last check has it. `last`: the picture that each showed before, until a

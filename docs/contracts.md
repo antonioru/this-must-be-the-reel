@@ -218,7 +218,7 @@ They are in `creative/` of the reel. For an edit without a project, that folder 
 - **`overlays.json` and `sfx.json`** have three writers, one at a time: the server (review), `creative run` and `reel sfx`. The server refuses a review save
   (409 `busy`) while one of `creative`, `sfx`, `analyze` runs on that project.
 - **A check is out of date** (`check_stale`) with another cut, framing or colour, or when the edit has an entry that it says nothing of. So a save during a
-  `check` can leave it out of date when that job ends. The page then starts one more.
+  `check` can leave it out of date when that job ends. The page then starts one more, in Creative and in Export.
 
 ## C9. Licences and used memes
 
