@@ -1,6 +1,6 @@
 """The user's library: which of its files an entry of the edit means.
 
-And how that file gets into the edit: `reel creative`, `reel sfx` and the page do it the same way.
+And how that file gets into the edit: `reel creative` and the page do it the same way.
 """
 
 from __future__ import annotations

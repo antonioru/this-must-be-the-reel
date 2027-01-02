@@ -40,8 +40,8 @@ class SoundEffect(Model):
     fade_in: float = Field(0, ge=0)  # seconds
     fade_out: float = Field(0, ge=0)
     play: Literal["once", "loop"] = "once"  # loop: over and over, for its dur
-    # auto: proposed (by `reel sfx` or the creative analysis) and not decided yet: both replace it
-    # when they run again
+    # auto: proposed by the creative analysis and not decided yet: it replaces it when it runs
+    # again
     by: Literal["auto", "user"] = "user"
     note: str = ""  # for whoever reads the file: what it is for, where its sound is from
 
@@ -75,8 +75,8 @@ class SoundEffect(Model):
 class SoundEffects(Model):
     """The sounds over the voice (output/edit/sfx.json), mixed on top of it.
 
-    The voice itself stays as it is. The sounds may overlap. `reel sfx` proposes some; you or an
-    agent write, change and remove them (engine/video/SFX.md shows how).
+    The voice itself stays as it is. The sounds may overlap. You or an agent write, change and
+    remove them (engine/video/SFX.md shows how).
     """
 
     schema_version: str = SCHEMA_VERSION

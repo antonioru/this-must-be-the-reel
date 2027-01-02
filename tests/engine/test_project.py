@@ -34,10 +34,7 @@ from shared import (
     CaptionWord,
     Cover,
     Cut,
-    Icon,
-    Overlays,
     Project,
-    SoundEffects,
     Transcript,
     os_differences,
     save,
@@ -267,10 +264,6 @@ def test_apart() -> None:
         a, b = (Path(new("--video", v)["folder"]) for v in (one, two))
         edit(a)
         edit(b)
-        save(
-            a / "edit/overlays.json",
-            Overlays(overlays=[Icon(type="icon", asset="overlays/pop.svg", at=0.5, dur=1)]),
-        )
         before = files(b), one.read_bytes(), two.read_bytes()
         (d / "sfx").mkdir()
         subprocess.run(
@@ -280,17 +273,6 @@ def test_apart() -> None:
         # captions are not checked
         os.environ |= {"REEL_MODELS_DIR": str(d / "none"), "REEL_LIBRARY_DIR": str(d)}
         try:
-            r = reel("sfx", "--project", "one")
-            assert r.returncode == 0 and steps(r.stderr) == ["sfx 1/1"], r.stderr
-            assert [
-                e.asset
-                for e in SoundEffects.model_validate_json(
-                    (a / "edit/sfx.json").read_text()
-                ).effects
-            ] == ["sfx/pop.wav"]
-            assert (a / "analysis/sounds.json").exists()
-            save(a / "edit/overlays.json", Overlays())
-            save(a / "edit/sfx.json", SoundEffects())
             for size, name, wide in (([], "reel", 720), (["--1080"], "reel-1080", 1080)):
                 r = reel("render", "--project", a, *size)
                 assert r.returncode == 0 and steps(r.stderr) == [
@@ -303,6 +285,8 @@ def test_apart() -> None:
                 assert (made["width"], made["height"]) == (wide, wide * 16 // 9), made
             r = reel("analyze", "--project", "one", "--until", "audio")
             assert r.returncode == 0 and steps(r.stderr) == ["probe 1/6", "audio 2/6"], r.stderr
+            (pop,) = json.loads((a / "analysis/sounds.json").read_text())["sounds"]
+            assert pop["file"] == "pop.wav"
         finally:
             del os.environ["REEL_MODELS_DIR"], os.environ["REEL_LIBRARY_DIR"]
         assert {f.name for f in (a / "exports").iterdir()} == {
@@ -497,7 +481,7 @@ def test_ended() -> None:
             ),
             patch.object(logging.getLogger("reel"), "log") as log,
         ):
-            assert __main__.main(["sfx"]) == 1
+            assert __main__.main(["render"]) == 1
         level, text, *rest = log.call_args.args
         assert (level, text % tuple(rest)) == line, (level, text, rest)
     with scratch() as d:
@@ -537,14 +521,12 @@ def test_without_project() -> None:
             config=None,
             until="detect",
             force=frozenset(),
-            library=Path("library/sfx"),
             sounds=out / "sounds.json",
         ),
         ("analyze", "in", "--edit", "e"): dict(
             input_dir=Path("in"), edit=Path("e"), analysis=out / "analysis"
         ),
         ("evaluate", *truth): dict(truth=Path("t.json"), analysis=out / "analysis", tolerance=0.5),
-        ("sfx",): dict(edit=out / "edit", library=Path("library/sfx"), sounds=out / "sounds.json"),
         ("render",): dict(edit=out / "edit", out=out / "reel.mp4", short=None),
         ("render", "--4k"): dict(edit=out / "edit", out=out / "reel-4k.mp4", short=2160),
         ("render", "--1080"): dict(edit=out / "edit", out=out / "reel-1080.mp4", short=1080),

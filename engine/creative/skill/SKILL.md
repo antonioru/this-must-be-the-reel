@@ -43,8 +43,7 @@ repository.
   [you looked for it](#finding-a-logo-or-a-meme): `why` says what you searched for.
 - Nothing else. The cut, the framing, the colour and the voice (`cut.json`, `shots.json`, `color.json`, `sound.json`,
   `faces.json`) are settled, and not yours to change. Run none of `reel`'s commands but `creative brief` and
-  `creative check`: `analyze` and `sfx` write over the edit (`reel sfx` replaces every sound marked `auto`, yours too),
-  and `render` comes after the review.
+  `creative check`: `analyze` writes over the edit, and `render` comes after the review.
 - What the two files already hold is someone's work: keep each entry as it is, and add yours around them. Give every
   entry of yours `"by": "auto"`, overlays and sounds alike: it is a proposal, and the next run may replace it.
 

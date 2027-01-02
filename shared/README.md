@@ -13,12 +13,12 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 | `output/analysis/analysis.json` | `Analysis` | engine | engine (evaluate, scenes) |
 | `output/analysis/scenes.json` | `Scenes` | engine | server (the takes it offers) |
 | `output/edit/cut.json` | `Cut` | engine (automatic choices), server (yours) | `reel render`, server, engine (to keep your choices) |
-| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges that no longer fit) | `reel render`, `reel sfx`, server (for the preview) |
+| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges that no longer fit) | `reel render`, server (for the preview) |
 | `output/edit/color.json` | `Color` | engine (the house look, for a new edit), server (the colour you set) | `reel render`, server |
 | `output/edit/sound.json` | `Sound` | engine (the proposal), server (the sound you set) | `reel render`, server |
 | `output/edit/overlays.json` | `Overlays` | `reel creative run` (its proposals), server (what you keep, change and add), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, server |
 | `output/edit/faces.json` | `Faces` | engine | `reel render` (to place the overlays by the head) |
-| `output/edit/sfx.json` | `SoundEffects` | `reel sfx` and `reel creative run` (their proposals), server, you or an AI agent (engine: an empty one, for a new edit) | `reel render`, `reel sfx` (to keep yours), server |
+| `output/edit/sfx.json` | `SoundEffects` | `reel creative run` (its proposals), server (what you keep, change and add), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, server |
 | `projects/<slug>/project.json` | `Project` | `reel new`, then server | engine (`--project`), server |
 | `projects/<slug>/cover/cover.json` | `Cover` | server (the cover you set, or Claude's) | `reel cover`, `reel render` (an export gets its picture), server |
 | `projects/<slug>/creative/check.json` | `Check` | `reel creative check` and `run`, server (for ideas that it had checked before it saved them) | server, `reel ask`, `reel creative check` (to draw only what changed) |
@@ -170,8 +170,8 @@ of the recording's frame. It is measured, not for editing.
 The sound effects over the voice, in `output/edit/`. `SoundEffects.effects` is a list of `SoundEffect`: the sound (`asset`),
 when it is heard, for how long (`dur`, `play`), how loud against the voice (`volume`) and its fades. When is said in one of
 four ways, `at` (a second of the recording), `overlay`, `words` or `scene`, and which moment of it (`nth`, `event`,
-`offset`): the model refuses none, two, or one that makes no sense. `by` says whether anybody decided on it: `auto`, proposed (`reel sfx`
-replaces those when it runs again), or `user`. Every field, with its default and examples, is in
+`offset`): the model refuses none, two, or one that makes no sense. `by` says whether anybody decided on it: `auto`, proposed (`reel creative
+run` replaces those when it runs again), or `user`. Every field, with its default and examples, is in
 [SFX.md](../engine/video/SFX.md#adding-an-effect-by-hand).
 
 ## project.json

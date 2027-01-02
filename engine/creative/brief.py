@@ -410,7 +410,7 @@ def brief(reel: Reel, library: Path) -> None:
         f"| `sfx/{s['file']}` | {s['seconds']} s | {s['volume']:g} | "
         f"{', '.join(s['on']) or 'nothing by its name'} | {s['credit']} |"
         for s in stock
-    ] or ["| (none: run `reel sfx` or `reel analyze` first) | | | | |"]
+    ] or ["| (none: run `reel analyze` first) | | | | |"]
     ovl = read(reel.overlays, Overlays).overlays
     sfx = read(reel.sfx, SoundEffects).effects
     kept = [e for e in (*ovl, *sfx) if e.by == "user"]

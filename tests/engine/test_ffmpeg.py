@@ -54,6 +54,6 @@ def test_command_that_fails(monkeypatch, caplog) -> None:
             __main__, "fill_in", lambda _, does=does: ffmpeg.run(sys.executable, "-c", does)
         )
         with caplog.at_level("INFO"):
-            assert __main__.main(["sfx"]) == 1
+            assert __main__.main(["render"]) == 1
         assert caplog.messages[-1].endswith(f" ended with exit status {status}. {words}")
         assert bool(FULL.search(caplog.messages[-1])) == (status == 228)

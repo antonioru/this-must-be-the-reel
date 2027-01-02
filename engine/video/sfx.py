@@ -2,20 +2,16 @@
 
 Each one is an entry of the edit's sfx.json (shared.SoundEffect: which sound, when, for how long,
 how loud) and this module plays what the entries say. Like the overlays (overlays.py), it knows no
-particular sound or moment: a new effect is a new entry, never new code. How to write one, and how
-they are proposed: engine/video/SFX.md.
+particular sound or moment: a new effect is a new entry, never new code. How to write one:
+engine/video/SFX.md.
 
 mix (Mixer, for `reel render`)
     A sound is heard from its moment on: the silence its file starts with is skipped. It is as loud
     against the voice as its entry says, whatever the level of its file. Where the voice and the
     effects together would pass CEILING, the effects give way, never the voice.
-library (analyse, for `reel analyze` and `reel sfx`)
+library (analyse, for `reel analyze`)
     library/sfx/ -> output/sounds.json: what each sound goes with, by its name (NAMES), how loud to
     play it, by measuring it, and where it is from, by what its file says.
-proposals (write, for `reel sfx`)
-    Those sounds on the moments of the edit they go with: CUES, emoji that an overlay shows, or
-    words that one shows or that are said. The more telling ones first, and never two within
-    APART_S: a sound every few seconds, not on everything that moves.
 """
 
 from __future__ import annotations
@@ -23,9 +19,7 @@ from __future__ import annotations
 import logging
 import plistlib
 import re
-import shutil
 import subprocess
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -35,28 +29,20 @@ import numpy as np
 
 from engine import ffmpeg
 from engine.ffmpeg import RATE, STEREO
-from engine.script import normalize
 from shared import (
-    Cut,
-    Icon,
-    Meme,
     Model,
     Overlays,
-    Reel,
     SoundEffect,
     SoundEffects,
-    Text,
-    load,
     name_of,
     read,
     save,
     set_aside,
-    with_own_shots,
 )
 from shared.library import SOUND_TYPES
 
 from .overlays import LANDED, NotInReelError, file_of, span
-from .timeline import Timeline, reel_time, spoken, timeline
+from .timeline import Timeline, reel_time, spoken
 
 log = logging.getLogger(__name__)
 
@@ -65,7 +51,6 @@ CEILING = 10 ** (-1 / 20)
 GIVE_S = 0.005  # the effects start to give way this long before the two would pass it
 # 2.5 ms: how finely a sound's start is found, and the ramp that keeps its two ends from clicking
 STEP = RATE // 400
-APART_S = 4.0  # between two effects, when they are proposed
 
 # ---------- when ----------
 
@@ -228,15 +213,11 @@ class Mixer:
 
 # ---------- the library ----------
 
-# What a sound can go with, besides emoji and words. Of an overlay: its confetti; a meme, a picture
-# over the face while nothing is said (a joke or a reaction); any graphic that fades in ("reveal"),
-# and any that slides in. Of the picture: a close-up on stressed words (the cut's "beat"), a slow
-# zoom, the cut to another scene
-CUES = ("confetti", "meme", "reveal", "graphic", "beat", "zoom", "scene")
-
 # What a sound goes with, by a word of its file's name: "cash-in.wav" is for money. The most
-# telling sounds first. A name with none of these words says nothing, so its sound is never
-# proposed, only used by hand
+# telling sounds first. That is emoji, words, or one of these. Of an overlay: its confetti; a meme,
+# a picture over the face while nothing is said (a joke or a reaction); any graphic that fades in
+# ("reveal"), and any that slides in. Of the picture: a close-up on stressed words (the cut's
+# "beat"), a slow zoom, the cut to another scene
 NAMES = {
     "sparkle confetti celebration party tada": ["confetti", *"🎉🎊🥳🏆🥇✨🎁🍾"],
     "thumb like follow subscribe": [
@@ -270,7 +251,7 @@ class Stock(Model):
     """A sound of the library, as its analysis describes it."""
 
     file: str
-    on: list[str] = []  # what it goes with: CUES, emoji, words
+    on: list[str] = []  # what it goes with, as NAMES has it
     seconds: float  # how long it is heard
     volume: float  # what its effects start with: dB against the voice, as in sfx.json
     credit: str = ""  # where it is from and its licence, as far as its file says
@@ -278,7 +259,7 @@ class Stock(Model):
 
 
 class Library(Model):
-    """output/sounds.json: the sounds `reel sfx` chooses from, the most telling first."""
+    """output/sounds.json: the library's sounds, the most telling first."""
 
     sounds: list[Stock] = []
 
@@ -369,9 +350,7 @@ def analyse(folder: Path, out: Path) -> Library:
             )
             if not on:
                 log.info(
-                    "%s: never proposed, as its name does not say what it goes with (see "
-                    "engine/video/SFX.md)",
-                    f,
+                    "%s: its name does not say what it goes with (see engine/video/SFX.md)", f
                 )
         # of two for the same moments, first one that needs no credit
         found.append((rank, "CC0" not in s.credit, s))
@@ -381,113 +360,3 @@ def analyse(folder: Path, out: Path) -> Library:
     save(out, library)
     log.info("%d sounds of %s analysed, in %s", len(library.sounds), folder, out)
     return library
-
-
-# ---------- proposals ----------
-
-
-def _moments(cue: str, tl: Timeline, ov: Overlays) -> list[dict]:
-    """The moments of the reel a cue stands for, each as an entry of sfx.json says when it is."""
-    found: list[dict] = []
-    want = f" {' '.join(normalize(cue))} "
-    nth: Counter[str] = Counter()
-    for o in ov.overlays:
-        name = name_of(o)
-        nth[name] += 1
-        if on := span(tl, o):
-            quiet = not any(
-                start < on[1] and end > on[0] and normalize(w.text)
-                for w, start, end, _ in tl.words
-            )
-            shows = name if isinstance(o, Text) else Path(name).stem
-            # an emoji with or without its "in colour" mark
-            plain = [s.replace("\ufe0f", "") for s in (cue, shows)]
-            meme = isinstance(o, Meme) or o.position == "overlapping"
-            if {
-                "confetti": isinstance(o, Icon) and o.confetti,
-                "meme": meme and quiet,
-                "reveal": o.enter == "fade-in",
-                "graphic": o.enter == "slide-in",
-            }.get(
-                cue,
-                cue not in CUES
-                and (
-                    want in f" {' '.join(normalize(shows))} "
-                    if want.strip()
-                    else plain[0] in plain[1]
-                ),
-            ):
-                found.append(
-                    {
-                        "overlay": name,
-                        "nth": nth[name],
-                        "event": "start" if cue == "reveal" else "landed",
-                    }
-                )
-    if cue not in CUES:
-        found += [
-            {"words": cue, "nth": k + 1, "event": "end"} for k in range(len(spoken(tl, cue)))
-        ]
-    for before, s in zip(tl.shots, tl.shots[1:]):
-        if cue == "beat" and s.cut == "beat" or cue == "zoom" and s.crop_end:
-            found.append({"at": s.start})
-        elif cue == "scene" and s.scene != before.scene:
-            found.append({"scene": s.scene})
-    return found
-
-
-def propose(
-    tl: Timeline, ov: Overlays, library: Library, mine: list[SoundEffect]
-) -> list[SoundEffect]:
-    """The library's sounds on the moments they go with, in the reel's order.
-
-    `mine` (the user's effects, which all stay) are among them. The library's first sounds, and
-    each sound's first cues, go first; one within APART_S of another that is already there is left
-    out.
-    """
-    found = []
-    for i, s in enumerate(library.sounds):
-        for j, cue in enumerate(s.on):
-            for moment in _moments(cue, tl, ov):
-                e = SoundEffect(asset=f"sfx/{s.file}", volume=s.volume, by="auto", **moment)
-                t = when(e, tl, ov)
-                if t is None:
-                    continue
-                near = " ".join(
-                    w.text for w, start, end, _ in tl.words if start < t + 0.3 and end > t - 0.3
-                )
-                e.note = (
-                    f'{f'"{near}", ' if near else ""}{t:.2f} s, for "{cue}". Sound: {s.credit}'
-                )
-                found.append((i, j, t, e))
-    kept = [(t if (t := when(e, tl, ov)) is not None else np.inf, e) for e in mine]
-    for _, _, t, e in sorted(found, key=lambda f: f[:3]):
-        if all(abs(t - other) >= APART_S for other, _ in kept):
-            kept.append((t, e))
-    return [e for _, e in sorted(kept, key=lambda k: k[0])]
-
-
-def write(reel: Reel, folder: Path) -> None:
-    """Propose sound effects for the edit, into its sfx.json.
-
-    Their sounds are from the library `folder`, analysed anew. They replace the ones proposed
-    before (by: auto); yours (by: user) stay.
-    """
-    log.info("step sfx 1/1")
-    cut = with_own_shots(load(reel.cut, Cut), reel.shots)  # as the render shows it
-    mine = [e for e in read(reel.sfx, SoundEffects).effects if e.by == "user"]
-    effects = propose(
-        timeline(cut), read(reel.overlays, Overlays), analyse(folder, reel.sounds), mine
-    )
-    (reel.edit / "sfx").mkdir(exist_ok=True)
-    for name in {Path(e.asset).name for e in effects if e.by == "auto"}:
-        shutil.copy2(folder / name, reel.edit / "sfx" / name)
-    save(reel.sfx, SoundEffects(effects=effects), exclude_none=True)
-    for e in effects:
-        log.info("%s%s", "" if e.by == "auto" else "yours: ", f"{e.asset}: {e.note}")
-    log.info(
-        "%d sound effects proposed, %d of yours kept, in %s",
-        sum(e.by == "auto" for e in effects),
-        sum(e.by == "user" for e in effects),
-        reel.sfx,
-    )

@@ -62,12 +62,11 @@ uv run reel analyze --force asr,visual    # recompute cached stages
 uv run reel analyze --config my.toml      # override settings (see Configuration)
 uv run reel analyze --analysis A --edit E # write somewhere other than output/analysis and output/edit
 uv run reel evaluate --truth TRUTH.json                      # see Accuracy
-uv run reel sfx                           # propose sound effects for the edit, from library/sfx/ (see Sound effects)
 uv run reel render                        # the edit in output/edit/ -> output/reel.mp4
 uv run reel render --edit E --out my.mp4  # another edit, another video
 uv run reel render --4k                   # the same at 2160x3840 -> output/reel-4k.mp4, to post
 uv run reel render --1080                 # the same at 1080x1920 -> output/reel-1080.mp4
-uv run reel analyze --project rec         # analyze, sfx, render and evaluate, for a project (see Projects)
+uv run reel analyze --project rec         # analyze, render and evaluate, for a project (see Projects)
 uv run reel ask --project rec             # what Claude asks for, from the conversation (see Asking for a change)
 uv run python tests/check_render.py       # measure the reel against the references
 uv run pytest tests/engine                # the tests: no media needed, and no Claude
@@ -90,7 +89,6 @@ A project is one reel with a folder of its own, so that several can go on side b
 ```bash
 uv run reel new --video ~/Movies/REC.mov --script SCRIPT.md --name "First bread"   # makes projects/rec/
 uv run reel analyze --project rec     # rec, or the folder's path
-uv run reel sfx --project rec
 uv run reel render --project rec      # also with --4k or --1080
 ```
 
@@ -297,15 +295,15 @@ repeated elsewhere.
 | `sound.json` | the sound of the reel (EQ, gate, compressor, loudness): the analysis's proposal, until you save your own in the page (see [Sound](#sound)) |
 | `overlays.json`, `overlays/` | the icons, texts and memes over the talking head, and the icons' and memes' pictures: empty until you or an AI agent add some (see [Overlays](#overlays)) |
 | `faces.json` | where the presenter's face is in the recording, to place the overlays by. Measured, not for editing |
-| `sfx.json`, `sfx/` | the sound effects over the voice, and their sounds: empty until `reel sfx` proposes some, or you or an AI agent add them (see [Sound effects](#sound-effects)) |
+| `sfx.json`, `sfx/` | the sound effects over the voice, and their sounds: empty until you or an AI agent add some (see [Sound effects](#sound-effects)) |
 
 Each scene in `cut.json` holds the picked take's shots and words, copied from `scenes.json` when it
 is picked. That copy is the only one: the render reads them from `cut.json`, and `scenes.json` is
 the menu of takes the page offers.
 
-**`output/sounds.json`**: what each sound of `library/sfx/` goes with, how loud to play it and where it is from. `reel sfx`
-chooses from it (see [Sound effects](#sound-effects)). `reel analyze` and `reel sfx` both write it again each time, in about
-a second, and keep the entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds.unreadable.json`.
+**`output/sounds.json`**: what each sound of `library/sfx/` goes with, how loud to play it and where it is from (see
+[Sound effects](#sound-effects)). Claude reads it. `reel analyze` writes it again each time, in about a second, and keeps the
+entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds.unreadable.json`.
 
 **`output/analysis/`**: what the analysis found. The page reads it; the render never does.
 
@@ -780,8 +778,6 @@ them. [SFX.md](video/SFX.md) says how to add one, field by field, how they are m
 
 - **From your library.** Put a sound in `library/sfx/`, named for what it goes with (`coin-drop.wav`), and that is all: the
   analysis works out the rest into `output/sounds.json`. It goes by the name, and does not recognise a sound by listening.
-- **Proposed, then yours.** `reel sfx` puts those sounds on the moments they go with: an icon's confetti, a
-  meme in a pause, an emoji, a call to action. Never two within 4 s, and running it again keeps what is yours.
 - **Checked first.** A wrong field, a missing file or one that is no sound stops the render before its first frame,
   naming the entry. An effect whose moment the cut leaves out is left out, and the log says so.
 - **The voice stays as it is.** The effects are added to the finished voice. Where the two would pass -1 dBFS, the effects
@@ -1269,9 +1265,9 @@ engine/
     captions.py        the captions: their pages, the drawing and the .srt
     check_captions.py  the check of the captions: a fresh transcription of the finished reel
     overlays.py        the overlays: their pictures and GIFs, places by the head, entrances and confetti, as overlays.json says
-    sfx.py             the sound effects: what the library's sounds go with, proposing them (`reel sfx`), and mixing them over the voice, as sfx.json says
+    sfx.py             the sound effects: what the library's sounds go with, and mixing them over the voice, as sfx.json says
     OVERLAYS.md        how to write an overlay, how they are drawn, and what the reference reels do
-    SFX.md             how to propose and write sound effects, how they are mixed, and the library's sounds and licences
+    SFX.md             how to write sound effects, how they are mixed, and the library's sounds and licences
 ```
 
 `tests/engine/` has a file for each part. `test_takes.py` there makes a recording and goes the whole way with it: takes, cuts, framing, colour, sound.

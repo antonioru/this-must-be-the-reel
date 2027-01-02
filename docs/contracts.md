@@ -103,7 +103,6 @@ What a command takes from the project, and what it prints. `reel <command> --hel
 | `reel download-models [--language L]` | the speech model for `L`: one for English, one for the 24 others; and the models that every video needs |
 | `reel analyze` | `--video`, `--script` from the project (`script: null`: none), `--analysis P/analysis`, `--edit P/edit`, sounds to `P/analysis/sounds.json` |
 | `reel analyze --no-script` | also without a project: make the script from the recording |
-| `reel sfx` | `--edit P/edit`, library `library_dir()/sfx`, sounds `P/analysis/sounds.json` |
 | `reel render [--4k \| --1080]` | `--edit P/edit`, `--out P/exports/reel.mp4`, `reel-4k.mp4`, `reel-1080.mp4` |
 | `reel cover` | `--edit P/edit`, `--from P/cover/cover.json`, `--out P/cover/cover.jpg` |
 | `reel cover --auto` | writes nothing, and prints `{"covers": […]}`: plain ones, with the reel's first words |
@@ -191,8 +190,8 @@ a job whose end no server saw.
 
 - `_Overlay` has `by: Literal["auto", "user"] = "user"`, as `SoundEffect` has it. An entry without it is the user's.
 - **`auto` = proposed and not decided. `user` = kept, or made by hand.** Nothing else means anything about review.
-- **Who replaces what**: `reel creative run` replaces the `auto` overlays and the `auto` sounds. `reel sfx` replaces the `auto` sounds.
-  Neither ever changes, moves or drops a `user` entry.
+- **Who replaces what**: `reel creative run` replaces the `auto` overlays and the `auto` sounds. It never changes, moves or drops a
+  `user` entry.
 - The page sends every field of an entry, defaults written out, as the server's answers have them. Adding a field to an entry's model changes every key: do it only when there is no other way.
 - `Keep` sets `user`. Changing an entry sets `user`. `Remove` moves the entry to `removed.json`.
 - `shared.entry_key(e) -> str`: the first 12 hex digits of the SHA-1 of `e.model_dump_json(exclude={"by", "note"}, exclude_none=True)`. It names the entry
@@ -211,7 +210,7 @@ They are in `creative/` of the reel. For an edit without a project, that folder 
 | `links.json` | `Links` | the server only. `creative run` and `reel ask` read it |
 | `history/<stamp>/` | | `creative run`: what it replaced |
 
-- **`overlays.json` and `sfx.json`** have three writers, one at a time: the server (review), `creative run` and `reel sfx`. The server refuses a review save
+- **`overlays.json` and `sfx.json`** have two writers, one at a time: the server (review) and `creative run`. The server refuses a review save
   (409 `busy`) while `creative` or `analyze` runs on that project.
 - **A check is out of date** (`check_stale`) with another cut, framing or colour, or when the edit has an entry that it says nothing of. So a save during a
   `check` can leave it out of date when that job ends. The page then starts one more, in Creative and in Export.

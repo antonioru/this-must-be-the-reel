@@ -6,7 +6,6 @@
   reel analyze --until asr         stop after a stage (cached stages are reused)
   reel analyze --force asr,visual  recompute cached stages
   reel evaluate --truth FILE       compare detected takes with a ground truth
-  reel sfx                         propose sound effects for the edit, from library/sfx/
   reel render                      the edit as a video: output/reel.mp4
   reel render --4k                 the same at 2160x3840, to post: output/reel-4k.mp4
   reel render --1080               the same at 1080x1920: output/reel-1080.mp4
@@ -21,12 +20,11 @@
 starts the edit in output/edit/: cut.json (the take, speed and framing of each scene), color.json
 (the house look), sound.json (the proposed sound) and three empty files that you or an agent fill
 in: shots.json (what you change over the plan: cuts, framing, captions, see README.md),
-overlays.json (the icons, texts and memes to show, see OVERLAYS.md) and sfx.json (once the overlays
-are there, `reel sfx` proposes sounds to go with them, see SFX.md). The page (`reel-ui`, server)
-changes the edit; `reel render` reads output/edit/ and nothing else. `reel analyze` and `reel sfx`
-both write output/sounds.json, which says what each sound of library/sfx/ goes with. A new analysis
-of the same recording keeps what you saved there; for another recording, the old edit is moved
-aside (output/edit.<time>/) and a new one starts.
+overlays.json (the icons, texts and memes to show, see OVERLAYS.md) and sfx.json (the sounds over
+the voice, see SFX.md). The page (`reel-ui`, server) changes the edit; `reel render` reads
+output/edit/ and nothing else. `reel analyze` also writes output/sounds.json, which says what each
+sound of library/sfx/ goes with. A new analysis of the same recording keeps what you saved there;
+for another recording, the old edit is moved aside (output/edit.<time>/) and a new one starts.
 
 With --project, a folder or its name in projects/, a command takes the project's recording and
 script, reads and writes the project's analysis/, edit/ and exports/ in place of output/, and keeps
@@ -185,20 +183,6 @@ def parser() -> argparse.ArgumentParser:
         "--tolerance", type=float, default=0.5, help="boundary match tolerance in seconds"
     )
 
-    fx = sub.add_parser(
-        "sfx", parents=[of], help="propose sound effects for the edit, into its sfx.json"
-    )
-    fx.set_defaults(run=_sfx)
-    fx.add_argument("--edit", type=Path, help="the edit (default: output/edit)")
-    fx.add_argument(
-        "--library",
-        type=Path,
-        help=(
-            "folder with the sounds, each named for what it goes with, see SFX.md (default: "
-            "library/sfx)"
-        ),
-    )
-
     rd = sub.add_parser("render", parents=[of], help="render the edit to a video")
     rd.set_defaults(run=_render)
     rd.add_argument(
@@ -318,7 +302,7 @@ def parser() -> argparse.ArgumentParser:
 def fill_in(args: argparse.Namespace) -> None:
     """Fill in the files and folders that no option named.
 
-    They are the project's or, without --project, those in input/, output/ and library/.
+    They are the project's or, without --project, those in input/ and output/.
     """
     from .project import find
 
@@ -326,12 +310,9 @@ def fill_in(args: argparse.Namespace) -> None:
     at = p or Path("output")
     size = {None: "", 2160: "-4k", 1080: "-1080"}[getattr(args, "short", None)]
     defaults: dict[str, Path | None] = {
-        "library": Path("library/sfx"),
         "input_dir": Path("input"),
         "out": (p / "exports" if p else at) / f"reel{size}.mp4",
     }
-    if args.cmd == "analyze":
-        args.library = None
     if p:
         project = Project.load(p)
         language.of(project)
@@ -339,7 +320,7 @@ def fill_in(args: argparse.Namespace) -> None:
             raise ValueError(wrong[1])
         if getattr(args, "input_dir", None):
             raise ValueError("give a folder with a recording, or --project, not both")
-        defaults |= {"library": library_dir() / "sfx", "video": Path(project.recording.path)}
+        defaults["video"] = Path(project.recording.path)
         if args.cmd == "analyze" and not args.script:
             script = None if args.no_script else project.script
             args.no_script = not script
@@ -423,7 +404,7 @@ def _analyze(args: argparse.Namespace) -> int:
         find_inputs(args.input_dir, args.video, args.script, args.no_script),
         args.reel,
         load_settings(args.config),
-        args.library,
+        _library(args) / "sfx",
         args.until,
         args.force,
         _same_recording if args.project else same_file,
@@ -435,13 +416,6 @@ def _evaluate(args: argparse.Namespace) -> int:
     from .analysis.evaluate import evaluate
 
     print(evaluate(args.reel.result, args.truth, args.tolerance))
-    return 0
-
-
-def _sfx(args: argparse.Namespace) -> int:
-    from .video.sfx import write
-
-    write(args.reel, args.library)
     return 0
 
 
@@ -503,7 +477,7 @@ def _ask(args: argparse.Namespace) -> int:
 
 
 def _library(args: argparse.Namespace) -> Path:
-    """The library that the creative analysis takes from."""
+    """The library that the command takes from."""
     return library_dir() if args.project else Path("library")
 
 
