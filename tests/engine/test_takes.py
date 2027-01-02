@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from engine import language, script
 from engine.analysis import (
@@ -768,6 +769,28 @@ def test_choices_hold(tmp_path) -> None:
         assert (scene.take, scene.speed_by) == want, (take, by, scene)
         aside = [load(f, Cut) for f in here.edit.glob("cut.*.json")]
         assert aside == ([cut] if want == ("T01", "auto") else [])
+
+
+def test_choices_outlive_a_full_disk(tmp_path) -> None:
+    """A file of the edit cannot be written. The next analysis still finds what the user chose: a
+    pick that holds, a speed whose scene leaves the script, and an end over a sentence that is put
+    back.
+    """
+    last = "They do not agree."
+    spoken = [(FOX, 0.0), (FOX, 8.0), (BOX, 16.0), (CARE, 21.5), (last, 30.0)]
+    picks = {"G01": "T02", "G02": "T03", "G03": "T04"}
+    for full in ("shots.tmp", "cut.tmp"):
+        here = Reel(None, tmp_path / full / "edit", tmp_path / full / "analysis")
+        assert analysed(here, spoken, FOX, BOX, last).scenes[0].take == "T01"
+        save(here.cut, select(load(here.scenes, Scenes), picks, {"G03": 1.1}))
+        save(here.shots, Shots(edges=[Played(start=16, end=24.5)]))
+        (here.edit / full).mkdir()
+        with pytest.raises(OSError, match=full):
+            analysed(here, spoken, FOX, BOX, CARE)
+        (here.edit / full).rmdir()
+        cut = analysed(here, spoken, FOX, BOX, CARE)
+        assert [c.take for c in cut.scenes] == ["T02", "T03", "T04"], (full, cut)
+        assert load(here.shots, Shots).edges == [], full
 
 
 def test_choices_of_two_scenes_that_become_one(tmp_path) -> None:

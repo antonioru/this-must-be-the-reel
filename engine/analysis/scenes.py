@@ -23,6 +23,7 @@ takes out the edges that no longer fit, and keeps a backup too.
 from __future__ import annotations
 
 import logging
+import shutil
 from collections.abc import Sequence
 from contextlib import suppress
 from pathlib import Path
@@ -46,7 +47,6 @@ from shared import (
     TakeGroup,
     load,
     now,
-    put,
     read,
     save,
     select,
@@ -195,9 +195,14 @@ def _over(changes: Sequence[Stretch], c: CutScene) -> bool:
     return any(x.start < c.end and c.start < x.end for x in changes)
 
 
-def _beside(path: Path) -> Path:
-    """Where a file of the edit is kept before a new analysis changes it."""
-    return path.with_name(f"{path.stem}.{now().replace(':', '-')}.json")
+def _keep(path: Path) -> Path:
+    """Copy a file of the edit beside it, before a new analysis changes it.
+
+    It stays where it is: when the new one cannot be written, the next analysis finds it.
+    """
+    backup = path.with_name(f"{path.stem}.{now().replace(':', '-')}.json")
+    shutil.copyfile(path, backup)
+    return backup
 
 
 def _drop_edges(reel: Reel, yours: Shots, old: list[CutScene], new: Cut) -> None:
@@ -224,9 +229,7 @@ def _drop_edges(reel: Reel, yours: Shots, old: list[CutScene], new: Cut) -> None
         else:
             stay.append(e)
     if stay != yours.edges:
-        backup = _beside(reel.shots)
-        save(backup, yours)
-        log.warning("shots.json as it was is in %s", backup)
+        log.warning("shots.json as it was is in %s", _keep(reel.shots))
         yours.edges = stay
         save(reel.shots, yours)
 
@@ -279,15 +282,13 @@ def write(
                 break
         lost += len(mine) - len(kept)
         if lost:
-            backup = _beside(path)
-            put(path, backup)
             log.warning(
                 "%d of your %d saved choices no longer fit (the take is no more, or the speed is "
                 "over %sx); the old cut is in %s",
                 lost,
                 lost + len(kept),
                 sc.max_speed,
-                backup,
+                _keep(path),
             )
         elif kept:
             log.info("kept your %d saved choice(s)", len(kept))
