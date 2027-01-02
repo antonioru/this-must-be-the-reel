@@ -75,6 +75,24 @@ test("what the user changes is saved by itself, and taken back in steps", async 
   expect([sent, drawn()]).toEqual([[4, 10], [10, 0, "", null]]);
 });
 
+test("what the server made of it is not taken back, and what was before it only as far as the step says", async () => {
+  const { e, drawn } = open(() => {});
+  e.change(1, "speed");
+  await later();
+  e.restart(10);
+  expect(drawn()).toEqual([10, 0, "", null]);
+  e.change(11, "speed"); // the same slider: another step
+  await later();
+  expect(drawn()).toEqual([11, 1, "Saved", null]);
+  e.restart(20, [5]);
+  e.change(21, "speed");
+  expect(drawn()).toEqual([21, 2, "Saving…", null]);
+  e.undo();
+  expect(drawn()).toEqual([20, 1, "Saving…", null]);
+  e.undo();
+  expect(drawn()).toEqual([5, 0, "Saving…", null]);
+});
+
 test("what cannot be saved stays on the page, and goes with the next change", async () => {
   let wrong = true;
   const sent: number[] = [], { e, drawn } = open(() => {

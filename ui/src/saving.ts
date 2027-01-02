@@ -90,6 +90,12 @@ export class Edits<T> {
     this.step = undefined;
     this.put(back(this.now, was));
   }
+  /** What the server made of it. `before`: what can still be taken back. */
+  restart(now: T, before: T[] = []): void {
+    this.before = before;
+    this.step = undefined;
+    this.show({ now });
+  }
   private put(next: T): void {
     this.show({ now: next, saving: true, error: null });
     this.queue.put();

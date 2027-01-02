@@ -136,9 +136,8 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   /** The server refused some of it: that goes back to what it was, and the rest is saved without it. */
   const refuse = (sent: Doc, e: ApiError) => {
     const was = asSaved.current.doc, { doc, which, why } = refusal(edits.now, sent, was, e.entries ?? [], e.message);
-    edits.before = edits.before.map(h => takeBack(h, was, which));
     edits.refuse(why);
-    edits.show({ now: doc });
+    edits.restart(doc, edits.before.map(h => takeBack(h, was, which)));
   };
   const save = async (): Promise<void> => {
     const sent = edits.now, { c, doc: was } = asSaved.current;
