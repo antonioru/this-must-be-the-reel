@@ -95,9 +95,9 @@ class Spelled(Model):
 class Shots(Model):
     """What you cut out and framed yourself (output/edit/shots.json), over what is planned.
 
-    It is yours or an agent's to write (engine/README.md shows how), or the page's. The
-    analysis and the choice of the takes never change this file, so it outlasts both, and another
-    take in between. with_own_shots applies it.
+    It is yours or an agent's to write (engine/README.md shows how), or the page's. Another take
+    never changes this file, and a new analysis only its edges, whose take can be no more: all else
+    outlasts both. with_own_shots applies it.
     """
 
     schema_version: str = SCHEMA_VERSION
@@ -105,7 +105,7 @@ class Shots(Model):
     # each shows in place of what is planned there; where two overlap, the later one
     shots: list[PlannedShot] = []
     # from where to where a take plays: a scene made longer or shorter at its ends. An edge is the
-    # take's whose planned time it is about (_whose), so it holds when another take was picked in
+    # take's whose planned time it is about (take_of), so it holds when another take was picked in
     # between
     edges: list[Played] = []
     keeps: list[Played] = []  # what plays of the pauses that the plan shortens inside a take

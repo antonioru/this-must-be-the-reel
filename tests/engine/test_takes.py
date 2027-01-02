@@ -30,7 +30,9 @@ from shared import (
     Crop,
     Cut,
     FaceSample,
+    Played,
     Reel,
+    Scenes,
     Shot,
     Shots,
     Source,
@@ -719,6 +721,40 @@ def test_scenes() -> None:
             and not (edit / "cut.json").exists()
         ), aside
         assert Color.model_validate_json((edit / "color.json").read_text()) == house_look()
+
+
+def test_edges_go_with_their_takes(tmp_path) -> None:
+    """A scene was made shorter, and then a sentence that its take says too was put back in the
+    script. The old end would cut that sentence off. The ends of the other takes stay.
+    """
+    fox, care = "The quick brown fox jumps over the lazy dog.", "It really does not care at all."
+    box = "Pack my box with five dozen liquor jugs."
+    here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
+
+    def write(*script: str) -> Cut:
+        spoken = [(f"{fox} {care}", 0.0), (box, 12.0), (box, 20.0)]
+        a, det, env = detect("# Test\n\n" + "\n\n".join(script), spoken)
+        rank_takes.rank(det.groups, det.takes, Settings().scoring)
+        scenes.write(a, [], env, FramingSettings(), here)
+        return load(here.cut, Cut)
+
+    write(fox, box)
+    (first,), boxes = (s.takes for s in load(here.scenes, Scenes).scenes)
+    shorter, *longer = (
+        Played(start=t.shots[0].start, end=t.shots[-1].end + more)
+        for t, more in ((first, -0.4), *((t, 0.4) for t in boxes))
+    )
+    save(here.shots, Shots(edges=[shorter, *longer]))
+    cut = write(fox, care, box)
+    heard = [" ".join(w.text for w in c.words) for c in with_own_shots(cut, here.shots).scenes]
+    assert heard == [f"{fox} {care}", box]
+    # also that of the take which does not play now, and what was there is kept aside
+    assert len(longer) == 2 and load(here.shots, Shots).edges == longer
+    (aside,) = here.edit.glob("shots.*.json")
+    assert load(aside, Shots).edges == [shorter, *longer]
+    here.shots.write_text("{")  # unreadable: it does not stop the analysis, and stays as it is
+    write(fox, box)
+    assert here.shots.read_text() == "{"
 
 
 def test_pick_says_most() -> None:

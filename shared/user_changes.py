@@ -166,7 +166,7 @@ def _calm(
     return out
 
 
-def _whose(takes: Sequence[CutScene | SceneTake], e: Played) -> CutScene | SceneTake | None:
+def take_of(takes: Sequence[CutScene | SceneTake], e: Played) -> CutScene | SceneTake | None:
     """The take that an edge is about: the one it covers most of.
 
     It covers no less than half of either.
@@ -296,7 +296,7 @@ def with_own_shots[P: Cut | Scenes](plan: P, shots: Path) -> P:
                 for c in (c for s in t.shots for c in (s.crop, s.crop_end) if c):
                     inside(c)
     # found before any is moved; None: its scene plays another take
-    edges = [(e, _whose(takes, e)) for e in yours.edges]
+    edges = [(e, take_of(takes, e)) for e in yours.edges]
     keeps = [
         (k, t)
         for k in yours.keeps

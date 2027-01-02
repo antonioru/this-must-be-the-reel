@@ -423,7 +423,8 @@ against them.
   the speed is within the limit.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
-  `shots.json`, which it leaves alone.
+  `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again when its take is
+  no more, for example because a sentence was put back in the script. The file as it was is kept as `shots.<time>.json`.
 - If a pick or speed no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
   back to automatic.
 - A new recording starts a new edit: the previous recording's whole edit is set aside as
@@ -432,8 +433,8 @@ against them.
 ### Your own cuts
 
 The pauses are shortened for you. To leave out anything else (a sentence, an aside, a pause you find too long), add its
-stretch of the recording to `cuts` in `output/edit/shots.json`. The page's Scenes step writes that file, or you do, or an AI agent;
-a new analysis and another take never change it.
+stretch of the recording to `cuts` in `output/edit/shots.json`. The page's Scenes step writes that file, or you do, or an AI agent.
+Another take never changes it, and a new analysis only its `edges` (below).
 
 ```json
 {
@@ -454,7 +455,8 @@ a new analysis and another take never change it.
 Three more fields of the same file say more of what is planned, or less:
 
 - `edges`: from where to where a take plays, `{"start": 12.1, "end": 18.4}`, to make a scene longer or shorter at its ends. An edge is
-  about the take whose planned time it shares. `words` are what is said in the time that it adds; the page fills them in.
+  about the take whose planned time it shares, and goes when a new analysis no longer has that take. `words` are what is said in the
+  time that it adds; the page fills them in.
 - `keeps`: stretches that play although the plan leaves them out: part of a pause inside a take.
 - `smoothness`: `{"closeups": 1, "zooms": 1, "pauses": 0}`, how calm the whole reel is: how much closer the closer shots come (0: all of a
   take as wide as its widest), how far the slow zooms go (0: none), and the seconds that each shortened pause keeps more, or less.
@@ -861,7 +863,7 @@ with the script's word, so that it is captioned as the transcription heard it. G
   and the punctuation around them, which stays ("eyes lop," becomes "AI slop,"). So give enough words that only what you
   mean reads so.
 - As many words as before keep their times; more or fewer share the time of all, by their length.
-- Like the rest of `shots.json`, a new analysis and another take never change it, and everything that reads the edit reads it
+- A new analysis and another take never change it, and everything that reads the edit reads it
   through it (`with_own_shots`). Where a later analysis pairs the words by itself, the entry finds nothing and does nothing.
 - Told in the conversation, Claude does whichever of the two fits: "the caption says eyes lop, it should say AI slop".
 
