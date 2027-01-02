@@ -78,6 +78,8 @@ _EVERYDAY = {
         "comunque magari oppure mentre".split()
     ),
 }
+# The words for "not" that are as short as "the" (minor): without one, a sentence says the opposite
+NOT = frozenset("not no non ne ni pas nao nem nie nu ei nav не ни нет ні δεν μην".split())
 # Sounds of somebody who thinks. For the other languages only those that are a word in none of
 # them: "um" is Portuguese for "a", "er" is German for "he"
 _FILLERS = {

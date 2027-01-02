@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import groupby
 
-from engine.language import minor
+from engine.language import NOT, minor
 from shared import Candidate, Script, Take, TakeGroup
 
 from .attempts import LEAD_IN_MAX_WORDS
@@ -138,11 +138,13 @@ def skipped(script: Script, spoken: set[int], said: set[int]) -> set[int]:
 
     spoken: what is said in any of them. said: what this one says. A small word by itself does not
     count: the recognition drops a "the" now and then. What a speaker leaves out is a word that
-    says something, or several in a row.
+    says something, a "not", or several in a row.
     """
     gone = spoken - said
     return {
-        place for place in gone if not minor(script.tokens[place]) or {place - 1, place + 1} & gone
+        place
+        for place in gone
+        if not minor(word := script.tokens[place]) or word in NOT or {place - 1, place + 1} & gone
     }
 
 

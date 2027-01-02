@@ -354,8 +354,8 @@ paragraphs, or half a sentence recorded on its own (a take group in `analysis.js
 - False starts and attempts abandoned partway are **left out**, each with its reason. They are
   kept, so they can still be picked.
 - The **automatic pick** is the usable take that leaves out the fewest words that another take says, and of several such
-  takes the top-ranked: what was said goes before a better picture or sound. A small word by itself ("the") does not
-  count, as the recognition drops one now and then. What a take says twice, as it goes back in itself, counts as left out
+  takes the top-ranked: what was said goes before a better picture or sound. A small word by itself ("the", but not "not") does
+  not count, as the recognition drops one now and then. What a take says twice, as it goes back in itself, counts as left out
   too, but for as much as the top-ranked take says twice. More words that are in no script ("sorry, let me see") than in the
   top-ranked take count as one word left out.
 
@@ -949,7 +949,7 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
      its first passage. Words that the take goes back for over the edge of a passage count once.
    - One take plays for a passage. So what no take says whole, though several together do (sentences 1 and 2, then
      2 and 3), is divided between its sentences: into as few passages as can be, each with a take that leaves out no
-     more of it than any other. A small word by itself ("the") does not count: the recognition drops one now and then.
+     more of it than any other. A small word by itself ("the", but not "not") does not count: the recognition drops one now and then.
 9. **boundary confidence** (`boundaries.py`): a noisy-OR of the evidence: pause vs the take gap, restart distance,
    isolated remark, camera cut in the gap, and face shift. A decision below `review_below` (0.6)
    is flagged for review.

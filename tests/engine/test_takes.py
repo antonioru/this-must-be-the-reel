@@ -788,14 +788,16 @@ def test_pick_says_most() -> None:
     """
     fox = "The quick brown fox jumps over the lazy dog."
     box = "Pack my box with five dozen liquor jugs."
-    whole = f"{fox} They agree. {box}"
+    whole = f"{fox} They do not agree. {box}"
     no_the, no_lazy = whole.replace("the ", ""), whole.replace("lazy ", "")
-    slow = [(fox, 0.0), (f"They agree. {box}", 4.9)]
-    back = [(fox[:-5], 0.0), (f"over the lazy dog. They agree. {box}", 4.0)]  # in itself
+    slow = [(fox, 0.0), (f"They do not agree. {box}", 4.9)]
+    back = [(fox[:-5], 0.0), (f"over the lazy dog. They do not agree. {box}", 4.0)]  # in itself
     for spoken, want in (
         ([*slow, (f"{fox} {box}", 20.0)], whole),
         # the recognition drops a small word now and then: the better one stays
         ([*slow, (no_the, 20.0)], no_the),
+        # without "not", it says the opposite
+        ([*slow, (whole.replace("not ", ""), 20.0)], whole),
         # and it stays for one word less than the other one says twice
         ([*back, (no_lazy, 20.0)], no_lazy),
         # or for one word, where the other one says something between that is in no script
