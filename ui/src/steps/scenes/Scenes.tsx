@@ -7,7 +7,7 @@ import { useHands } from "../../claude";
 import { statusOf, useEdits } from "../../saving";
 import { said } from "../creative/doc";
 import { length, reelAt } from "../../preview/player";
-import { busy, ended, failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
+import { busy, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
@@ -15,6 +15,7 @@ import {
   apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, saveChanged, snapshot, soundBody, speedOf, stillShown,
   takesOf, type Edit, type Film, type Part,
 } from "./edit";
+import { remake } from "./remake";
 import { plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
@@ -70,18 +71,17 @@ function Editor({ first, written }: { first: Film; written: string }) {
   // ---------- changing, and saving by itself ----------
 
   /** Puts other scenes on the page. Nothing is taken back then: the takes may be numbered anew. */
-  const show = (film: Film) => {
+  const show = (film: Film, text: string) => {
     latest.current = { S: film.S, saved: snapshot(film.edit) };
     flushSync(() => { // what plays next is of these
       setS(film.S);
       edits.restart(film.edit);
     });
+    setScript(text);
   };
   /** The scenes as they are now: asked before a take is saved by its number. */
   const fresh = async (): Promise<Takes> => stillShown(latest.current.S, await api.scenes(slug), async () => {
-    const [film, text] = await filmOf(slug);
-    show(film);
-    setScript(text);
+    show(...await filmOf(slug));
     setOpen(null); // by its number it can be another scene now
     edits.queue.put(); // finds nothing left to save: then nobody is asked before the page closes
   });
@@ -122,34 +122,18 @@ function Editor({ first, written }: { first: Film; written: string }) {
     if (wrong || !words.length) return wrong;
     return rewrite("Correcting the captions…", text => words.reduce((t, w) => respelled(t, w.wrong, w.right), text));
   };
-  /** Changes the script, as on the first page, and stays until the scenes are worked out again by it. `says`: what it
-   *  is at. */
+  /** Changes the script, and stays until the scenes are worked out again by it. `says`: what it is at. */
   const rewrite = async (says: string, change: (script: string) => string): Promise<string | null> => {
     setAgain(says);
     try {
       const unsaved = await edits.told(() => {});
       if (unsaved) return unsaved;
-      const was = await api.script(slug).then(plain), now = change(was);
-      // when the last analysis did not get to its end, it can be right already, and the scenes are not
-      if (now === script && !over((await api.jobs(slug)).jobs.analyze)) return "That word is not in what is said.";
-      await api.saveScript(slug, now);
-      let job = await api.start(slug, "analyze").catch(async e => {
-        await api.saveScript(slug, was); // it stays the one that the scenes are made by
-        throw e;
-      });
-      refresh();
-      job = await ended(slug, job);
-      refresh();
-      if (job.error?.startsWith(NO_MODELS)) { go(stagePath(slug, "analysis")); return null; } // a tool is missing: the first step fetches it, and comes back by itself
-      show(await load(slug));
-      if (job.state !== "done") {
-        await api.saveScript(slug, was);
-        return failure(job) || "It was stopped.";
-      }
-      setScript(now);
-      return null;
+      const is = await remake(slug, script, change, refresh);
+      if (is) show(is.film, is.script);
+      else go(stagePath(slug, "analysis")); // a tool is missing: the first step fetches it, and comes back by itself
+      return is?.wrong ?? null;
     } catch (e) {
-      return (e as ApiError).message;
+      return (e as Error).message;
     } finally {
       setAgain(null);
     }
