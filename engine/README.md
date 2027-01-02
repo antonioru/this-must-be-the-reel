@@ -242,7 +242,7 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
    paragraph. In full is with 85% of the different words that any other attempt has, in a line of up to 7 words with all but one
    (not the one at the end), and with few of them twice.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
-   that mostly repeats itself, or beside lines that two other attempts say without them. So are words that come back between
+   that mostly repeats itself, or beside a longer line that two other attempts say without them. So are words that come back between
    other lines than before ("This one was pretty good."), all of them longer, when another line has come and gone in the meantime:
    who says the video or a part of it once more may come to a line after another one, but goes on as before.
 5. Each line stands in the script or in the list of what was left out, with each of its words. So the list has the remarks, and

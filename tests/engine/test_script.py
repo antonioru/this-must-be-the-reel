@@ -227,17 +227,18 @@ def test_make_left_out() -> None:
 
 @pytest.mark.parametrize(("name", "most"), [("en", 15), ("it", 10)])
 def test_make_longest_remark(monkeypatch, name: str, most: int) -> None:
-    """Where most is said again, what is said only once is a remark, by itself or beside a line
-    that two others say without it: up to so many words.
+    """Where most is said again, what is said only once is a remark, by itself or beside a longer
+    line that two others say without it: up to so many words.
     """
     monkeypatch.setattr(language, "current", name)
     roof = "It does not mind the heat and it purrs when it rains on the old roof".split()
+    flour = "Every day at six she takes the flour up to the top and counts each sack of it twice."
     for n in (most, most + 1):
         it = " ".join(roof[:n]) + "."
         its = [it] if n > most else []
         for said, want in (
             ([BREAD, BREAD, SONG, SONG, it], [BREAD, SONG, *its]),
-            ([BREAD, BREAD, SONG, SONG, f"{it} {SONG}"], [BREAD, " ".join([*its, SONG])]),
+            ([BREAD, BREAD, flour, flour, f"{it} {flour}"], [BREAD, " ".join([*its, flour])]),
         ):
             md = write_script.make(apart(*said), 1.5)
             assert passages(md) == want, md
@@ -349,13 +350,15 @@ def test_make_broken_off() -> None:
 
 def test_make_one_breath() -> None:
     """A line that comes back in one breath makes no remarks of the sentences beside it. Nor does
-    one that only one other attempt says.
+    one that only one other attempt says, or a short one that somebody always adds.
     """
     back, more = "It smells so good.", f"There is more to it. {BREAD}"
     md = write_script.make(spoken((f"{back} {BREAD} {back} {SONG} {back} {CAT}", 0)), 1.5)
     assert "Left out" not in md and all(said in md for said in (BREAD, SONG, CAT)), md
     md = write_script.make(spoken((CAT, 0), (CAT, 10), (BREAD, 20), (more, 30)), 1.5)
     assert passages(md) == [CAT, more], md
+    md = write_script.make(apart(*(f"{said} And that's it." for said in (CAT, BREAD, SONG))), 1.5)
+    assert "Left out" not in md, md
 
 
 def test_make_first_word_missed() -> None:

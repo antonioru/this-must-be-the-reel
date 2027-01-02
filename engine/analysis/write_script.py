@@ -200,9 +200,11 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
     )
 
     def tries(line: int, p: _Piece) -> int:
-        """How often a line was tried in other breaths than that of this piece."""
+        """How often a line longer than this piece was tried, in other breaths than the piece."""
         return sum(
-            line in a.lines and p.utterance not in {q.utterance for q in a.pieces}
+            longest[line] > len(p.tokens)
+            and line in a.lines
+            and p.utterance not in {q.utterance for q in a.pieces}
             for a in attempts
         )
 
@@ -211,7 +213,7 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
             if a.size <= SHORT or mostly and a.size <= most:
                 out |= a.lines
             continue
-        # beside a line that at least two other attempts say without it
+        # beside a longer line that at least two other attempts say without it
         for k, p in enumerate(a.pieces):
             if p.line in again or len(p.tokens) > most:
                 continue
