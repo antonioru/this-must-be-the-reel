@@ -1,6 +1,6 @@
 """The library: the logos, memes and sounds that the user keeps for all their reels.
 
-What there is and who uses it, a new file, and what the user says of a sound's licence (C8 and C9
+What there is and who uses it, a new file, and what the user says of a sound's licence (C9 and C10
 of docs/contracts.md).
 """
 

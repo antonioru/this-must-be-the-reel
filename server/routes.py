@@ -6,9 +6,9 @@ reel-ui --analysis output/analysis --edit output/edit
     For one edit ("single mode"): its scenes and its 4K export.
 
 The page is what `pnpm build` makes of ui/, in dist/. All else is JSON under /api/ (ROUTES;
-the formats are in docs/contracts.md, C10). A reel's analysis is only read: scenes.json,
-and voice.wav for the sound's level. The takes go out with your own shots (the edit's shots.json)
-in them, as the reel shows them (shared.with_own_shots).
+docs/contracts.md, C10, says what each does, and ui/src/types.ts has the formats). A reel's
+analysis is only read: scenes.json, and voice.wav for the sound's level. The takes go out with
+your own shots (the edit's shots.json) in them, as the reel shows them (shared.with_own_shots).
 
 Of the edit the server saves the picks to cut.json (with the picked takes' shots, checked by
 shared.select), what the user cut, put back and framed to shots.json, the colour correction and

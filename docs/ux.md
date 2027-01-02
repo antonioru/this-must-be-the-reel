@@ -2,7 +2,7 @@
 
 For whoever works on the page. The people who use it talk to a camera and want to post it: they have never edited a video, and know
 nothing of what runs underneath. This file owns the flow, the words on the screens and the error texts; [design.md](design.md) owns the
-look, [contracts.md](contracts.md) the routes and the formats.
+look, [contracts.md](contracts.md) the files, the commands and the routes.
 
 ## The rules
 

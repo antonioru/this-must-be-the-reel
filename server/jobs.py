@@ -182,7 +182,7 @@ def _write(fd: int, held: dict) -> None:
 
 
 def running() -> dict | None:
-    """The job that runs on this computer (Running of C10), whichever server started it."""
+    """The job that runs on this computer (Running of C6), whichever server started it."""
     held = _held()
     return held and {k: held[k] for k in ("project", "name", "kind", "started")}
 
