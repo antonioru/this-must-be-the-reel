@@ -504,7 +504,8 @@ def beep(f: Path) -> bytes:
     return f.read_bytes()
 
 
-def test_library() -> None:
+def test_library_names() -> None:
+    """What the library has, and the names that new files get there."""
     with studio() as (d, p, call):
         (p / "analysis").mkdir()
         (p / "analysis/sounds.json").write_text(
@@ -526,10 +527,7 @@ def test_library() -> None:
             and "seconds" not in got["ding.wav"]
         )
         lib, png = d / "library", b"\x89PNG\r\n\x1a\n rest"
-
-        def send(kind: str, name: str, data: bytes) -> tuple[int, bytes]:
-            return call(f"/api/library/{kind}?name={name}", "POST", data)
-
+        send = lambda kind, name, data: call(f"/api/library/{kind}?name={name}", "POST", data)
         new = like("library-file", send("logos", "Tide%20mark%C3%A9.SVG", SVG.encode()))
         assert new == {"kind": "logos", "file": "Tide-marke.svg", "used_in": []}, new
         assert (lib / "logos/Tide-marke.svg").read_text() == SVG
@@ -561,7 +559,6 @@ def test_library() -> None:
                 and (lib / kind / file).read_bytes() == data
             ), (name, file)
         (lib / "logos/mine.svg").mkdir()
-        (lib / "logos/yours.svg").mkdir()
         link(lib / "logos/gone.svg", d / "nowhere")
         # a folder or a link is not in the page's list: nothing goes over it either (Windows goes
         # through a link that leads nowhere)
@@ -570,9 +567,19 @@ def test_library() -> None:
                 like("library-file", send("logos", f"{name}.svg", SVG.encode()))["file"]
                 == f"{name}-2.svg"
             )
+
+
+def test_library_refuses() -> None:
+    """Nothing is left of a file that it does not take."""
+    with studio() as (d, _, call):
+        lib, png = d / "library", b"\x89PNG\r\n\x1a\n rest"
+        send = lambda kind, name, data: call(f"/api/library/{kind}?name={name}", "POST", data)
+        beep(d / "beep.wav")  # the playlists lead to it
+        (lib / "logos/yours.svg").mkdir()
         locked = iter(())
 
-        # there a new file is forbidden in a locked folder, and also where a folder has its name
+        # on Windows, a new file is forbidden in a locked folder, and also where a folder has its
+        # name
         def windows(f, mode="r", *more):
             if mode == "xb" and (next(locked, False) or Path(f).is_dir()):
                 raise PermissionError(13, "Permission denied", str(f))
@@ -629,6 +636,11 @@ def test_library() -> None:
         )
         assert contents(d) == was, "a refused file left something"
 
+
+def test_licences() -> None:
+    """What the user says of a sound, which is kept beside the reels."""
+    with studio() as (d, p, call):
+
         def licence(file: str, **body) -> tuple[int, bytes]:
             return call(f"/api/library/sfx/{file}/credit", "PUT", body)
 
@@ -660,7 +672,7 @@ def test_library() -> None:
             licence("pop.wav", licence="own", text="")[0] == 500
             and (d / "projects/credits.json").read_text() == "{broken"
         )
-        assert "credits.json" not in str(list(lib.rglob("*")))
+        assert "credits.json" not in str(list((d / "library").rglob("*")))
 
 
 def captions_md(d: Path) -> str:
