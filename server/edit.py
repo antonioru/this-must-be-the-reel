@@ -18,6 +18,7 @@ from shared import (
     CaptionWord,
     Cut,
     Model,
+    NothingLeftError,
     Scenes,
     Shots,
     Sound,
@@ -103,13 +104,11 @@ def save_shots(place: Place, new: Shots) -> Shots:
         save(tried := Path(d) / "shots.json", new)
         for plan in plans:
             try:
-                plan = with_own_shots(plan, tried)
+                with_own_shots(plan, tried)
+            except NothingLeftError:
+                raise RequestError(400, "nothing_left") from None
             except ValueError as e:
-                raise RequestError(
-                    400,
-                    "nothing_left" if "leave nothing" in str(e) else "invalid",
-                    None if "leave nothing" in str(e) else str(e),
-                ) from None
+                raise RequestError(400, "invalid", str(e)) from None
     return put(place.shots, new)
 
 

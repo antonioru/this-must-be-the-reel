@@ -102,4 +102,4 @@ from .scenes import (
 )
 from .sfx import SoundEffect, SoundEffects
 from .sound import Sound, sound_filters
-from .user_changes import respelled, with_own_shots
+from .user_changes import NothingLeftError, respelled, with_own_shots

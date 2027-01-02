@@ -15,6 +15,7 @@ from shared import (
     Color,
     Crop,
     Cut,
+    NothingLeftError,
     PlannedShot,
     Played,
     Scene,
@@ -350,7 +351,7 @@ def test_own_cuts(caplog) -> None:
     assert played((13.2, 13.8))[0] == plan and caplog.messages[0].startswith(
         "shots.json, cuts.0: nothing plays 13.20-13.80"
     ), caplog.text
-    with pytest.raises(ValueError, match="leave nothing to play"):
+    with pytest.raises(NothingLeftError):
         played((0, 1000))
     with pytest.raises(ValueError, match="(?s)cuts.0.*end"):
         played((12, 12))
