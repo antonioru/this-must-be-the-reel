@@ -95,6 +95,7 @@ The scenes in their order, beside the video, which stays while they move (in one
 | something else is running | the button waits, with what for; one thing at a time runs on the computer |
 | it failed, or was cut off | the sentence from the table below, and Try again; what was there before stays |
 | a sentence that is put back fits no scene | it says so, and that Claude in the chat can make the scene next to it longer |
+| the scenes were worked out again since the step Scenes was opened, in another window or by a command | the next change, or Next, shows the new ones and says so. What the user cut stays where it still fits, a take or a speed that they chose just then does not. Undo starts over |
 | a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
 | one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |

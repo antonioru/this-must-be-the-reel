@@ -12,8 +12,8 @@ import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
 import {
-  apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, saveChanged, snapshot, soundBody, speedOf, takesOf,
-  type Edit, type Film, type Part,
+  apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, saveChanged, snapshot, soundBody, speedOf, stillShown,
+  takesOf, type Edit, type Film, type Part,
 } from "./edit";
 import { plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
@@ -26,6 +26,10 @@ import { Slider } from "../../components/Slider";
 import { Viewer, type Handle, type Now } from "../../components/Viewer";
 import { Notice, Opening, Wizard } from "../../components/Wizard";
 
+/** The film, and the script that its scenes are made by. */
+const filmOf = (slug: string): Promise<[Film, string]> =>
+  Promise.all([load(slug), api.script(slug).then(plain)]);
+
 /** Step 2: which take of each scene plays, where it is cut, how fast it is, the colour and the smoothness. */
 export function Scenes() {
   const { slug, detail } = useReel(), [film, setFilm] = useState<[Film, string] | null>(null);
@@ -37,7 +41,7 @@ export function Scenes() {
       // leads back here
       const { jobs } = await api.jobs(slug);
       if (jobs.analyze.state === "running") return go(stagePath(slug, "analysis"), { replace: true });
-      setFilm(await Promise.all([load(slug), api.script(slug).then(plain)]));
+      setFilm(await filmOf(slug));
     } catch (e) {
       setError((e as ApiError).message);
     }
@@ -65,13 +69,32 @@ function Editor({ first, written }: { first: Film; written: string }) {
 
   // ---------- changing, and saving by itself ----------
 
+  /** Puts other scenes on the page. Nothing is taken back then: the takes may be numbered anew. */
+  const show = (film: Film) => {
+    latest.current = { S: film.S, saved: snapshot(film.edit) };
+    flushSync(() => { // what plays next is of these
+      setS(film.S);
+      edits.restart(film.edit);
+    });
+  };
+  /** The scenes as they are now: asked before a take is saved by its number. */
+  const fresh = async (): Promise<Takes> => stillShown(latest.current.S, await api.scenes(slug), async () => {
+    const [film, text] = await filmOf(slug);
+    show(film);
+    setScript(text);
+    setOpen(null); // by its number it can be another scene now
+    edits.queue.put(); // finds nothing left to save: then nobody is asked before the page closes
+  });
   const send: Record<Part, (e: Edit) => Promise<unknown>> = {
     shots: async e => {
       await api.saveShots(slug, e.shots);
-      const S = latest.current.S = await api.scenes(slug); // the server works out how the takes now play
+      const S = latest.current.S = await fresh(); // the server works out how the takes now play
       flushSync(() => setS(S));
     },
-    cut: e => api.saveCut(slug, { ...cutBody(e), draft: true }),
+    cut: async e => {
+      await fresh();
+      await api.saveCut(slug, { ...cutBody(e), draft: true });
+    },
     color: e => api.saveColor(slug, e.color),
     sound: e => api.saveSound(slug, soundBody(e, latest.current.S.sound)),
   };
@@ -118,12 +141,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
       job = await ended(slug, job);
       refresh();
       if (job.error?.startsWith(NO_MODELS)) { go(stagePath(slug, "analysis")); return null; } // a tool is missing: the first step fetches it, and comes back by itself
-      const film = await load(slug);
-      latest.current = { S: film.S, saved: snapshot(film.edit) };
-      flushSync(() => { // what plays next is of these
-        setS(film.S);
-        edits.restart(film.edit); // nothing is taken back: the takes may be numbered anew
-      });
+      show(await load(slug));
       if (job.state !== "done") {
         await api.saveScript(slug, was);
         return failure(job) || "It was stopped.";
@@ -139,7 +157,9 @@ function Editor({ first, written }: { first: Film; written: string }) {
 
   const next = async () => {
     if (!await edits.queue.flush()) return;
+    if (latest.current.S.generated_at !== S.generated_at) return; // a save opened others: they are still to be seen
     try {
+      await fresh();
       await api.saveCut(slug, cutBody(edits.now)); // the user's yes to the scenes
       await reload();
       setGuard(null);

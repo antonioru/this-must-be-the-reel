@@ -138,6 +138,15 @@ export async function saveChanged(
     }
   }
 }
+/** The scenes as they are `now`, while they are the ones `shown`. Others were worked out again since, in another window
+ *  or by a command, and can have their takes numbered anew. Nothing more is saved by the old numbers then: `reopen`
+ *  shows the new ones, and what this throws says so. */
+export async function stillShown(shown: Scenes, now: Scenes, reopen: () => Promise<void>): Promise<Scenes> {
+  if (now.generated_at === shown.generated_at) return now;
+  await reopen();
+  throw new Error("The scenes were worked out again since you opened them. "
+    + "These are the new ones: look whether your last change is still there.");
+}
 export const cutBody = ({ picks, speeds }: Edit): CutSave => ({ picks, speeds });
 /** The sound is by auto when it is the proposal as it is, which a new analysis may replace. */
 export const soundBody = ({ sound }: Edit, proposal: Sound): Sound => {

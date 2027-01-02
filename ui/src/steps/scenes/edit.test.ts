@@ -7,7 +7,7 @@ import { cropAt } from "../../preview/zoom";
 import { ApiError } from "../../api";
 import type { Cut, PlannedShot, Scenes, Shots } from "../../types";
 import {
-  apply, auto, choices, chosen, clipsOf, editList, leave, nudge, saveChanged, snapshot, soundBody, speedOf,
+  apply, auto, choices, chosen, clipsOf, editList, leave, nudge, saveChanged, snapshot, soundBody, speedOf, stillShown,
   type Edit, type Part,
 } from "./edit";
 
@@ -124,6 +124,18 @@ test("only what changed is saved; shots that cannot be made go back, and the res
   expect([sent, back.length]).toEqual([["shots", "cut"], 1]);
   says = {};
   expect(await save(made(4))).toEqual(["cut", "color", "sound"]); // the shots are saved already
+});
+
+test("scenes that were worked out again since: the page shows those, and says so", async () => {
+  let opened = 0;
+  const mine = { ...S, scenes: [] }, others = { ...S, generated_at: "2030-01-01T00:00:00+00:00" };
+  const open = async () => { opened += 1; };
+  expect(await stillShown(S, mine, open)).toBe(mine); // the same analysis, with what the user cut in it
+  expect(opened).toBe(0);
+  await expect(stillShown(S, others, open)).rejects.toThrow("worked out again");
+  expect(opened).toBe(1);
+  const silent = async () => { throw new Error("No answer."); };
+  await expect(stillShown(S, others, silent)).rejects.toThrow("No answer."); // they do not show yet, so it says that
 });
 
 test("the clips that play", () => {
