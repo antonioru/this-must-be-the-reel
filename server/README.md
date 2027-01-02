@@ -147,10 +147,11 @@ second server, or the next one after a crash, never runs two. Another start is r
 ```
 server/
   __main__.py        command line (`reel-ui`)
-  routes.py          HTTP: who may ask, the routes, the page's files, the scenes and the edit, video with byte ranges
+  routes.py          HTTP: who may ask, the routes, the page's files, video with byte ranges
   errors.py          what it says when something cannot be done: `RequestError`, and its sentences
   reel_folder.py     a reel as the server knows it (`Place`)
   projects.py        the reels: the list, how each step stands, uploads, the script, a new reel
+  edit.py            the edit: the takes, what the user cut and framed, the colour and the sound, checked and saved
   jobs.py            the engine's commands in the background
   claude.py          between the page and the Claude of the conversation: what each wants of the other
   tell.py            `start.sh … tell WORD`, Claude's command: it asks the running server

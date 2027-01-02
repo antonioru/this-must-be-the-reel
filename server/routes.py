@@ -10,8 +10,8 @@ docs/contracts.md, C10, says what each does, and ui/src/types.ts has the formats
 analysis is only read: scenes.json, and voice.wav for the sound's level. The takes go out with
 your own shots (the edit's shots.json) in them, as the reel shows them (shared.with_own_shots).
 
-Of the edit the server saves the picks to cut.json (with the picked takes' shots, checked by
-shared.select), what the user cut, put back and framed to shots.json, the colour correction and
+Of the edit the server saves (edit.py) the picks to cut.json (with the picked takes' shots, checked
+by shared.select), what the user cut, put back and framed to shots.json, the colour correction and
 skin smoothing to color.json and the sound to sound.json. What they write to Claude, in the
 conversation that opened the page, comes here as changes for the page to make (claude.py).
 
@@ -31,7 +31,6 @@ import logging
 import re
 import signal
 import subprocess
-import tempfile
 import webbrowser
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,31 +44,23 @@ from pydantic import BaseModel, ConfigDict
 from shared import (
     ROOT,
     SKIN_BLUR,
-    CaptionWord,
     Color,
     Cover,
-    Cut,
     Language,
-    Model,
-    Scenes,
     Shots,
     Sound,
     color_tables,
     house_look,
     input_dir,
     library_dir,
-    load,
     os_differences,
     projects_dir,
-    save,
-    select,
     skin_tables,
-    sound_filters,
     understands,
     with_own_shots,
 )
 
-from . import claude, cover, exports, files, ideas, jobs, library, projects, tell
+from . import claude, cover, edit, exports, files, ideas, jobs, library, projects, tell
 from .errors import FULL, TEXT, RequestError
 from .reel_folder import Place
 
@@ -112,15 +103,6 @@ FONT = (
 )
 
 
-class SaveRequest(BaseModel):
-    """The takes that the user picked."""
-
-    model_config = ConfigDict(extra="forbid")
-    picks: dict[str, str]  # scene id -> take id
-    speeds: dict[str, float] = {}  # scene id -> speed, where the user set one
-    draft: bool = False  # kept as the user goes, before they say that the scenes are good
-
-
 class ScriptRequest(BaseModel):
     """The script, as the user wrote or confirmed it."""
 
@@ -143,25 +125,6 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
     if not m[1]:  # suffix: the last n bytes
         return max(0, size - int(m[2])), size - 1
     return int(m[1]), min(int(m[2]), size - 1) if m[2] else size - 1
-
-
-def level(wav: Path, af: str) -> float:
-    """The integrated loudness (LUFS, EBU R128) of the mono `wav` through the ffmpeg filters `af`.
-
-    On both channels, as in the reel.
-    """
-    r = subprocess.run(
-        [
-            *("ffmpeg", "-nostats", "-i", str(wav)),
-            *("-af", f"pan=stereo|c0=c0|c1=c0,{af},ebur128=framelog=quiet", "-f", "null", "-"),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
-    if r.returncode or not found:
-        raise ValueError(f"ffmpeg could not measure {wav.name}: {r.stderr.strip()[-300:]}")
-    return float(found[-1])
 
 
 def kept_out(e: OSError) -> RequestError:
@@ -443,16 +406,11 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- the scenes: what the analysis offers, and the edit ----------
 
-    def _scenes(self) -> Scenes:
-        if not self.place.scenes.exists():
-            raise RequestError(409, "not_analysed")
-        return load(self.place.scenes, Scenes)
-
     def get_scenes(self) -> None:
         """Every scene with its takes, with the user's own shots in them."""
-        sc = self._scenes()
+        scenes = edit.scenes(self.place)
         if self.place.shots.exists():
-            return self.json(with_own_shots(sc, self.place.shots))
+            return self.json(with_own_shots(scenes, self.place.shots))
         self.json(self.place.scenes.read_bytes())
 
     def get_cut(self) -> None:
@@ -463,55 +421,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def put_cut(self) -> None:
         """Save which take of each scene plays, and how fast."""
-        req = self.model(SaveRequest)
-        cut = select(self._scenes(), req.picks, req.speeds)
-        try:
-            was = load(self.place.cut, Cut)
-        except (FileNotFoundError, ValueError):  # none yet, or one of another version
-            was = None
-        if was and was.model_copy(update={"saved_at": cut.saved_at}) == cut:
-            cut = was  # the same cut stays as it was saved: what was checked on it still holds
-        else:
-            save(self.place.cut, cut)
-            log.info(
-                "cut saved: %s", ", ".join(f"{c.scene}={c.take}@{c.speed}x" for c in cut.scenes)
-            )
-        if not req.draft:
-            projects.scenes_saved(self.place)
-        self.json(cut)
+        self.json(edit.save_cut(self.place, self.model(edit.SaveRequest)))
 
     def get_shots(self) -> None:
         """What the user cut and framed themself, as saved."""
-        self.json(self._saved(self.place.shots, Shots) or Shots())
+        self.json(edit.saved(self.place.shots, Shots) or Shots())
 
     def put_shots(self) -> None:
-        """What the user cut, put back and framed.
-
-        What is said in the time that it adds is filled in here, from the transcript.
-        """
-        new, sc, f = self.model(Shots), self._scenes(), self.place.transcript
-        said = json.loads(f.read_text())["data"]["words"] if f.exists() else []
-        for p in new.edges:
-            p.words = [
-                CaptionWord(text=w["text"], start=w["start"], end=w["end"])
-                for w in said
-                if p.start <= (w["start"] + w["end"]) / 2 < p.end
-            ]
-        plans: list[Scenes | Cut] = [sc]
-        if self.place.cut.exists():
-            plans.append(load(self.place.cut, Cut))
-        with tempfile.TemporaryDirectory() as d:  # a mistake is found before it is saved
-            save(tried := Path(d) / "shots.json", new)
-            for plan in plans:
-                try:
-                    plan = with_own_shots(plan, tried)
-                except ValueError as e:
-                    raise RequestError(
-                        400,
-                        "nothing_left" if "leave nothing" in str(e) else "invalid",
-                        None if "leave nothing" in str(e) else str(e),
-                    ) from None
-        self._put(self.place.shots, new)
+        """Save what the user cut, put back and framed."""
+        self.json(edit.save_shots(self.place, self.model(Shots)))
 
     def get_frame(self) -> None:
         """?at=12.4: a small picture of the recording at that second."""
@@ -526,45 +444,25 @@ class Handler(BaseHTTPRequestHandler):
             Cache_Control="max-age=86400",
         )
 
-    def _saved[M: Model](self, f: Path, kind: type[M]) -> M | None:
-        try:
-            return load(f, kind) if f.exists() else None
-        except ValueError as e:
-            raise ValueError(f"{f}: {e}") from None
-
     def get_color(self) -> None:
         """The colour as saved. None yet: the house look."""
-        self.json(self._saved(self.place.color, Color) or house_look())
+        self.json(edit.saved(self.place.color, Color) or house_look())
 
     def put_color(self) -> None:
         """Save the colour."""
-        self._put(self.place.color, self.model(Color))
+        self.json(edit.put(self.place.color, self.model(Color)))
 
     def get_sound(self) -> None:
         """The sound as saved. None yet: the analysis's proposal (scenes.json)."""
-        self.json(self._saved(self.place.sound, Sound) or self._scenes().sound)
+        self.json(edit.saved(self.place.sound, Sound) or edit.scenes(self.place).sound)
 
     def put_sound(self) -> None:
         """Save the sound."""
-        self._put(self.place.sound, self.model(Sound))
-
-    def _put(self, f: Path, what: Color | Sound | Shots) -> None:
-        save(f, what)
-        log.info("%s saved: %s", f, what.model_dump())
-        self.json(what)
+        self.json(edit.put(self.place.sound, self.model(Sound)))
 
     def get_sound_level(self) -> None:
         """?highpass=91&...: the gains (dB) that bring the preview to its loudness."""
-        wav = self.place.voice
-        if not wav.exists():
-            raise RequestError(404, "not_analysed")
-        try:
-            s = Sound.model_validate(self.query)
-            on, off = level(wav, sound_filters(s)), level(wav, "anull")
-        except ValueError as e:
-            raise RequestError(400, "invalid", str(e)) from None
-        # with the settings, and without them (the recording as it is, as loud)
-        self.json({"on": round(s.loudness - on, 2), "off": round(s.loudness - off, 2)})
+        self.json(edit.sound_level(self.place, self.query))
 
     def get_video(self) -> None:
         """The recording itself, for the player."""

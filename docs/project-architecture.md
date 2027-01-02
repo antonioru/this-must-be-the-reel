@@ -170,6 +170,7 @@ What you can delete when no job runs:
 | what the start script installs | `start.sh` and `start.ps1` (always the two), `pyproject.toml` |
 | the words, the steps or the look of the page | [ux.md](ux.md) and [design.md](design.md), then `ui/src/` |
 | an address of the server | `ROUTES` in `server/routes.py` |
+| what is checked and saved of the edit | `server/edit.py` |
 | a job | `server/jobs.py` |
 | what Claude can see and do in the page | `server/claude.py`, then `claude_requests.py`, `claude_scenes.py` and `claude_creative.py` in `engine/creative/` |
 | how the takes are found | `match_script.py`, `takes.py` and `rank_takes.py` in `engine/analysis/`. `takes.py` names its parts: `attempts.py`, `passages.py`, `boundaries.py` |
