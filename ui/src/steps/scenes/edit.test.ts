@@ -4,8 +4,12 @@ import scenesFile from "../../../../tests/server/fixtures/api/scenes.json";
 import colorFile from "../../../../tests/server/fixtures/api/color.json";
 import { length, placeAt, Player, type Clip } from "../../preview/player";
 import { cropAt } from "../../preview/zoom";
+import { ApiError } from "../../api";
 import type { Cut, PlannedShot, Scenes, Shots } from "../../types";
-import { apply, auto, choices, chosen, clipsOf, editList, leave, nudge, snapshot, soundBody, speedOf, type Edit } from "./edit";
+import {
+  apply, auto, choices, chosen, clipsOf, editList, leave, nudge, saveChanged, snapshot, soundBody, speedOf,
+  type Edit, type Part,
+} from "./edit";
 
 const S = scenesFile as unknown as Scenes, clean = cutFile as unknown as Cut;
 const none: Shots = { schema_version: "3.0", cuts: [], shots: [], edges: [], keeps: [], smoothness: { closeups: 1, zooms: 1, pauses: 0 }, spelled: [] };
@@ -82,6 +86,44 @@ test("what is sent", () => {
   expect(snapshot(apply(e, S, { do: "smoothness", values: { zooms: 0 } })).shots).not.toBe(was.shots);
   expect(soundBody({ ...e, sound: { ...e.sound, by: "user" } }, S.sound).by).toBe("auto"); // the proposal as it is
   expect(soundBody(apply(e, S, { do: "sound", values: { ratio: 9 } }), S.sound)).toEqual({ ...S.sound, ratio: 9, by: "user" });
+});
+
+test("only what changed is saved; shots that cannot be made go back, and the rest is still saved", async () => {
+  const sent: Part[] = [], back: [string, Shots][] = [];
+  let says: Partial<Record<Part, number>> = {}; // what the server answers, where it does not save
+  const sends = (part: Part) => async () => {
+    sent.push(part);
+    if (says[part]) throw new ApiError(says[part], { code: "", error: `No ${part}.` });
+  };
+  const send = { shots: sends("shots"), cut: sends("cut"), color: sends("color"), sound: sends("sound") };
+  const saved = snapshot(edit());
+  /** The parts that were sent. */
+  const save = async (e: Edit) => {
+    sent.length = 0;
+    await saveChanged(e, saved, send, (why, shots) => back.push([why, shots]));
+    return sent;
+  };
+  /** An edit that has other values in each part. */
+  const made = (n: number): Edit => ({
+    ...edit({ cuts: [{ start: n, end: n + 1, note: "" }] }), speeds: { [one.id]: 1 + n / 10 },
+    color: { ...colorFile, contrast: n }, sound: { ...S.sound, ratio: n },
+  });
+
+  expect(await save(edit())).toEqual([]);
+  expect(await save(made(1))).toEqual(["shots", "cut", "color", "sound"]);
+  expect(await save({ ...made(1), color: made(2).color })).toEqual(["color"]);
+  says = { shots: 400 };
+  expect(await save(made(3))).toEqual(["shots", "cut", "color", "sound"]);
+  expect(back).toEqual([["No shots.", made(1).shots]]);
+  expect(saved).toEqual({ ...snapshot(made(3)), shots: snapshot(made(1)).shots });
+  says = { shots: 507 }; // no room: they can be made, so they stay, and go with the next change
+  await expect(save(made(4))).rejects.toThrow("No shots.");
+  expect([sent, back.length]).toEqual([["shots"], 1]);
+  says = { cut: 400 };
+  await expect(save(made(4))).rejects.toThrow("No cut.");
+  expect([sent, back.length]).toEqual([["shots", "cut"], 1]);
+  says = {};
+  expect(await save(made(4))).toEqual(["cut", "color", "sound"]); // the shots are saved already
 });
 
 test("the clips that play", () => {

@@ -1,6 +1,6 @@
 // The edit as the Scenes step changes it, without React: what plays, and what a change does to it. The page's own buttons and Claude's
 // answers make the same changes.
-import { api } from "../../api.ts"; // with their endings: a check runs this file in node as it is
+import { api, type ApiError } from "../../api.ts"; // with their endings: a check runs this file in node as it is
 import { onFrames, windowOf, type Clip } from "../../preview/player.ts";
 import type { Color, Crop, Cut, CutSave, PlannedShot, Scene, SceneChange, Scenes, SceneTake, Shots, Sound } from "../../types";
 
@@ -118,6 +118,26 @@ export const snapshot = (e: Edit): Record<Part, string> => ({
   color: JSON.stringify(e.color),
   sound: JSON.stringify({ ...e.sound, by: null }),
 });
+/** Saves each part that is not as it was `saved`, by its own way in `send`, in the order there. Shots that cannot be
+ *  made go back: `refused` hears why, and how they were saved. The rest is still saved. Whatever else goes wrong is
+ *  thrown. */
+export async function saveChanged(
+  e: Edit, saved: Record<Part, string>, send: Record<Part, (e: Edit) => Promise<unknown>>,
+  refused: (why: string, shots: Shots) => void,
+): Promise<void> {
+  const now = snapshot(e);
+  for (const part of Object.keys(send) as Part[]) {
+    if (now[part] === saved[part]) continue;
+    try {
+      await send[part](e);
+      saved[part] = now[part];
+    } catch (wrong) {
+      const { status, message } = wrong as ApiError;
+      if (part !== "shots" || status !== 400) throw wrong;
+      refused(message, JSON.parse(saved.shots));
+    }
+  }
+}
 export const cutBody = ({ picks, speeds }: Edit): CutSave => ({ picks, speeds });
 /** The sound is by auto when it is the proposal as it is, which a new analysis may replace. */
 export const soundBody = ({ sound }: Edit, proposal: Sound): Sound => {

@@ -11,7 +11,10 @@ import { busy, ended, failure, NO_MODELS, over, useJobsNow, where } from "../../
 import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
-import { apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, snapshot, soundBody, speedOf, takesOf, type Edit, type Film, type Part } from "./edit";
+import {
+  apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, saveChanged, snapshot, soundBody, speedOf, takesOf,
+  type Edit, type Film, type Part,
+} from "./edit";
 import { noFrame, plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
@@ -43,7 +46,6 @@ export function Scenes() {
   return <Opening stage="scenes" detail={detail} error={error} onAgain={open}>Opening your scenes…</Opening>;
 }
 
-const PARTS: Part[] = ["shots", "cut", "color", "sound"];
 /** When each scene plays, in seconds of the video. */
 function spans(S: Takes, e: Edit): { scene: Scene; from: number; to: number }[] {
   let t = 0;
@@ -63,33 +65,36 @@ function Editor({ first, written }: { first: Film; written: string }) {
 
   // ---------- changing, and saving by itself ----------
 
-  const send = async (): Promise<boolean> => {
-    const { edit, saved } = latest.current, now = snapshot(edit);
-    for (const part of PARTS.filter(p => now[p] !== saved[p])) {
-      try {
-        if (part === "shots") {
-          await api.saveShots(slug, edit.shots);
-          const S = latest.current.S = await api.scenes(slug); // the server works out how the takes now play
-          flushSync(() => setS(S));
-        } else if (part === "cut") await api.saveCut(slug, { ...cutBody(edit), draft: true });
-        else if (part === "color") await api.saveColor(slug, edit.color);
-        else await api.saveSound(slug, soundBody(edit, latest.current.S.sound));
-        saved[part] = now[part];
-      } catch (e) {
-        const { status, message } = e as ApiError;
-        setError(refused.current = message);
-        if (part !== "shots" || status !== 400) { setSaving(null); return false; } // null: it could not be saved
+  const send: Record<Part, (e: Edit) => Promise<unknown>> = {
+    shots: async e => {
+      await api.saveShots(slug, e.shots);
+      const S = latest.current.S = await api.scenes(slug); // the server works out how the takes now play
+      flushSync(() => setS(S));
+    },
+    cut: e => api.saveCut(slug, { ...cutBody(e), draft: true }),
+    color: e => api.saveColor(slug, e.color),
+    sound: e => api.saveSound(slug, soundBody(e, latest.current.S.sound)),
+  };
+  const save = async (): Promise<boolean> => {
+    const { edit, saved } = latest.current;
+    try {
+      await saveChanged(edit, saved, send, (why, shots) => {
+        setError(refused.current = why);
         history.current.pop(); // it cannot be done: as before
         tag.current = null; // a slider that goes on from there is a step of its own
         setSteps(history.current.length);
-        setEdit(latest.current.edit = { ...latest.current.edit, shots: JSON.parse(saved.shots) });
-      }
+        setEdit(latest.current.edit = { ...latest.current.edit, shots });
+      });
+      setSaving(queue.current.waiting);
+      return true;
+    } catch (e) {
+      setError(refused.current = (e as ApiError).message);
+      setSaving(null); // it could not be saved
+      return false;
     }
-    setSaving(queue.current.waiting);
-    return true;
   };
-  const sender = useRef(send), queue = useRef<Queue>(null!);
-  sender.current = send;
+  const sender = useRef(save), queue = useRef<Queue>(null!);
+  sender.current = save;
   queue.current ??= new Queue(() => sender.current(), 200);
   const put = (next: Edit) => { setEdit(latest.current.edit = next); setSaving(true); setError(null); queue.current.put(); };
   const undo = () => {
