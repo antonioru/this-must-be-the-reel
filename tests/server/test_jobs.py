@@ -47,7 +47,7 @@ if how in ("child", "stubborn", "crash"):
     if how == "crash": say("now 42 turns so far"); os._exit(9)
 until = time.monotonic() + (60 if how in ("child", "stubborn", "long") else 0.6)
 while time.monotonic() < until: time.sleep(0.05)
-say("step sound 2/3")
+say("step sound 2/3"); say("done")
 """  # noqa: E501
 
 
@@ -164,6 +164,13 @@ def free() -> bool:
     return True
 
 
+def test_engine_says_that_it_ended_well(tmp_path) -> None:
+    """The real one's last line, which tells how a job ended that nobody saw."""
+    for args, well in ((["new", "--check", "--video", "x.mov"], True), (["render"], False)):
+        r = subprocess.run([*REAL, *args], capture_output=True, text=True, cwd=tmp_path)
+        assert (not r.returncode, said(r.stderr)["done"]) == (well, well), r.stderr
+
+
 def test_said() -> None:
     log = (
         "12:00:00 INFO    asr: step asr 4/7\n"
@@ -229,6 +236,11 @@ def test_said() -> None:
         assert said(log + full)["error"] == TEXT["disk_full"], full
     assert said(trace + tools)["error"] == "ValueError: no"
     assert said("12:00:00 ERROR   reel: " + "x" * 400 + "\nmore")["error"] == "x" * 300
+    end = "12:00:03 INFO    reel: done\n"
+    for well in (log + end, log + end + tools):  # whatever a library writes at the very end
+        assert said(well)["done"], well
+    for cut in (log, end + log, log + "12:00:03 INFO    a: 2 of 3 done\n"):
+        assert not said(cut)["done"], cut
     assert said("\n".join(map(str, range(100))))["log"].splitlines() == [
         str(i) for i in range(60, 100)
     ]
@@ -627,6 +639,15 @@ def test_servers_come_and_go() -> None:
             and free()
             and until(lambda: gone(child))
         )
+        # one that ends well then: nobody saw it, but its log says so
+        os.environ["STAND"] = "ok"
+        p, url = server(d)
+        ask(url + path, "POST")
+        p.kill()
+        p.wait()
+        job = ended(call, path)
+        assert (job["state"], job["error"]) == ("done", None) and job["ended"], job
+        os.environ["STAND"] = "child"
         # of an upload that it did not end, in the folder that it made at its start: the next one
         # clears it away
         half = d / "input/.making-x/half.mov"

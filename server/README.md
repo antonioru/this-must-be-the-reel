@@ -117,7 +117,8 @@ second server, or the next one after a crash, never runs two. Another start is r
 - Stop ends it with everything it started: it is told to (SIGTERM, so that it cleans up), and killed after 10 s if it does not. Windows cannot tell
   a program: there it is ended at once, and what it leaves is removed when the next one starts.
 - If the server ends, so does its job ("interrupted"). If the server is killed outright, the job goes on, and the next server
-  shows it and can stop it; if it ends in between, it counts as interrupted, as nobody saw how it ended.
+  shows it and can stop it. If it ends in between, nobody saw how, but its log tells: `done` is the last line of every command that ended well. Without
+  that line, the job counts as interrupted.
 
 ## Security
 

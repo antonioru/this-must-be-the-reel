@@ -5,7 +5,7 @@ See C5 and C6 of docs/contracts.md.
 A job is a process of its own that holds projects_dir()/.lock (shared.os_differences) as long as it
 lives: two servers, or a server that died and the next one, never run two. Its state is in <the
 reel>/jobs/<kind>.json, and all it says in <kind>.log, from which the step, the count and the last
-"now …" line are read.
+"now …" line are read, and whether it ended well when its server was killed.
 """
 
 # ponytail: no queue (a second start is refused, with what is running), and no events: the page
@@ -225,9 +225,10 @@ def tools_gone() -> bool:
 def said(text: str) -> dict:
     """What a log tells (C5): the last step, how far it is (0 to 1), and what went wrong.
 
-    And the last "now …" line.
+    And the last "now …" line, and whether it ended well.
     """
     step = progress = detail = error = last = None
+    done = False
     lines = text.splitlines()  # \r ends one too: ffmpeg's own counter
     for line in lines:
         m = re.match(r"\d\d:\d\d:\d\d ([A-Z]+) +[\w.]+: (.*)", line)
@@ -241,6 +242,7 @@ def said(text: str) -> dict:
         # it was at work then. If nothing else comes, something outside ended it: a computer that
         # is out of memory
         last = None
+        done = m[2] == "done"
         if m[1] == "ERROR":
             error = m[2]
         if s := re.fullmatch(r"step ([a-z-]+) (\d+)/(\d+)", m[2]):
@@ -255,6 +257,7 @@ def said(text: str) -> dict:
         "progress": progress,
         "detail": detail,
         "error": error,
+        "done": done,
         "log": "\n".join(lines[-40:]),
     }
 
@@ -276,10 +279,11 @@ def read(place: Place, kind: str) -> dict:
             s = _load(place, kind)
             if s.state != "running" or (place.jobs, kind) in _mine or _alive(place, s):
                 break
-            if not patience:  # nobody saw its end: its server was killed
+            if not patience:  # nobody saw its end, as its server was killed: its log tells
                 f = _log(place, kind)
                 at = iso(f.stat().st_mtime) if f.exists() else now()
-                s = _end_state(place, s, s.ending or "interrupted", at)
+                state = "done" if _said(place, kind)["done"] else s.ending or "interrupted"
+                s = _end_state(place, s, state, at)
         time.sleep(patience)
     told = _said(place, kind) if s.state != "idle" else said("")
     return {k: told[k] for k in ("step", "progress", "detail", "log")} | s.model_dump(

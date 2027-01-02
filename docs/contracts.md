@@ -147,13 +147,14 @@ no_room bad_script script_type`.
 
 ## C5. Progress lines
 
-Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads three forms of message and nothing else:
+Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads four forms of message and nothing else:
 
 | message | example | regular expression, on the message |
 |---|---|---|
 | a step starts | `step asr 4/7` | `^step ([a-z-]+) (\d+)/(\d+)$` |
 | a count within it | `drawn 120 of 1950 frames` | `^(\w[\w ]*?) (\d+) of (\d+) (frames\|seconds\|MB)$` |
 | a line for the user | `now drawing a coffee mug` | `^now (.+)$` |
+| the command ended well, always its last message | `done` | `^done$` |
 
 A count belongs to the last step before it. At most one count a second, at least one every 5 % of the work.
 
@@ -177,8 +178,8 @@ A cached stage still logs its step. Steps are logged with and without `--project
 - A job is started by `os_differences.start`, in a group of its own, stdin `/dev/null`, stdout and stderr to `jobs/<kind>.log` (truncated).
 - **Stop** (`os_differences.end`): SIGTERM to the process group, SIGKILL after 10 s; on Windows, which cannot ask, `taskkill /T /F`. Never by a pid whose lock is free.
 - **Server's end** (Ctrl+C, SIGTERM): it stops the running job, whose state becomes `interrupted`.
-- **States**: `idle` (never run) `running` `done` `failed` `stopped` `interrupted`. On disk `jobs/<kind>.json`; a `running` one is read as `interrupted` when the
-  lock is free or names another job.
+- **States**: `idle` (never run) `running` `done` `failed` `stopped` `interrupted`. On disk `jobs/<kind>.json`. When it says `running`, but the
+  lock is free or names another job, no server saw the end. Then the job is `done` if the last message of its log is `done` (C5), and `interrupted` if not.
 - **Commands and options.** Values only from these lists; anything else is 400.
 
 | kind | command, after `python -m engine` | options in the body |
@@ -215,8 +216,8 @@ type Running = { project: string; name: string; kind: Kind; started: string };
   job is gone.
 - `not_readable`: the job could not start, because our own Python or a file in `jobs/` is gone or not allowed. `{name}` is its path.
 
-When the end of a job cannot be written, `<kind>.json` still says `running`. The server knows the end all the same, until the next run. For the next server, the
-job is `interrupted`.
+When the end of a job cannot be written, `<kind>.json` still says `running`. The server knows the end all the same, until the next run. For the next server, it is
+a job whose end no server saw.
 
 ## C7. The `by` field, and an entry's key
 

@@ -557,7 +557,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         fill_in(args)
-        return args.run(args)
+        code = args.run(args)
+        if not code:  # C5: of a job whose server was killed, nothing else tells how it ended
+            log.info("done")
+        return code
     except subprocess.CalledProcessError as e:
         # ffmpeg. "exit status N." is what jobs.py looks for
         why = " ".join(

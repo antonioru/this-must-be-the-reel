@@ -110,8 +110,9 @@ uv run reel render --project rec      # also with --4k or --1080
 - Projects live in `projects/` at the root of the repository, or in `$REEL_HOME/projects/` when that is set, as the plugin does.
   `REEL_PROJECTS_DIR` puts them elsewhere.
 
-Every command, with a project or without, logs its steps (`step asr 4/7`) and counts (`heard 40 of 512 seconds`), and
-cleans up when it is stopped with SIGTERM: no ffmpeg and no temporary folder stays, and it exits with 143.
+Every command, with a project or without, logs its steps (`step asr 4/7`) and counts (`heard 40 of 512 seconds`), and at
+its end `done`, if it ended well. It cleans up when it is stopped with SIGTERM: no ffmpeg and no temporary folder stays,
+and it exits with 143.
 
 ## The creative analysis
 
