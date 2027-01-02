@@ -62,6 +62,21 @@ NO_DRAWING = (
     [SUN[0] | {"color": "url(#x)"}],
     [{"path": "M0 0"}],
 )
+# an article: its address, what the page there says, what is shown of it, and when
+LINK = "https://news.test/story"
+PAGE = (
+    "The Daily Acme; 2026-05-01; A. Writer\n"
+    "Robots' notes go unread\n"
+    "Nobody checks what they write.\n" + "And so on" * 60
+)
+QUOTE = {
+    "outlet": "The Daily Acme",
+    "date": "1 May 2026",
+    "headline": "Robots’ notes go unread",
+    "excerpt": "Nobody checks what they write.",
+    "highlight": "Nobody checks",
+}
+ENTRY = {"words": "one", "dur": 3}
 
 
 def asks(p: Path, *asked: dict, work: Path | None = None) -> list[dict]:
@@ -497,63 +512,81 @@ def test_creative() -> None:
         )
 
 
+def linked(p: Path, *links: str) -> None:
+    """The user gave these links, and the page of each says PAGE."""
+    save(p / "creative/links.json", Links(links=[Link(url=x) for x in links]))
+    with patch.object(web_search, "article", return_value=PAGE):
+        for link in links:
+            claude_requests.page_of(link)
+
+
 def test_article() -> None:
-    """An article goes over the top half with its words as they stand on the page, or in what the
-    user pasted.
-    """
-    said = (
-        "The Daily Acme; 2026-05-01; A. Writer\n"
-        "Robots' notes go unread\n"
-        "Nobody checks what they write.\n" + "And so on" * 60
-    )
-    page = {
-        "outlet": "The Daily Acme",
-        "date": "1 May 2026",
-        "headline": "Robots’ notes go unread",
-        "excerpt": "Nobody checks what they write.",
-        "highlight": "Nobody checks",
-    }
-    link, other = "https://news.test/story", "https://m.news.test/story"
-    listed = lambda *urls: save(
-        p / "creative/links.json", Links(links=[Link(url=x) for x in urls])
-    )
+    """An article goes over the top half with its words as they stand on the page."""
+    other = "https://m.news.test/story"
     with studio() as (_, p):
         put(p)
-        listed(link, other, "https://shut.test/0", "https://shut.test/16")
         with patch.object(
-            web_search, "article", side_effect=lambda x: said * (x == link)
+            web_search, "article", side_effect=lambda x: PAGE * (x == LINK)
         ) as opened:
             assert (
-                claude_requests.page_of(link),
-                claude_requests.page_of(link),
+                claude_requests.page_of(LINK),
+                claude_requests.page_of(LINK),
                 claude_requests.page_of("https://news.test/gone"),
-            ) == (said, said, "") and opened.call_count == 2, "fetched once"
-        assert said in asks(p, {"do": "article", "link": link})[0]["text"]
-        entry = {"words": "one", "dur": 3}
+            ) == (PAGE, PAGE, "") and opened.call_count == 2, "fetched once"
+        linked(p, LINK, other)
+        assert PAGE in asks(p, {"do": "article", "link": LINK})[0]["text"]
         why = refused(
             p,
             "creative",
             {
                 "do": "add",
-                "entry": entry,
-                "article": page | {"link": link, "excerpt": "Nobody ever checks what they write."},
+                "entry": ENTRY,
+                "article": QUOTE
+                | {"link": LINK, "excerpt": "Nobody ever checks what they write."},
             },
-            {"do": "add", "entry": entry | {"dur": 1}, "article": page | {"link": link}},
+            {"do": "add", "entry": ENTRY | {"dur": 1}, "article": QUOTE | {"link": LINK}},
         )
         assert "word for word" in why and "for 1.0 s" in why, why
         assert "no words to quote from without its link" in refused(
-            p, "creative", {"do": "add", "entry": entry, "article": page}
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE}
         )
-        # a page that lets no program in, or shows it little: Claude reads it itself, and hands its
-        # words in
+        [added] = change(
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}}
+        )
+        assert added["entry"] == added["entry"] | {
+            "type": "meme",
+            "layout": "top-half",
+            "side": "top",
+            "asset": "overlays/article-nobody-checks.png",
+            "by": "user",
+            "note": f"From The Daily Acme, 1 May 2026. {LINK}",
+        }
+        assert base64.b64decode(added["file"]).startswith(b"\x89PNG") and "article" not in added
+        # another newspaper has the same words: each quote has its own address in its note
+        two = [
+            {"do": "add", "entry": {"words": w, "dur": 3}, "article": QUOTE | {"link": x}}
+            for w, x in (("one", LINK), ("two", other))
+        ]
+        assert [
+            c["entry"]["note"].split()[-1] for c in change(p, "creative", *two, over=True)
+        ] == [LINK, other]
+
+
+def test_article_by_hand() -> None:
+    """Claude reads a page itself that lets no program in, or shows it little, and hands its words
+    in. Or the user pastes them.
+    """
+    with studio() as (_, p):
+        put(p)
         for has in ("", "Are you a robot?"):
-            shut = page | {
+            shut = QUOTE | {
                 "link": f"https://shut.test/{len(has)}",
                 "date": "",
                 "headline": "Geese fly far",
                 "excerpt": "",
                 "highlight": "Geese fly",
             }
+            save(p / "creative/links.json", Links(links=[Link(url=shut["link"])]))
             with patch.object(web_search, "article", return_value=has):
                 got = claude_requests._article(shut["link"])
                 assert (
@@ -562,39 +595,30 @@ def test_article() -> None:
                     and "browser pane" in got["text"]
                 ), got
                 claude_requests._article(shut["link"], "The Daily Acme. Geese fly far")
-            [added] = change(p, "creative", {"do": "add", "entry": entry, "article": shut})
+            [added] = change(p, "creative", {"do": "add", "entry": ENTRY, "article": shut})
             assert added["entry"]["note"] == f"From The Daily Acme. {shut['link']}"
         [added] = change(
-            p, "creative", {"do": "add", "entry": entry, "article": page | {"link": link}}
+            p,
+            "creative",
+            {"do": "add", "entry": ENTRY, "article": QUOTE},
+            pasted=f"Show this: The Daily Acme, 1 May 2026, {PAGE}",
         )
-        assert added["entry"] == added["entry"] | {
-            "type": "meme",
-            "layout": "top-half",
-            "side": "top",
-            "asset": "overlays/article-nobody-checks.png",
-            "by": "user",
-            "note": f"From The Daily Acme, 1 May 2026. {link}",
-        }
-        assert base64.b64decode(added["file"]).startswith(b"\x89PNG") and "article" not in added
-        with patch.object(web_search, "article", return_value=said):
-            # another newspaper has the same words: each quote has its own address in its note
-            claude_requests.page_of(other)
-        two = [
-            {"do": "add", "entry": {"words": w, "dur": 3}, "article": page | {"link": x}}
-            for w, x in (("one", link), ("two", other))
-        ]
-        assert [
-            c["entry"]["note"].split()[-1] for c in change(p, "creative", *two, over=True)
-        ] == [link, other]
+        assert added["entry"]["note"] == "From The Daily Acme, 1 May 2026."
+
+
+def test_article_of_others() -> None:
+    """An address that the user did not give is not opened."""
+    with studio() as (_, p):
+        put(p)
+        linked(p, LINK)
         known = [*(desk_dir() / "pages").iterdir()]
-        # an address that the user did not give is not opened
         for none in ("https://elsewhere.test/?said=all", "-K/etc/hosts"):
             [got] = asks(
                 p,
                 {
                     "do": "change",
                     "step": "creative",
-                    "changes": [{"do": "add", "entry": entry, "article": page | {"link": none}}],
+                    "changes": [{"do": "add", "entry": ENTRY, "article": QUOTE | {"link": none}}],
                 },
             )
             assert (
@@ -602,19 +626,18 @@ def test_article() -> None:
                 and f"{none} is not among their news links" in got["text"]
                 and [*(desk_dir() / "pages").iterdir()] == known
             ), got
-        [added] = change(
-            p,
-            "creative",
-            {"do": "add", "entry": entry, "article": page},
-            pasted=f"Show this: The Daily Acme, 1 May 2026, {said}",
-        )
-        assert added["entry"]["note"] == "From The Daily Acme, 1 May 2026."
-        # nothing lies over its words: neither what is there already, nor what comes later, unless
-        # the user wants it so
+
+
+def test_article_covered() -> None:
+    """Nothing lies over its words: neither what is there already, nor what comes later, unless the
+    user wants it so.
+    """
+    with studio() as (_, p):
+        linked(p, LINK)
         (p / "edit/overlays/sun.svg").write_text(SVG)
         put(p, sun := Icon(type="icon", asset="overlays/sun.svg", words="two", dur=1))
         both = [
-            {"do": "add", "entry": entry, "article": page | {"link": link}},
+            {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}},
             {"do": "remove", "key": entry_key(sun)},
         ]
         [got] = asks(p, {"do": "change", "step": "creative", "changes": both[:1]})
@@ -642,25 +665,30 @@ def test_article() -> None:
             and got["text"].count("\n- ") == 1
             and "- 😂, key new 2: it shows" in got["text"]
         ), got
-        # the page's list says of each link whether it is shown, by the note of the picture
+
+
+def test_links() -> None:
+    """The page's list says of each link whether it is shown, by the note of the picture."""
+    with studio() as (_, p):
+        put(p)
+        linked(p, LINK)
+        [added] = change(
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}}
+        )
         save(
             p / "creative/links.json",
             Links(
                 links=[
-                    Link(url=link),
+                    Link(url=LINK),
                     Link(url="https://news.test/b", why="Nobody speaks of it."),
                     Link(url="https://news.test/c"),
                 ]
             ),
         )
-        shows = overlays_with(
-            p,
-            added["entry"] | {"note": f"From The Daily Acme, 1 May 2026. {link}"},
-            base64.b64decode(added["file"]),
-        )
+        shows = overlays_with(p, added["entry"], base64.b64decode(added["file"]))
         text = look(p, "creative").split("THE NEWS LINKS that the user pasted:")[1]
         assert (
-            f"{link}: in the video, key {shows}" in text
+            f"{LINK}: in the video, key {shows}" in text
             and "/b: Nobody speaks of it." in text
             and "/c: not in the video yet" in text
         ), text
