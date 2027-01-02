@@ -54,6 +54,7 @@ export const Slider = ({ name, says, from, to, value, onChange, onLetGo, ...rang
     now.current = { onChange, onLetGo }
   })
 
+  // eslint-disable-next-line react-hooks/refs -- read when somebody moves it, not while it is drawn
   const [hand] = useState(() => grip(v => now.current.onChange(v), () => now.current.onLetGo?.()))
   const input = useEventListener('change', hand.done) // the browser's: React's onChange is every move
   return (

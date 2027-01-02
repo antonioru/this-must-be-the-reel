@@ -6,6 +6,7 @@ export const Fold = ({ title, note, open = false, children }: { title: ReactNode
   const [value, setValue] = useState<string | null>(null)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once: after that, the user opens and closes it
     if (open) setValue('it')
   }, [open])
 

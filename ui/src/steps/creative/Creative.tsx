@@ -84,11 +84,13 @@ export const Creative = () => {
   }, [slug])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- else the old ideas would show again until the new ones are read
     if (on) setData(null)
     else {
       read()
       news.read()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `news` is a new object each time
   }, [on, read]) // what a run brought is another review
 
   const anew = !!data && detail.summary!.analysed_at > data.film.S.generated_at
@@ -347,6 +349,7 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const list = useMemo(() => editList(S, edit), [S, edit])
   const pictures = useRef(new Map<number, string>())
   const frames = useRef(new Map<number, string>())
+  // eslint-disable-next-line react-hooks/refs -- filled only from here: an idea keeps the picture that it had until there is a new one
   const laid = useMemo(() => laidOut(slug, doc.overlays, check, pictures.current), [slug, doc, check])
   const heard = useMemo(() => heardIn(slug, doc.effects, check), [slug, doc, check])
   const deck = useMemo(() => cards(doc, check), [doc, check])
@@ -445,6 +448,7 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
         <News news={news} heard={hears} find={shows} onWatch={watch} />
       </Fold>
       <ul className="ideas">
+        {/* eslint-disable-next-line react-hooks/refs -- `frame` keeps pictures as `laid` does */}
         {here.map(x => (
           <Moment
             key={x.id}
@@ -461,6 +465,7 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       {gone.length > 0 && (
         <Fold title={`Removed (${gone.length})`}>
           <ul className="ideas">
+            {/* eslint-disable-next-line react-hooks/refs -- `frame` keeps pictures as `laid` does */}
             {gone.map(x => (
               <Moment
                 key={x.id}

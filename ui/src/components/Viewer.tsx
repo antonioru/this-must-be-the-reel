@@ -179,6 +179,7 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
         v.load()
       })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- made once: an effect below brings another sound, and the sizes stay
   }, [])
 
   useEffect(() => {

@@ -157,6 +157,7 @@ export const useEdits = <T>(
 ): [Look<T>, Edits<T>] => {
   const [look, draw] = useState<Look<T>>({ now: first, steps: 0, saving: false, error })
   const newest = useRef(save)
+  // eslint-disable-next-line react-hooks/refs -- read when something is saved, not while the step is drawn
   const [edits] = useState(() => new Edits(look, () => newest.current(), wait, draw))
 
   useLayoutEffect(() => {

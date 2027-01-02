@@ -269,6 +269,7 @@ const Still = ({ file }: { file: File }) => {
 
   useEffect(() => {
     const url = URL.createObjectURL(file)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- made here, as it has to be given back
     setSrc(url)
     return () => URL.revokeObjectURL(url)
   }, [file])

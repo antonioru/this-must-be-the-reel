@@ -40,6 +40,7 @@ const Open = ({ slug, stage }: { slug: string, stage: Stage | null }) => {
   }, [slug])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only once the server has answered
     reload()
   }, [reload, running?.kind, running?.started]) // a job's start and its end move the steps
 

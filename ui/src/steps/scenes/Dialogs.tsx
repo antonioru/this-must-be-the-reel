@@ -138,6 +138,7 @@ const Look = ({ id, look, still }: { id: string, look: Color, still: string }) =
         setBlur(grade.current, t.blur, 90)
       }
     }, () => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `look` is a new object each time, with the same values
   }, [look.exposure, look.temperature, look.saturation])
 
   return (

@@ -41,12 +41,14 @@ export const Export = () => {
   useEffect(() => { // and again when a job has ended: the ideas are drawn then, or the scenes are others
     if (running && !drawing) tried.current = false // the check made room for that one, or was refused for it
     if (!film || !running) read()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `film` is what it reads, and would start it again
   }, [read, running?.kind])
 
   useEffect(() => { // a scene was changed, and nobody looked at Creative since: then the ideas are drawn from here
     if (!film || !c || !(c.overlays.length + c.effects.length) || !undrawn(c) || running || tried.current) return
     tried.current = true // one that fails is not tried for ever
     api.start(slug, 'check').then(refresh, refresh)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!film, c]) // only with a new reading: just after a check, `c` is still the old one, and it would be made twice
 
   const list = useMemo(() => (film ? editList(film.S, film.edit) : []), [film])

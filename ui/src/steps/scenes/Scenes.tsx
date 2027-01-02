@@ -52,6 +52,7 @@ export const Scenes = () => {
   }, [slug])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- there is no error yet to take away, and the rest waits for the server
     open()
   }, [open])
 
@@ -85,6 +86,7 @@ const Editor = ({ first, written }: { first: Film, written: string }) => {
     latest.current = { S: film.S, saved: snapshot(film.edit) }
     flushSync(() => { // what plays next is of these
       setS(film.S)
+      // eslint-disable-next-line react-hooks/immutability -- runs only later: `edits` needs `save`, and `save` needs this
       edits.restart(film.edit)
     })
     setScript(text)

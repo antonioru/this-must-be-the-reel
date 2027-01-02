@@ -40,6 +40,7 @@ export const Analysis = () => {
       setError((e as ApiError).message)
     }
     refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `starting` is made anew each time, from `jobs`
   }, [slug, refresh, kind, jobs, detail.language])
 
   // a new video starts by itself, as soon as nothing else runs. So does one that was done when this page was opened, but its scenes
@@ -72,6 +73,7 @@ export const Analysis = () => {
   }
 
   const free = !busy(running, slug) // what the user presses here can start
+  // eslint-disable-next-line react-hooks/refs -- after each start the jobs are read again, and that draws
   const ended = free && !starting() ? failed : null
   if (ended?.error?.startsWith(OTHER_LANGUAGE)) return <Which error={error} onError={setError} />
   const wrong = error ?? (ended && (ended.state === 'stopped' ? 'You stopped it.' : failure(ended, !summary)))
