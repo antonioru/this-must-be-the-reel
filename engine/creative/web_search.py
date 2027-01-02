@@ -60,7 +60,7 @@ HOSTS = re.compile(
     r"(commons|upload|thumb)\.wikimedia\.org)/[!-~]*"
 )
 CURL = ["curl"]  # tests replace it with a stand-in
-MOST = 20 * 10**6  # bytes of one picture
+MOST_BYTES = 20 * 10**6  # of one picture
 EACH = 6  # how many pictures of each site a sheet has
 # a stranger's SVG is drawn by a program of its own, which ends by itself: a short one can keep
 # resvg busy for hours, or bring it down
@@ -103,7 +103,7 @@ def _curl(url: str, *how: str) -> bytes:
             "-m",
             "20",
             "--max-filesize",
-            str(MOST),
+            str(MOST_BYTES),
             "-A",
             "reel-pipeline",
             *how,
@@ -406,9 +406,9 @@ class Web:
         if file:
             if kind not in SITES:
                 raise ValueError("a picture of the user's own needs its kind: logo or meme")
-            if not (f := Path(file).expanduser()).is_file() or f.stat().st_size > MOST:
+            if not (f := Path(file).expanduser()).is_file() or f.stat().st_size > MOST_BYTES:
                 raise ValueError(
-                    f"there is no picture at {file}, or it is larger than {MOST // 10**6} MB"
+                    f"there is no picture at {file}, or it is larger than {MOST_BYTES // 10**6} MB"
                 )
             url, data = str(f), f.read_bytes()
         else:

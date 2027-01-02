@@ -78,9 +78,9 @@ AWAY_S = 3  # between two requests, somebody who waits is not there for a moment
 # how long the page may take: to save what is open, and to make changes (a corrected word is a
 # short analysis)
 LOOK_S, MAKE_S = 20, 150
-# how long the engine may take for requests, and the check of ideas. Claude's commands end after
-# 10 minutes
-ASK_S, CHECK_S = 540, 560
+# how long the engine may take for requests, and handing in the ideas, which waits for their check.
+# Claude's commands end after 10 minutes
+ASK_S, HAND_IN_S = 540, 560
 # until we say that no page has come; that something is still wanted; and that a helper seems to be
 # gone
 READY_S, AGAIN_S, QUIET_S = 15, 150, 300
@@ -779,7 +779,7 @@ def _done(work: Path, place: Place, summary: str) -> str:
     """Hands in, and waits for what the check says of it."""
     n = len(list(work.glob(paths.HANDED_IN.format("*"))))
     save_text(work / paths.HANDED_IN.format(n), json.dumps({"summary": summary}))
-    back, until = work / paths.ANSWER.format(n), time.monotonic() + CHECK_S
+    back, until = work / paths.ANSWER.format(n), time.monotonic() + HAND_IN_S
     while time.monotonic() < until:
         with suppress(OSError, ValueError):
             return json.loads(back.read_text())["text"]

@@ -86,7 +86,7 @@ SKILL, DOCS = "engine/creative/skill", "engine/video"
 SETTLED = tuple(f"{n}.json" for n in ("cut", "shots", "color", "sound", "faces"))
 PICTURE_ENDINGS = (".svg", ".png", ".gif")
 MAKE = (".py", ".svg", ".png", ".json")
-MOST, MOST_ALL = 50 * 10**6, 500 * 10**6  # bytes: of one file that comes back, and of all
+MOST_BYTES, MOST_BYTES_IN_ALL = 50 * 10**6, 500 * 10**6  # of one file that comes back, and of all
 
 BEGIN = """Do the creative analysis of the reel in {at}/output/edit. How is in \
 {at}/skill/SKILL.md: read all of it first. It names its files from {at}/, and "this folder", \
@@ -247,7 +247,7 @@ def _plain(s: Path, f: Path) -> Path | None:
         st = f.lstat()
     except OSError:
         return None
-    return f if stat.S_ISREG(st.st_mode) and st.st_size <= MOST else None
+    return f if stat.S_ISREG(st.st_mode) and st.st_size <= MOST_BYTES else None
 
 
 def _only_plain(s: Path) -> None:
@@ -276,7 +276,7 @@ class Proposal:
         self.s, self.at, self.edit = s, _staged(s), reel.edit
         self.refused: list[Refused] = []
         self.warnings: list[str] = []
-        self.room = MOST_ALL
+        self.room = MOST_BYTES_IN_ALL
         self.pictures = {
             f"{home}/{f.name}": f
             for home, types in (("overlays", PICTURE_ENDINGS), ("sfx", SOUND_TYPES))

@@ -151,14 +151,14 @@ def quick_edges(svg: str) -> str:
     return MORPHOLOGY.sub(across_then_down, svg)
 
 
-MOST = 25_000_000  # px that are drawn at a time: that takes about 0.25 GB of memory
+MOST_PX = 25_000_000  # drawn at a time: that takes about 0.25 GB of memory
 
 
 def _drawn(svg: str, px: int) -> np.ndarray:
     """An SVG drawn px wide, its margins not counted: a first drawing shows how much they take."""
-    page = draw_svg(svg, width=px, height=MOST // px)
+    page = draw_svg(svg, width=px, height=MOST_PX // px)
     ph, pw = page.shape[:2]
-    wide, most = round(px * pw / trim(page).shape[1]), int((MOST * pw / ph) ** 0.5)
+    wide, most = round(px * pw / trim(page).shape[1]), int((MOST_PX * pw / ph) ** 0.5)
     if wide <= most:
         return trim(draw_svg(svg, width=wide))
     # a small logo on a large, empty page: all of that, at this size, takes gigabytes. So an outer
@@ -183,7 +183,7 @@ def _drawn(svg: str, px: int) -> np.ndarray:
                 f'width="{wide}" height="{wide * h / w}">'
                 f"{own}>{rest}</svg>",
                 width=wide,
-                height=MOST // wide,
+                height=MOST_PX // wide,
             )
             unit, (a, b, c, d) = w / part.shape[1], cv2.boundingRect(part[..., 3])
             # with a pixel of room round it
