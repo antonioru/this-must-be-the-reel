@@ -579,8 +579,8 @@ class Handler(BaseHTTPRequestHandler):
         self.json(cover.auto(self.place, claude.listening))
 
     def get_cover_picture(self) -> None:
-        """The cover's picture, to show or to keep."""
-        self._give(self._picture(), f"{self.place.slug}-cover.jpg")
+        """The cover's picture."""
+        self.file(self._picture(), "image/jpeg", X_Content_Type_Options="nosniff")
 
     def reveal_cover(self) -> None:
         """Show the cover's file in the system's file manager."""
@@ -591,27 +591,18 @@ class Handler(BaseHTTPRequestHandler):
         return files.inside(self.place.cover, self.place.cover_picture.name)
 
     def get_exports(self) -> None:
-        """The exported videos, what stands open, and whom to credit."""
+        """The exported videos, what the next one cannot show, and whom to credit."""
         ideas.require_open(self.place)
         self.json(exports.listing(self.place))
 
     def get_export(self, name: str) -> None:
-        """An exported video or a file beside it, to show or to keep."""
-        self._give(exports.file(self.place, name, *exports.TYPES), name)
+        """An exported video."""
+        self.file(exports.file(self.place, name), "video/mp4", X_Content_Type_Options="nosniff")
 
     def reveal_export(self, name: str) -> None:
         """Show an exported video in the system's file manager."""
         self.body()
-        self._reveal(exports.file(self.place, name, "mp4"))
-
-    def _give(self, f: Path, name: str) -> None:
-        """A file that the engine made: to show, or with ?download=1 to keep, under `name`."""
-        keep = (
-            {"Content_Disposition": f'attachment; filename="{name}"'}
-            if self.query.get("download") == "1"
-            else {}
-        )
-        self.file(f, exports.TYPES[f.suffix[1:]], X_Content_Type_Options="nosniff", **keep)
+        self._reveal(exports.file(self.place, name))
 
     def _reveal(self, f: Path) -> None:
         if not os_differences.MAC:

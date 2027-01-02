@@ -239,17 +239,16 @@ def test_one_story() -> None:
                 json.dumps({part: [x["entry"] for x in c[part]]})
             )
         _, todo = undecided(Place(slug, "", Path(d)))
-    assert (
-        next(o["text"] for o in exports["open"] if o["code"] == "not_reviewed")
-        == f"{todo} proposals not reviewed"
-    )
     assert one["stages"]["creative"]["note"] == f"{todo} to review"
     assert {x["licence"] for x in exports["credits"]} == {
         "none",
         "credit",
         "own",
         "unknown",
-    } and exports["exports"][0]["captions"]["to_check"]
+    } and exports["exports"][0]["to_check"]
+    assert [exports[k] for k in ("refused", "left_out")] == [
+        len(check[k]) for k in ("refused", "left_out")
+    ]
     assert {f"sfx/{x['file']}" for x in exports["credits"]} == {
         x["entry"]["asset"] for x in c["effects"]
     }

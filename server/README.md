@@ -156,7 +156,7 @@ server/
   tell.py            `start.sh … tell WORD`, Claude's command: it asks the running server
   ideas.py           the ideas: what Claude proposed, and what the user decided on it
   library.py         the logos, memes and sounds that the user keeps, and the sounds' licences
-  exports.py         the exported videos, what stands open before the next one, and whom to credit
+  exports.py         the exported videos, what the next one cannot show, and whom to credit
   cover.py           the cover: its settings, its picture, the one Claude proposes
   files.py           files by a name that the page sent, and files that a command made: they are looked at before they are used
   install_ffmpeg.py  finds an ffmpeg on this computer that can do what the app asks, or fetches one

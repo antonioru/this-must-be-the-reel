@@ -1,7 +1,6 @@
 """The library: the logos, memes and sounds that the user keeps for all their reels.
 
-What a reel uses of them, a new file, and what the user said of a sound's licence (C9 and C10 of
-docs/contracts.md).
+A new file, and what the user said of a sound's licence (C9 and C10 of docs/contracts.md).
 """
 
 from __future__ import annotations
@@ -18,8 +17,8 @@ from typing import Literal
 
 from pydantic import Field, RootModel
 
-from shared import Model, Reel, library_dir, os_differences, projects_dir, put
-from shared.library import SOUND_TYPES, comes_from
+from shared import Model, library_dir, os_differences, projects_dir, put
+from shared.library import SOUND_TYPES
 
 from . import files
 from .errors import RequestError
@@ -62,29 +61,6 @@ def listed(kind: str) -> list[Path]:
         if folder.is_dir()
         else []
     )
-
-
-def uses(reel: Reel) -> dict[str, set[str]]:
-    """The library files that a reel uses, by kind.
-
-    Pictures by the name's stem, as memes_used finds them ("cat-2.png" is cat.gif), but of two that
-    fit the longer one.
-    """
-    found: dict[str, set[str]] = {k: set() for k in KINDS}
-    pictures = [(k, f) for k in ("logos", "memes") for f in listed(k)]
-    for name in (str(o.get("asset") or "") for o in files.rows(reel.overlays, "overlays")):
-        fit = [
-            (k, f)
-            for k, f in pictures
-            if name.startswith("overlays/") and comes_from(Path(name).stem, f.stem)
-        ]
-        longest = max((len(f.stem) for _, f in fit), default=0)
-        for k, f in fit:
-            if len(f.stem) == longest:
-                found[k].add(f.name)
-    heard = {str(e.get("asset") or "") for e in files.rows(reel.sfx, "effects")}
-    found["sfx"] = {f.name for f in listed("sfx") if f"sfx/{f.name}" in heard}
-    return found
 
 
 def _picture(data: bytes) -> str | None:

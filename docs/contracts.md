@@ -268,11 +268,11 @@ failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`d
 | GET `/api/projects/<p>/media/<area>/<file>` | `area`: `overlays` `sfx` `check`; one file name, a regular file in that folder |
 | POST `/api/library/<kind>?name=<file>` | `kind`: `memes` `logos` `sfx`. The raw bytes → 201 `LibraryFile`: its kind is told by its content, and a name that is taken gets a number. `library_type`, `too_large` |
 | GET `/api/projects/<p>/exports` | → `Exports` |
-| GET `/api/projects/<p>/exports/<file>` | the video, `.srt` or `.jpg`, with ranges; `?download=1` as an attachment |
+| GET `/api/projects/<p>/exports/<file>` | the video, with ranges |
 | POST `/api/projects/<p>/exports/<file>/reveal` | shows it in the Finder (`open -R`) → 204. Only on a Mac |
 | GET, PUT `/api/projects/<p>/cover` | → `CoverState`; PUT a `Cover`: draws it (seconds, no job), then saves it; 400 with why it cannot be drawn |
 | POST `/api/projects/<p>/cover/auto` | Claude, in the conversation, chooses a moment, a headline and a sticker → `CoverState`, drawn, and `plain`: whether nobody heard, so that it is one with the reel's first words |
-| GET `/api/projects/<p>/cover/cover.jpg` | the picture; `?download=1` as an attachment |
+| GET `/api/projects/<p>/cover/cover.jpg` | the picture |
 | POST `/api/projects/<p>/cover/reveal` | as an export's |
 | GET `/assets/…`, everything else without `/api` | the built page; unknown paths get `index.html`. No build: the text of `no_page` |
 

@@ -8,8 +8,8 @@ export const toPaste = (credits: Credit[]): string => [...new Set(credits.filter
 export const unknown = (credits: Credit[]): string => credits.filter(c => c.licence === "unknown").map(c => c.file).join(", ");
 
 /** The words of the captions that sound like others in the finished video: they may be written wrong. */
-export const doubts = (captions: Export["captions"]): { at: number; written: string; heard: string }[] =>
-  (captions?.to_check ?? []).flatMap(({ at, text }) => {
+export const doubts = (found: Export["to_check"]): { at: number; written: string; heard: string }[] =>
+  found.flatMap(({ at, text }) => {
     const m = /captioned "(.*?)", heard "(.*?)"/.exec(text);
     return m ? [{ at, written: m[1], heard: m[2] }] : [];
   });

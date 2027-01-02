@@ -48,6 +48,7 @@ ROOM = 2_000_000_000
 # how long `reel new` may take: seconds, as it reads the head of a recording and one picture,
 # however long that is
 NEW_S = 120
+EXPORT = re.compile(r"reel-(?:4k|1080)(?:-\d{8}-\d{6})?\.mp4")  # an exported video's name
 _writing = threading.Lock()  # of project.json: two requests would each write back what they read
 
 
@@ -118,9 +119,7 @@ def _newest(*files: Path) -> float:
 def exports(place: Place) -> list[Path]:
     """The exported videos, the newest first (not the preview, exports/reel.mp4)."""
     found = [
-        f
-        for f in place.exports.glob("reel-*.mp4")
-        if re.fullmatch(r"reel-(4k|1080)(-\d{8}-\d{6})?\.mp4", f.name) and f.is_file()
+        f for f in place.exports.glob("reel-*.mp4") if EXPORT.fullmatch(f.name) and f.is_file()
     ]
     return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 

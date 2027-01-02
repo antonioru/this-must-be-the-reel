@@ -120,11 +120,8 @@ export type Export = {
   file: string;
   size: "4k" | "1080";
   made_at: string;
-  bytes: number;
   stale: boolean;
-  srt: string | null;
-  cover: string | null; // the still made with it
-  captions: { words: number; heard: number; to_check: { at: number; text: string }[] } | null; // null: they were not checked
+  to_check: { at: number; text: string }[]; // words of its captions that were heard as others
 };
 export type CoverItem = {
   kind: "sticker" | "bubble" | "tag";
@@ -146,13 +143,12 @@ export type Cover = {
 };
 /** `heights`: of the items, as shares of the cover, in the answer to a save only. `stale`: the colours changed since it was made. */
 export type CoverState = { cover: Cover; made_at: string | null; stale: boolean; heights: number[]; duration: number };
-export type OpenItem = { code: "not_reviewed" | "script" | "left_out" | "refused" | "check_stale" | "problem"; text: string; stage: Stage };
 export type Credit = { file: string; licence: "none" | "credit" | "own" | "unknown"; text: string };
 export type Exports = {
-  open: OpenItem[];
+  refused: number; // entries of the edit that an export stops on
+  left_out: number; // the user's own whose moment is not in the reel any more
   exports: Export[];
   credits: Credit[];
-  pictures: string[]; // library memes and logos in the reel
 };
 
 // ---------- shared: the takes and the cut ----------

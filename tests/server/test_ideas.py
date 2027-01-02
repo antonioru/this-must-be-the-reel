@@ -105,7 +105,6 @@ elif args[0] == "render":
     out.parent.mkdir(exist_ok=True)
     out.write_bytes(bytes(range(256)))
     out.with_suffix(".srt").write_text("1")
-    out.with_suffix(".jpg").write_text("still")
     out.with_name(out.stem + ".captions.md").write_text(os.environ["STAND_CAPTIONS"])
 else:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
@@ -653,13 +652,7 @@ def captions_md(d: Path) -> str:
 def test_exports() -> None:
     with studio() as (d, p, call):
         out = p / "exports"
-        got = like("exports", call(f"{API}/exports"))
-        assert (
-            got["exports"] == []
-            and got["open"]
-            == [{"code": "not_reviewed", "text": "2 proposals not reviewed", "stage": "creative"}]
-            and got["pictures"] == ["cat.gif"]
-        )
+        assert like("exports", call(f"{API}/exports"))["exports"] == []
         os.environ["STAND_CAPTIONS"] = captions_md(d)
         for size in ("4k", "1080"):  # not reviewed, and it is exported all the same
             assert call(f"{API}/jobs/export", "POST", {"size": size})[0] == 202
@@ -673,38 +666,20 @@ def test_exports() -> None:
         (out / "reel-4k-20260101-000000.captions.md").write_text(os.environ["STAND_CAPTIONS"])
         os.utime(out / "reel-4k-20260101-000000.captions.md", (0, 0))
         got = like("exports", call(f"{API}/exports"))
-        assert [(x["size"], x["stale"], bool(x["srt"])) for x in got["exports"]] == [
-            ("1080", False, True),
-            ("4k", False, True),
-            ("4k", True, False),
+        assert [(x["size"], x["stale"]) for x in got["exports"]] == [
+            ("1080", False),
+            ("4k", False),
+            ("4k", True),
         ], got
-        assert [x["cover"] for x in got["exports"]] == [
-            got["exports"][0]["file"][:-4] + ".jpg",
-            got["exports"][1]["file"][:-4] + ".jpg",
-            None,
-        ]
-        assert call(f"{API}/exports/{got['exports'][0]['cover']}") == (200, b"still")
-        told = got["exports"][0]["captions"]
-        assert (told["words"], told["heard"], [x["at"] for x in told["to_check"]]) == (
-            3,
-            2,
-            [1.0, 3.0],
-        ), told
-        assert told["to_check"][0]["text"].startswith('"harbour": captioned') and told["to_check"][
-            1
-        ]["text"].startswith('heard "goodbye"')
-        assert got["exports"][2]["captions"] is None
+        first, second = got["exports"][0]["to_check"]
+        assert (first["at"], second["at"]) == (1.0, 3.0), got
+        assert first["text"].startswith('"harbour": captioned')
+        assert second["text"].startswith('heard "goodbye"')
+        assert got["exports"][2]["to_check"] == []
         name = got["exports"][0]["file"]
-        assert call(f"{API}/exports/{name}", Range="bytes=3-5") == (206, b"\3\4\5") and call(
-            f"{API}/exports/{name[:-4]}.srt"
-        ) == (200, b"1")
-        with answer_of(call, f"{API}/exports/{name}?download=1") as r:
-            assert (
-                r.headers["Content-Disposition"] == f'attachment; filename="{name}"'
-                and r.headers["Content-Type"] == "video/mp4"
-            )
+        assert call(f"{API}/exports/{name}", Range="bytes=3-5") == (206, b"\3\4\5")
         with answer_of(call, f"{API}/exports/{name}") as r:
-            assert r.headers["Content-Disposition"] is None
+            assert r.headers["Content-Type"] == "video/mp4"
         link(out / "reel-4k.mp4", d / "stand.py")
         assert not any(
             x["file"] == "reel-4k.mp4" for x in json.loads(call(f"{API}/exports")[1])["exports"]
@@ -721,6 +696,7 @@ def test_exports() -> None:
             f"{name}%0a",
             f"{name}%00",
             "reel-4k-20260101-000001.mp4",
+            f"{name[:-4]}.srt",
             f"{name[:-4]}.captions.md",
             "",
         ):
@@ -750,11 +726,8 @@ def test_cover() -> None:
             call(f"{at}/cover.jpg") == (200, b"\xff\xd8\xffHI")
             and like("cover", call(at))["cover"] == c
         )
-        with answer_of(call, f"{at}/cover.jpg?download=1") as r:
-            assert (
-                r.headers["Content-Disposition"] == 'attachment; filename="a-reel-cover.jpg"'
-                and r.headers["Content-Type"] == "image/jpeg"
-            )
+        with answer_of(call, f"{at}/cover.jpg") as r:
+            assert r.headers["Content-Type"] == "image/jpeg"
         files = contents(p)
         assert (
             refused(call(at, "PUT", c | {"headline": "bad"}), 400, "invalid")
@@ -821,48 +794,24 @@ def test_reveal() -> None:
             routes.REVEAL[:] = was
 
 
-def test_open_items() -> None:
+def test_not_shown() -> None:
+    """What the next export stops on, and what of the user's has lost its moment."""
     with studio() as (d, p, call):
 
-        def items() -> list[tuple[str, str]]:
-            return [
-                (x["code"], x["text"]) for x in like("exports", call(f"{API}/exports"))["open"]
-            ]
+        def not_shown() -> tuple[int, int]:
+            got = like("exports", call(f"{API}/exports"))
+            return got["refused"], got["left_out"]
 
         kept = [e.model_copy(update={"by": "user"}) for e in (SUN, CAT, POP)]
         put(p, *kept)
-        assert items() == []
+        assert not_shown() == (0, 0)
         checked(p, kept[1], left_out=[kept[0], kept[2]])
-        assert items() == [
-            ("left_out", '1 icon lost its moment: "sun.svg"'),
-            ("left_out", '1 sound lost its moment: "pop.wav"'),
-        ]
+        assert not_shown() == (0, 2)
         checked(p, *kept[1:], broken=[kept[0]])
-        assert items() == [("refused", 'The export will stop on "sun.svg": mend it, or remove it')]
-        more = POP.model_copy(update={"event": "end"})
-        # a card is one, whatever waits in it
-        for entries, want in (
-            ([kept[0], POP, more], "1 proposal"),
-            ([SUN, SUN, POP, more], "2 proposals"),
-            # the second sun is not in the edit
-            ([kept[0], POP, more.model_copy(update={"nth": 2})], "2 proposals"),
-        ):
-            put(p, *entries)
-            checked(p, *entries)
-            assert items() == [("not_reviewed", f"{want} not reviewed")], items()
-            assert like("project", call(API))["stages"]["creative"] == {
-                "state": "attention",
-                "note": f"{want[0]} to review",
-            }
-        checked(p, cut="another", left_out=[SUN])
-        put(p, SUN, *kept[1:])
-        (p / "analysis").mkdir()
-        (p / "analysis/script.generated.md").write_text("Hi.")
-        (d / "a-reel.mov").unlink()
-        assert [c for c, _ in items()] == ["problem", "script", "not_reviewed", "check_stale"]
-        assert items()[2][1] == "1 proposal not reviewed"
-        put(p)  # nothing on screen: nothing to check
-        assert [c for c, _ in items()] == ["problem", "script"]
+        assert not_shown() == (1, 0)
+        put(p, SUN, *kept[1:])  # nobody has said yes to this one
+        checked(p, *kept[1:], left_out=[SUN])
+        assert not_shown() == (0, 0)
 
 
 def test_credits() -> None:

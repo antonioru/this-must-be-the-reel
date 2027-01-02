@@ -14,6 +14,5 @@ test("the text to copy: the credits that are asked for, and no unknown one", () 
 });
 
 test("the words to look at again", () => {
-  expect(doubts(exports[0].captions)).toEqual([{ at: 9.78, written: "tidemark", heard: "tide mark" }, { at: 14.9, written: "gulls", heard: "girls" }]);
-  expect(doubts(null)).toEqual([]);
+  expect(doubts(exports[0].to_check)).toEqual([{ at: 9.78, written: "tidemark", heard: "tide mark" }, { at: 14.9, written: "gulls", heard: "girls" }]);
 });
