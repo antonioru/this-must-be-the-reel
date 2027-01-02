@@ -1,7 +1,7 @@
 // The edit as the Scenes step changes it, without React: what plays, and what a change does to it. The page's own buttons and Claude's
 // answers make the same changes.
-import { api } from "../../api";
-import { windowOf, type Clip } from "../../preview/player";
+import { api } from "../../api.ts"; // with their endings: a check runs this file in node as it is
+import { onFrames, windowOf, type Clip } from "../../preview/player.ts";
 import type { Color, Crop, Cut, CutSave, PlannedShot, Scene, SceneChange, Scenes, SceneTake, Shots, Sound } from "../../types";
 
 export type Edit = {
@@ -16,12 +16,15 @@ export const takesOf = (s: Scene) => s.takes.concat(s.excluded);
 export const chosen = (s: Scene, e: Pick<Edit, "picks">): SceneTake => takesOf(s).find(t => t.take === e.picks[s.id])!;
 export const speedOf = (s: Scene, e: Pick<Edit, "picks" | "speeds">, t = chosen(s, e)) => (t.take === e.picks[s.id] ? e.speeds[s.id] : undefined) ?? t.speed;
 
-/** A take plays as its clips (the recording with long pauses cut out); each clip carries the shots framed in it. */
-export const clipsOf = (s: Scene, t: SceneTake, speed: number): Clip[] => t.clips.map(([start, end]) => ({
-  scene: s.id, take: t.take, start, end, speed, words: t.words, shots: t.shots.filter(p => p.end > start + 1e-3 && p.start < end - 1e-3),
-}));
-export const sceneClips = (s: Scene, e: Pick<Edit, "picks" | "speeds">) => clipsOf(s, chosen(s, e), speedOf(s, e));
-export const editList = (scenes: Scene[], e: Pick<Edit, "picks" | "speeds">) => scenes.flatMap(s => sceneClips(s, e));
+/** A take plays as its clips (the recording with long pauses cut out), on the export's frames; each clip carries the shots framed in it. */
+export function clipsOf(S: Scenes, s: Scene, e: Pick<Edit, "picks" | "speeds">, t = chosen(s, e)): Clip[] {
+  const speed = speedOf(s, e, t);
+  return t.clips.map(([a, b]) => {
+    const [start, end] = onFrames(a, b, speed, S.source.fps);
+    return { scene: s.id, take: t.take, start, end, speed, words: t.words, shots: t.shots.filter(p => p.end > a + 1e-3 && p.start < b - 1e-3) };
+  });
+}
+export const editList = (S: Scenes, e: Pick<Edit, "picks" | "speeds">) => S.scenes.flatMap(s => clipsOf(S, s, e));
 export const auto = (scenes: Scene[]): Pick<Edit, "picks" | "speeds"> => ({ picks: Object.fromEntries(scenes.map(s => [s.id, s.auto])), speeds: {} });
 
 /** The saved choices that still fit scenes.json; the others go back to automatic. */
@@ -61,7 +64,7 @@ export function apply(e: Edit, S: Scenes, c: Exclude<SceneChange, { do: "undo" }
       const { [c.scene]: _, ...speeds } = e.speeds;
       return { ...e, picks: { ...e.picks, [c.scene]: c.take }, speeds };
     }
-    case "speed": return { ...e, speeds: { ...e.speeds, [c.scene]: c.speed } };
+    case "speed": return { ...e, speeds: { ...e.speeds, [c.scene]: Math.round(100 * c.speed) / 100 } }; // as the server saves it
     case "trim": {
       const t = chosen(S.scenes.find(s => s.id === c.scene)!, e), i = edgeOf(e, t);
       const was = shots.edges[i] ?? { start: t.shots[0]?.start ?? t.start, end: t.shots.at(-1)?.end ?? t.end };

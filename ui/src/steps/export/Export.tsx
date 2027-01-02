@@ -27,7 +27,7 @@ export function Export() {
     load(slug).then(setFilm, e => setError(e.message));
     if (!detail.single) api.creative(slug).then(setC, e => setError(e.message));
   }, [slug, detail.single]);
-  const list = useMemo(() => (film ? editList(film.S.scenes, film.edit) : []), [film]);
+  const list = useMemo(() => (film ? editList(film.S, film.edit) : []), [film]);
   const laid = useMemo(() => (c ? laidOut(slug, c.overlays, c.check) : []), [slug, c]), heard = useMemo(() => (c ? heardIn(slug, c.effects, c.check) : []), [slug, c]);
   useKeys({ " ": () => viewer.current?.toggle() });
   const back = detail.single ? "scenes" : "creative";

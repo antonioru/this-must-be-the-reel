@@ -94,7 +94,7 @@ export function Creative() {
 const Lend = ({ open, reload }: { open: () => void; reload: () => unknown }) => { useHands({ stage: "creative", open, reload }); return null; };
 /** The video as it is before any idea is in it. */
 function Plain({ film: { S, edit }, onFail }: { film: Film; onFail: (text: string) => void }) {
-  const viewer = useRef<Handle>(null), list = useMemo(() => editList(S.scenes, edit), [S, edit]);
+  const viewer = useRef<Handle>(null), list = useMemo(() => editList(S, edit), [S, edit]);
   useKeys({ " ": () => viewer.current?.toggle() });
   return <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} onFail={onFail} />;
 }
@@ -211,7 +211,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
 
   // ---------- the page ----------
 
-  const list = useMemo(() => editList(S.scenes, edit), [S, edit]), pictures = useRef(new Map<number, string>()), frames = useRef(new Map<number, string>());
+  const list = useMemo(() => editList(S, edit), [S, edit]), pictures = useRef(new Map<number, string>()), frames = useRef(new Map<number, string>());
   const laid = useMemo(() => laidOut(slug, doc.overlays, check, pictures.current), [slug, doc, check]), heard = useMemo(() => heardIn(slug, doc.effects, check), [slug, doc, check]);
   const deck = useMemo(() => cards(doc, check), [doc, check]), here = deck.filter(x => x.state !== "removed"), gone = deck.filter(x => x.state === "removed"), todo = here.filter(x => x.state === "todo");
   const drawn = useMemo(() => new Set((report?.added ?? []).filter(a => a.made_by).map(a => a.name)), [report]), card = here.find(x => x.id === current) ?? null;

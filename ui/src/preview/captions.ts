@@ -12,7 +12,9 @@ export function captionPages(clips: Spoken[]): Page[] {  // the clips that play,
   let t = 0;
   for (const c of clips) {  // per scene, each of its clips: [source start, end, when it plays, speed]
     if (!spans[c.scene]) { spans[c.scene] = []; scenes.push([c.scene, c.words]); }
-    spans[c.scene].push([c.start, c.end, t, c.speed]);
+    const before = spans[c.scene].at(-1);
+    if (before && Math.abs(before[1] - c.start) < 1e-3) before[1] = c.end;  // two that touch are one (render.clips)
+    else spans[c.scene].push([c.start, c.end, t, c.speed]);
     t += (c.end - c.start) / c.speed;
   }
   const placed: [string, number, number, string][] = [];  // render.placed: each word through the clip of its scene that plays its start
@@ -23,7 +25,7 @@ export function captionPages(clips: Spoken[]): Page[] {  // the clips that play,
     const [a, b, o, v] = c, [st, en] = [w.start, w.end].map(x => o + (Math.min(Math.max(x, a), b) - a) / v);
     placed.push([w.text, r3(st), r3(Math.max(en, st + 0.05)), scene]);
   }
-  const groups: (typeof placed)[] = [], sentence = /[.!?]["')\]\u201d\u2019]*$/, clause = /[,;:\u2014\u2013]["')\]\u201d\u2019]*$/;
+  const groups: (typeof placed)[] = [], sentence = /[.!?]["')\]\u201d\u2019\u201c\u00bb\u00ab]*$/, clause = /[,;:\u2014\u2013]["')\]\u201d\u2019\u201c\u00bb\u00ab]*$/;
   for (const w of placed) {  // captions.pages
     const g = groups.at(-1), p = g?.at(-1)!;
     if (g && !(g.length >= CAPTION.words || [...g, w].map(x => x[0]).join(" ").length > CAPTION.chars

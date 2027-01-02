@@ -101,18 +101,21 @@ def film(*scenes: CutScene, source: Source | None = None) -> Cut:
 
 
 def clips(cut: Cut) -> list[dict]:
-    """What the page plays of a cut."""
-    return [
+    """What the page plays of a cut (steps/scenes/edit.ts, editList)."""
+    scenes = [
         {
-            "scene": s.scene,
-            "start": a,
-            "end": b,
-            "speed": s.speed,
-            "words": [w.model_dump() for w in s.words],
+            "id": s.scene,
+            "auto": s.take,
+            "takes": [s.model_dump() | {"clips": render.runs(s.shots)}],
+            "excluded": [],
         }
         for s in cut.scenes
-        for a, b in render.runs(s.shots)
     ]
+    return in_page(
+        "steps/scenes/edit.ts",
+        "page.editList(given, page.auto(given.scenes))",
+        {"source": cut.source.model_dump(), "scenes": scenes},
+    )
 
 
 # ---------- the sound ----------
@@ -218,39 +221,38 @@ def test_framing() -> None:
         assert got == pytest.approx(want, abs=1e-9), (shot, t)
 
 
-def begins(cut: Cut) -> tuple[list[float], list[float]]:
-    """When each clip begins: in the export, and where the page puts what lies on the picture."""
-    tl = render.timeline(cut)
-    lengths = [sum(s.frames for s in clip) / tl.fps for clip in render.clips(tl)]
-    here = [(c["end"] - c["start"]) / c["speed"] for c in clips(cut)]
-    late = in_page("preview/player.ts", "page.delays(given)", clips(cut))
+def played(cut: Cut) -> tuple[list[float], list[float]]:
+    """From where each clip plays, and for how long: in the export, and on the page."""
+    export = render.clips(render.timeline(cut))
     return (
-        [sum(lengths[:i]) for i in range(len(lengths))],
-        [sum(here[:i]) + late[i] for i in range(len(here))],
+        [x for c in export for x in (c[0].start, sum(s.frames for s in c) / render.FPS)],
+        [x for c in clips(cut) for x in (c["start"], (c["end"] - c["start"]) / c["speed"])],
     )
 
 
 def test_whole_frames() -> None:
-    """Every clip has whole frames in the export, and the page counts them alike: what lies on the
-    picture comes at the same frame.
+    """Every clip has whole frames of the video, on the page as in the export. So all that comes
+    after it comes at the same moment.
     """
-    export, page = begins(
+    export, page = played(
         film(
             scene("G01", 1.0, [(1.0, 3.0), (3.4, 5.01)]),
             scene("G02", 1.17, [(10.0, 10.97), (11.2, 12.15), (13.0, 13.01)]),
             scene("G03", 1.04, [(16.0, 17.53), (18.0, 19.0)]),
         )
     )
-    assert page == pytest.approx(export, abs=1e-6) and len(page) == 7
+    assert page == pytest.approx(export, abs=1e-6) and len(page) == 14
 
 
-@pytest.mark.xfail(strict=True, reason="a known difference: a later clip is off by a frame")
-def test_whole_frames_between_two() -> None:
-    """A clip whose start is between two frames of the recording. The export begins it on the
-    nearer one, which can make it a frame longer or shorter. The page does not.
+@pytest.mark.parametrize("fps", [25, 30000 / 1001, 50])
+def test_whole_frames_between_two(fps) -> None:
+    """A clip whose start is between two frames of the recording begins on the nearer one, which
+    can make it a frame longer or shorter. A half goes to the even one, as Python rounds: 6.02 s
+    are 150.5 frames at 25 a second, 8.17 s are 408.5 at 50, and 1.06 s are 26.5 of the video.
     """
-    export, page = begins(film(scene("G01", 1.0, [(1.018, 2.99), (3.5, 5.0)])))
-    assert page == pytest.approx(export, abs=1e-6)
+    spans = [(0.0, 1.06), (1.518, 2.99), (6.02, 7.98), (8.17, 9.5)]
+    export, page = played(film(scene("G01", 1.0, spans), source=recording(fps=fps)))
+    assert page == pytest.approx(export, abs=1e-4)
 
 
 # ---------- the captions ----------
@@ -271,12 +273,11 @@ def test_captions() -> None:
     scenes of one take without a pause between them.
     """
     want, got = pages(
-        # clips on the frame grid
         film(
             scene(
                 "G01",
                 1.0,
-                [(1.0, 3.0), (3.4, 5.0)],
+                [(1.02, 3.0), (3.42, 5.0)],
                 [
                     ("Hello", 1.05, 1.3),
                     ("there,", 1.3, 1.6),
@@ -316,6 +317,15 @@ def test_captions() -> None:
     ), (got, want)
 
 
+def test_caption_over_a_gap() -> None:
+    """Two clips that are less than a frame apart touch on the frame grid, and are one clip for a
+    word that goes on over both.
+    """
+    said = [("Well", 1.1, 2.6), ("then.", 2.7, 2.9)]
+    want, got = pages(film(scene("G01", 1.0, [(1.0, 2.0), (2.01, 3.0)], said)))
+    assert [p["text"] for p in got] == [p.text for p in want] == ["Well then."]
+
+
 def test_caption_look() -> None:
     """The page's numbers for the captions are the engine's."""
     painter = captions.Painter
@@ -341,12 +351,7 @@ def test_caption_look() -> None:
     )
 
 
-MISSING = pytest.mark.xfail(strict=True, reason="a known difference: the page's list lacks it")
-
-
-@pytest.mark.parametrize(
-    "mark", [*"\"')]\u201d\u2019", *(pytest.param(x, marks=MISSING) for x in "\u201c\u00ab\u00bb")]
-)
+@pytest.mark.parametrize("mark", "\"')]\u201d\u2019\u201c\u00ab\u00bb")
 def test_caption_after_a_mark(mark) -> None:
     """A sentence or a clause ends its caption, also where one of these marks follows it."""
     said = [

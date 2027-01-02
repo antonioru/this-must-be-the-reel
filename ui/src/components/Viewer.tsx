@@ -5,7 +5,7 @@ import { isArticle } from "../steps/creative/doc";
 import { captionPages, CAPTION, drawCaption, type Page } from "../preview/captions";
 import { setBlur, setGrade } from "../preview/grade";
 import { confetti, poseAt, type Shown } from "../preview/overlays";
-import { delays, length, out, placeAt, Player, windowOf, type Clip } from "../preview/player";
+import { length, out, placeAt, Player, windowOf, type Clip } from "../preview/player";
 import { SoundPreview } from "../preview/sound";
 import { useReel } from "../reel";
 import { Grade } from "../steps/scenes/Grade";
@@ -45,24 +45,22 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
 
   useEffect(() => {
     const vids: [HTMLVideoElement, HTMLVideoElement] = [va.current!, vb.current!], text = caption.current!, preview = hear.current = new SoundPreview(sound);
-    let queue: Clip[] | null = null, pages: Page[] = [], total = 0, late: number[] = [], was: Now | null = null, bars: [string, number, number][] = [];
+    let queue: Clip[] | null = null, pages: Page[] = [], total = 0, was: Now | null = null, bars: [string, number, number][] = [];
     const visible = new Map<Element, string>(); // the moving pictures on screen: each starts anew when it comes
     const paint = () => {
       const p = player.current, m = p.now();
       if (!m) return;
-      const { laid, heard } = latest.current, i = Math.min(p.qi, p.queue.length - 1), reel = p.mode === "edit";
+      const { laid, heard } = latest.current, reel = p.mode === "edit";
       if (queue !== p.queue) {
         queue = p.queue; pages = captionPages(queue); total = length(queue);
-        late = delays(queue); // what lies on the picture goes by the export's frames
         bars = [];
         let t = 0;
         for (const c of queue) { const b = bars.at(-1); b?.[0] === c.scene ? b[2] += out(c) : bars.push([c.scene, t, t + out(c)]); t += out(c); }
       }
       if (until.current !== null && p.playing && m.at >= until.current) { until.current = null; p.halt(); }
-      const t = m.at + late[i];
       let down = 0, up = 0;
       [...layer.current!.children].forEach((el, k) => {
-        const s = laid[k], pose = s && reel ? poseAt(s, laid, t) : null, img = el as HTMLImageElement;
+        const s = laid[k], pose = s && reel ? poseAt(s, laid, m.at) : null, img = el as HTMLImageElement;
         img.style.visibility = pose ? "visible" : "hidden";
         if (!pose) return void visible.delete(img);
         if (visible.get(img) !== s.src) { visible.set(img, s.src); if (isArticle(s.entry) || /\.gif/.test(s.src)) restart(img, s.src); }
@@ -73,9 +71,9 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
       lift.current!.setAttribute("transform", `translate(0 ${-up * H})`);
       drawCaption(text, pages, m.at, S.output);
       const c = canvas.current;
-      if (c) { const g = c.getContext("2d")!; g.clearRect(0, 0, c.width, c.height); if (reel) laid.forEach(s => confetti(g, s, laid, t)); }
-      const on = p.playing && reel ? heard.filter(h => h.start <= t && t < h.end) : [];
-      on.forEach(h => preview.effect(h.url, t - h.start));
+      if (c) { const g = c.getContext("2d")!; g.clearRect(0, 0, c.width, c.height); if (reel) laid.forEach(s => confetti(g, s, laid, m.at)); }
+      const on = p.playing && reel ? heard.filter(h => h.start <= m.at && m.at < h.end) : [];
+      on.forEach(h => preview.effect(h.url, m.at - h.start));
       preview.quiet(new Set(on.map(h => h.url)));
       const { scene, take } = m.clip, bar = seek.current!;
       bar.max = String(total); bar.value = String(m.at);

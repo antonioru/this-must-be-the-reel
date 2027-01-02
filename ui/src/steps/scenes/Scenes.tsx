@@ -10,7 +10,7 @@ import { failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
-import { apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, sceneClips, snapshot, soundBody, speedOf, takesOf, type Edit, type Film, type Part } from "./edit";
+import { apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, snapshot, soundBody, speedOf, takesOf, type Edit, type Film, type Part } from "./edit";
 import { noFrame, plain, respelled } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
@@ -37,7 +37,7 @@ const PARTS: Part[] = ["shots", "cut", "color", "sound"];
 /** When each scene plays, in seconds of the video. */
 function spans(S: Takes, e: Edit): { scene: Scene; from: number; to: number }[] {
   let t = 0;
-  return S.scenes.map(scene => ({ scene, from: t, to: (t += length(sceneClips(scene, e))) }));
+  return S.scenes.map(scene => ({ scene, from: t, to: (t += length(clipsOf(S, scene, e))) }));
 }
 
 function Editor({ first }: { first: Film }) {
@@ -150,7 +150,7 @@ function Editor({ first }: { first: Film }) {
 
   // ---------- the page ----------
 
-  const list = useMemo(() => editList(S.scenes, { picks: edit.picks, speeds: edit.speeds }), [S, edit.picks, edit.speeds]), all = spans(S, edit);
+  const list = useMemo(() => editList(S, { picks: edit.picks, speeds: edit.speeds }), [S, edit.picks, edit.speeds]), all = spans(S, edit);
   const watch = (from: number, to: number) => viewer.current.play(Math.max(0, from), to);
   const hear = (id: string) => { const s = spans(latest.current.S, latest.current.edit).find(x => x.scene.id === id); if (s) watch(s.from, s.to - 0.05); }; // one scene, and not into the next
   /** Makes the changes, and plays the spot of the first as it is now. */
@@ -161,7 +161,7 @@ function Editor({ first }: { first: Film }) {
       const s = spans(S, edit).find(x => x.scene.id === c.scene);
       if (s) c.do === "speed" ? hear(c.scene) : c.do === "trim" && c.end != null ? watch(s.to - 2, s.to + 0.8) : watch(s.from - 0.8, s.from + 2);
     } else if ("start" in c) {
-      const t = reelAt(editList(S.scenes, edit), c.start);
+      const t = reelAt(editList(S, edit), c.start);
       watch(t - 1.5, t + 2.5);
     }
     return null;
@@ -192,10 +192,10 @@ function Editor({ first }: { first: Film }) {
       <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
         {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>
           {from > 0 && to > from && <Button className="cut" variant="subtle" color="gray" size="compact-sm" onClick={() => watch(from - 1.8, from + 1.8)} leftSection={<IconPlayerPlayFilled size={12} />}>Watch this cut</Button>}
-          <SceneCard slug={slug} n={i + 1} scene={scene} edit={edit} here={now?.scene === scene.id} seconds={to - from} fastest={S.max_speed}
+          <SceneCard slug={slug} n={i + 1} S={S} scene={scene} edit={edit} here={now?.scene === scene.id} seconds={to - from}
             onStep={(side, by) => step(scene, side, by)} onChange={c => makeAndSee([c])}
             onSpeed={speed => change([{ do: "speed", scene: scene.id, speed }], `speed ${scene.id}`)} onHear={() => hear(scene.id)}
-            onTake={t => viewer.current.take(clipsOf(scene, t, speedOf(scene, edit, t)))} />
+            onTake={t => viewer.current.take(clipsOf(S, scene, edit, t))} />
         </Fragment>)}
       </Accordion>
       <ColorDialog opened={dialog === "color"} {...play} value={edit.color} still={still} graded={graded} onGraded={setGraded}
@@ -207,8 +207,8 @@ function Editor({ first }: { first: Film }) {
 
 const why = (t: SceneTake) => (!t.reason ? null : t.reason.startsWith("incomplete") ? "Not complete" : t.reason[0].toUpperCase() + t.reason.slice(1));
 
-function SceneCard({ slug, n, scene, edit, here, seconds, fastest, onStep, onChange, onSpeed, onHear, onTake }: {
-  slug: string; n: number; scene: Scene; edit: Edit; here: boolean; seconds: number; fastest: number;
+function SceneCard({ slug, n, S, scene, edit, here, seconds, onStep, onChange, onSpeed, onHear, onTake }: {
+  slug: string; n: number; S: Takes; scene: Scene; edit: Edit; here: boolean; seconds: number;
   onStep: (side: "start" | "end", by: number) => void; onChange: (c: SceneChange) => void; onSpeed: (speed: number) => void; onHear: () => void; onTake: (t: SceneTake) => void;
 }) {
   const t = chosen(scene, edit), speed = speedOf(scene, edit), out = !t.clips.length, takes = [...takesOf(scene)].sort((a, b) => a.start - b.start);
@@ -232,7 +232,7 @@ function SceneCard({ slug, n, scene, edit, here, seconds, fastest, onStep, onCha
           {takes.length > 1 && <>
             <Title order={3}>{takes.length} takes of this scene</Title>
             <ul className="takes">{takes.map((x, i) => {
-              const mine = !out && x.take === t.take, long = length(clipsOf(scene, x, speedOf(scene, edit, x)));
+              const mine = !out && x.take === t.take, long = length(clipsOf(S, scene, edit, x));
               return (
                 <li key={x.take} className={mine ? "mine" : ""}>
                   <UnstyledButton className="see" aria-label={`Watch take ${i + 1}`} onClick={() => onTake(x)}>{frame(x.start + 0.6)}<IconPlayerPlayFilled size={14} /></UnstyledButton>
@@ -242,7 +242,7 @@ function SceneCard({ slug, n, scene, edit, here, seconds, fastest, onStep, onCha
               );
             })}</ul>
           </>}
-          {!out && <Slider name="Speed" says={`${speed}×${speed === t.speed ? " automatic" : ""}`} from="1×" to={`${fastest}×`} min={1} max={fastest} step={0.01} value={speed} onChange={onSpeed} onLetGo={onHear} />}
+          {!out && <Slider name="Speed" says={`${speed}×${speed === t.speed ? " automatic" : ""}`} from="1×" to={`${S.max_speed}×`} min={1} max={S.max_speed} step={0.01} value={speed} onChange={onSpeed} onLetGo={onHear} />}
           <Group gap="xs">
             <Button variant="light" color="gray" size="xs" onClick={() => onChange(leave(scene, edit))}>{out ? "Put this scene back" : "Leave this scene out"}</Button>
             {!out && speed !== t.speed && <Button variant="light" color="gray" size="xs" onClick={() => onChange({ do: "speed", scene: scene.id, speed: t.speed })}>Automatic speed</Button>}

@@ -6,10 +6,12 @@ export type Clip = { scene: string; take: string; start: number; end: number; sp
 export const span = (c: Clip) => c.end - c.start; // seconds of the recording
 export const out = (c: Clip) => (c.end - c.start) / c.speed; // seconds of the edit
 export const length = (clips: Clip[]) => clips.reduce((a, c) => a + out(c), 0);
-/** How much later than here each clip starts in the export, in seconds of the edit: the export has whole frames in every clip. */
-export function delays(clips: Clip[]): number[] {
-  let exact = 0, frames = 0;
-  return clips.map(c => { const late = frames / 25 - exact; exact += out(c); frames += Math.max(1, Math.round(out(c) * 25)); return late; });
+/** A number as Python rounds it: a half goes to the even one. */
+const round = (x: number) => (x % 1 === 0.5 ? 2 * Math.round(x / 2) : Math.round(x));
+/** A stretch of the recording as the export plays it (render.timeline): from the nearest frame on, for whole frames of the video, which has 25 a second. */
+export function onFrames(a: number, b: number, speed: number, fps: number): [number, number] {
+  const start = round(a * fps) / fps, frames = Math.max(1, round(((b - start) * 25) / speed));
+  return [start, start + (frames * speed) / 25];
 }
 /** How much of the recording's width and height a reel of `output` shows at zoom 1: all of a 9:16 one, the middle of a wide one. */
 export function windowOf({ width, height }: { width: number; height: number }, [w, h]: [number, number]): [number, number] {
@@ -170,8 +172,8 @@ export class Player {
     if (this.mode === "edit" && this.qi >= this.queue.length) { this.queue = list; this.qi = list.length; } // it had ended
     else if (this.mode === "edit") {
       const cur = this.queue[this.qi], t = this.vids[this.front].currentTime;
-      if (list.length === this.queue.length && list.every((c, i) => { const q = this.queue[i]; return c.take === q.take && c.start === q.start && c.end === q.end; })) {
-        this.queue = list; // the same time plays: another speed or framing applies at once
+      if (list.length === this.queue.length && list.every((c, i) => { const q = this.queue[i]; return c.take === q.take && c.start === q.start && Math.abs(c.end - q.end) < 0.05; })) {
+        this.queue = list; // the same time plays, to a frame: another speed or framing applies at once
         this.vids[this.front].playbackRate = list[this.qi].speed;
         this.cueNext();
       } else { // on from the same moment, or from the start of its scene when that is gone, or from what comes in its place

@@ -1,8 +1,8 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import cutFile from "../../../../tests/server/fixtures/api/cut.json";
 import scenesFile from "../../../../tests/server/fixtures/api/scenes.json";
 import colorFile from "../../../../tests/server/fixtures/api/color.json";
-import { length, placeAt, type Clip } from "../../preview/player";
+import { length, placeAt, Player, type Clip } from "../../preview/player";
 import { cropAt } from "../../preview/zoom";
 import type { Cut, PlannedShot, Scenes, Shots } from "../../types";
 import { apply, auto, choices, chosen, clipsOf, editList, leave, nudge, snapshot, soundBody, speedOf, type Edit } from "./edit";
@@ -60,6 +60,7 @@ test("a speed is the chosen take's, and another take has its own; one step soone
   const e = apply(edit(), S, { do: "speed", scene: one.id, speed: 1.1 });
   expect(speedOf(one, e)).toBe(1.1);
   expect(apply(e, S, { do: "take", scene: one.id, take: other.take })).toMatchObject({ picks: { [one.id]: other.take }, speeds: {} });
+  expect(apply(e, S, { do: "speed", scene: one.id, speed: 1.128 }).speeds).toEqual({ [one.id]: 1.13 }); // as the export has it
   const last = plays.shots.at(-1)!.end;
   expect(nudge(one, e, "end", 0.25, 1e4)).toEqual({ do: "trim", scene: one.id, end: Math.round((last + 0.25) * 100) / 100 });
   expect(nudge(one, e, "end", 0.25, last)).toBe(null); // the recording ends there
@@ -87,9 +88,19 @@ test("the clips that play", () => {
   const e = { ...edit(), speeds: { [one.id]: 1.1 } };
   expect(speedOf(one, e)).toBe(1.1);
   expect(speedOf(one, e, other)).toBe(other.speed); // the user's speed is the chosen take's
-  expect(editList(S.scenes, e).filter(c => c.scene === one.id).every(c => c.speed === 1.1 && c.shots.length > 0)).toBe(true);
+  expect(editList(S, e).filter(c => c.scene === one.id).every(c => c.speed === 1.1 && c.shots.length > 0)).toBe(true);
   const t = { ...other, clips: [[0, 2], [3, 5]] as [number, number][], shots: [{ ...other.shots[0], start: 0, end: 2 }, { ...other.shots[0], start: 3, end: 5 }] };
-  expect(clipsOf(one, t, 1).map(c => c.shots.map(p => p.start))).toEqual([[0], [3]]);
+  expect(clipsOf(S, one, e, t).map(c => c.shots.map(p => p.start))).toEqual([[0], [3]]);
+});
+
+test("another speed applies at once, and the video plays on", () => {
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  const videos = [0, 1].map(() => ({ style: {}, currentTime: 0, pause() {}, addEventListener() {} })) as unknown as [HTMLVideoElement, HTMLVideoElement];
+  const player = new Player(videos, [1, 1], { paint() {}, prime: async () => {}, fail() {} }), at = (speed: number) => editList(S, { ...edit(), speeds: { [one.id]: speed } });
+  player.queue = at(1);
+  player.playing = true;
+  player.update(at(1.13)); // whose clips end up to a frame sooner or later
+  expect([player.playing, videos[0].playbackRate]).toEqual([true, 1.13]);
 });
 
 test("the zoom, as shared.zoom_at has it", () => {
