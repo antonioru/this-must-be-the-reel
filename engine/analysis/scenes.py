@@ -37,6 +37,7 @@ from shared import (
     Scenes,
     SceneTake,
     Sound,
+    TakeGroup,
     load,
     now,
     put,
@@ -45,6 +46,8 @@ from shared import (
 )
 
 from . import caption_words, cuts, framing
+from .match_script import SAID
+from .passages import skipped
 from .takes import COMPLETE
 
 log = logging.getLogger(__name__)
@@ -127,7 +130,7 @@ def build(
                 paragraphs=g.paragraphs,
                 sentences=g.sentences,
                 script_text=g.script_text,
-                auto=min(usable, key=lambda r: r.rank).take,
+                auto=_pick(a, g, usable),
                 takes=usable,
                 excluded=excluded,
                 flags=flags,
@@ -144,6 +147,29 @@ def build(
         scenes=scenes,
         sound=sound or Sound(),
     )
+
+
+def _pick(a: Analysis, g: TakeGroup, usable: list[SceneTake]) -> str:
+    """The automatic pick: the best-ranked of the takes that leave out the least.
+
+    What was said goes before a better picture or sound. What a take says twice, as it goes back in
+    itself, counts as left out too, but for as much as the best-ranked take says twice.
+    """
+    said = {
+        c.take: [
+            t.script_token
+            for t in a.alignment
+            if t.op in SAID and t.script_token is not None and c.words[0] <= t.word <= c.words[1]
+        ]
+        for c in g.candidates
+    }
+    spoken = set().union(*said.values())
+    lost = {take: len(skipped(a.script, spoken, set(its))) for take, its in said.items()}
+    twice = {take: len(its) - len(set(its)) for take, its in said.items()}
+    best = min(usable, key=lambda r: r.rank).take
+    return min(
+        usable, key=lambda r: (lost[r.take] + max(0, twice[r.take] - twice[best]), r.rank)
+    ).take
 
 
 def _key(x: CutScene | SceneTake) -> tuple[float, ...]:

@@ -353,7 +353,10 @@ paragraphs, or half a sentence recorded on its own (a take group in `analysis.js
   ones are usable, and the scene is flagged.
 - False starts and attempts abandoned partway are **left out**, each with its reason. They are
   kept, so they can still be picked.
-- The **automatic pick** is the top-ranked usable take.
+- The **automatic pick** is the usable take that leaves out the fewest words that another take says, and of several such
+  takes the top-ranked: what was said goes before a better picture or sound. A small word by itself ("the") does not
+  count, as the recognition drops one now and then. What a take says twice, as it goes back in itself, counts as left out
+  too, but for as much as the top-ranked take says twice.
 
 Every take is cut and framed on its own, so whichever take is picked plays exactly as planned. The
 targets come from three finished reels, the references, which were measured frame by frame and are not in
@@ -1161,7 +1164,8 @@ transcription. The figures of the three reference reels were measured the same w
   words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages). A sentence said again in the
   same breath (less than 0.5 s after) stands there twice, and plays twice.
 - **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
-  of a sentence each lack another word, one of the two words is gone.
+  of a sentence each lack another word, one of the two words is gone. So is a word that only a take has that goes back in itself, and
+  says more words twice than it saves.
 - **The captions trust the script.** A word said a little differently from the script is captioned
   as the script writes it, but for the few cases in [Captions](#captions), and a typo in the script is a
   typo in the captions. The check's own transcription mishears names ("cloth" for "Claude"), so it

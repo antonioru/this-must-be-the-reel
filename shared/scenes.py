@@ -135,7 +135,7 @@ class Scene(Model):
     paragraphs: list[str]
     sentences: list[str]
     script_text: str
-    auto: str  # the automatic pick: the top-ranked usable take
+    auto: str  # the automatic pick: the top-ranked of the usable takes that leave out the least
     takes: list[SceneTake]  # usable attempts, in recording order
     excluded: list[SceneTake]  # false starts and incomplete attempts, kept for reference
     flags: list[str] = []
