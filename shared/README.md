@@ -191,7 +191,7 @@ other files. It holds nothing that has to stay.
 ## The system
 
 `shared.os_differences` has what macOS, Windows and Linux do each in their own way, and the server and the engine both need: a program that is started with all that it starts, and is
-ended with it (`start`, `end`, `stop`, `wait`); a lock that only one program can hold (`take`, `held`); a folder for work that is not done yet, which is held
+ended with it (`start`, `end`, `wait`); a lock that only one program can hold (`take`, `held`); a folder for work that is not done yet, which is held
 for as long as that lasts, and which the next one removes when it was left (`making`); and a path that a library written in C can open on Windows (`plain`). `put(part, to)` in `shared` moves a finished file
 or folder into place, and waits when Windows has the old file, or one in the folder, open.
 
