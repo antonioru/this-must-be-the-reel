@@ -9,29 +9,17 @@ import re
 import shutil
 import subprocess
 from array import array
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
+from made_up import film, recording, scene, shot
 
 from engine.analysis import framing
 from engine.video import captions, overlays, timeline
 from server.projects import undecided
 from server.reel_folder import Place
-from shared import (
-    CaptionWord,
-    Crop,
-    Cut,
-    CutScene,
-    Faces,
-    Overlays,
-    PlannedShot,
-    Sound,
-    Source,
-    runs,
-    sound_filters,
-)
+from shared import Cut, Faces, Overlays, Sound, runs, sound_filters
 from shared.library import asset_of
 
 NODE = shutil.which("node")
@@ -51,54 +39,6 @@ def in_page(file: str, run: str, given: object) -> Any:
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
-
-
-def recording(width: int = 1080, height: int = 1920, fps: float = 25) -> Source:
-    return Source(
-        path="rec.mov",
-        size_bytes=1,
-        mtime=0,
-        duration_s=20,
-        fps=fps,
-        frame_count=500,
-        width=width,
-        height=height,
-        video_codec="h264",
-    )
-
-
-def scene(
-    name: str,
-    speed: float,
-    spans: Sequence[tuple[float, float]],
-    words: Sequence[tuple[str, float, float]] = (),
-) -> CutScene:
-    """A scene that plays these seconds of the recording, and what is said in them."""
-    return CutScene(
-        scene=name,
-        take="T01",
-        start=spans[0][0],
-        end=spans[-1][1],
-        by="auto",
-        speed=speed,
-        shots=[
-            PlannedShot(
-                start=a, end=b, cut="start", level="close", crop=Crop(zoom=1, x=0.5, y=0.5)
-            )
-            for a, b in spans
-        ],
-        words=[CaptionWord(text=t, start=a, end=b) for t, a, b in words],
-    )
-
-
-def film(*scenes: CutScene, source: Source | None = None) -> Cut:
-    return Cut(
-        source=source or recording(),
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=list(scenes),
-    )
 
 
 def clips(cut: Cut) -> list[dict]:
@@ -215,12 +155,12 @@ def test_framing() -> None:
     shots = [still, still | {"crop_end": far}, still | {"crop_end": far, "zoom_from": 8.5}]
     moments = [(s, t) for s in shots for t in (9.9, 10, 10.5, 11.3, 12, 12.1)]
     crops = in_page("preview/zoom.ts", "given.map(([shot, t]) => page.cropAt(shot, t))", moments)
-    for (shot, t), got in zip(moments, crops, strict=True):
+    for (s, t), got in zip(moments, crops, strict=True):
         planned = timeline.TimelineShot(
-            scene="G01", take="T01", speed=1, frames=50, cut="start", level="close", **shot
+            scene="G01", take="T01", speed=1, frames=50, cut="start", level="close", **s
         )
         want = timeline.crop_at(planned, t).model_dump()
-        assert got == pytest.approx(want, abs=1e-9), (shot, t)
+        assert got == pytest.approx(want, abs=1e-9), (s, t)
 
 
 def played(cut: Cut) -> tuple[list[float], list[float]]:
@@ -238,9 +178,9 @@ def test_whole_frames() -> None:
     """
     export, page = played(
         film(
-            scene("G01", 1.0, [(1.0, 3.0), (3.4, 5.01)]),
-            scene("G02", 1.17, [(10.0, 10.97), (11.2, 12.15), (13.0, 13.01)]),
-            scene("G03", 1.04, [(16.0, 17.53), (18.0, 19.0)]),
+            scene("G01", [shot(1.0, 3.0), shot(3.4, 5.01)]),
+            scene("G02", [shot(10.0, 10.97), shot(11.2, 12.15), shot(13.0, 13.01)], speed=1.17),
+            scene("G03", [shot(16.0, 17.53), shot(18.0, 19.0)], speed=1.04),
         )
     )
     assert page == pytest.approx(export, abs=1e-6) and len(page) == 14
@@ -252,8 +192,8 @@ def test_whole_frames_between_two(fps) -> None:
     can make it a frame longer or shorter. A half goes to the even one, as Python rounds: 6.02 s
     are 150.5 frames at 25 a second, 8.17 s are 408.5 at 50, and 1.06 s are 26.5 of the video.
     """
-    spans = [(0.0, 1.06), (1.518, 2.99), (6.02, 7.98), (8.17, 9.5)]
-    export, page = played(film(scene("G01", 1.0, spans), source=recording(fps=fps)))
+    shots = [shot(0.0, 1.06), shot(1.518, 2.99), shot(6.02, 7.98), shot(8.17, 9.5)]
+    export, page = played(film(scene("G01", shots), source=recording(fps=fps)))
     assert page == pytest.approx(export, abs=1e-4)
 
 
@@ -278,8 +218,7 @@ def test_captions() -> None:
         film(
             scene(
                 "G01",
-                1.0,
-                [(1.02, 3.0), (3.42, 5.0)],
+                [shot(1.02, 3.0), shot(3.42, 5.0)],
                 [
                     ("Hello", 1.05, 1.3),
                     ("there,", 1.3, 1.6),
@@ -298,8 +237,7 @@ def test_captions() -> None:
             # "Next" would join "after here" but for the change of scene
             scene(
                 "G02",
-                1.2,
-                [(10.0, 10.96), (11.2, 12.16)],
+                [shot(10.0, 10.96), shot(11.2, 12.16)],
                 [
                     ("Next", 10.02, 10.3),
                     ("scene", 10.3, 10.6),
@@ -307,9 +245,10 @@ def test_captions() -> None:
                     ("faster", 11.22, 11.6),
                     ("now!", 11.6, 12.3),
                 ],
+                speed=1.2,
             ),
-            scene("G03", 1.0, [(14.0, 15.0)], [("Without", 14.1, 14.5), ("any", 14.6, 15.04)]),
-            scene("G04", 1.0, [(15.0, 16.0)], [("pause", 15.1, 15.5), ("here.", 15.5, 15.9)]),
+            scene("G03", [shot(14.0, 15.0)], [("Without", 14.1, 14.5), ("any", 14.6, 15.04)]),
+            scene("G04", [shot(15.0, 16.0)], [("pause", 15.1, 15.5), ("here.", 15.5, 15.9)]),
         )
     )
     assert len(want) >= 10 and [p["text"] for p in got] == [p.text for p in want], (got, want)
@@ -324,7 +263,7 @@ def test_caption_over_a_gap() -> None:
     word that goes on over both.
     """
     said = [("Well", 1.1, 2.6), ("then.", 2.7, 2.9)]
-    want, got = pages(film(scene("G01", 1.0, [(1.0, 2.0), (2.01, 3.0)], said)))
+    want, got = pages(film(scene("G01", [shot(1.0, 2.0), shot(2.01, 3.0)], said)))
     assert [p["text"] for p in got] == [p.text for p in want] == ["Well then."]
 
 
@@ -362,7 +301,7 @@ def test_caption_after_a_mark(mark) -> None:
         ("well," + mark, 1.6, 1.9),
         ("no", 2, 2.2),
     ]
-    want, got = pages(film(scene("G01", 1.0, [(1.0, 3.0)], said)))
+    want, got = pages(film(scene("G01", [shot(1.0, 3.0)], said)))
     assert [p.text for p in want] == ["Yes." + mark, "Oh well," + mark, "no"]
     assert [p["text"] for p in got] == [p.text for p in want]
 
@@ -376,34 +315,7 @@ def test_overlays(tmp_path) -> None:
     that moves under a zoom, along a path, and two top-half memes, the second of which takes over
     from the first.
     """
-    cut = film(
-        CutScene(
-            scene="G01",
-            take="T01",
-            start=10,
-            end=14,
-            by="auto",
-            speed=1,
-            words=[],
-            shots=[
-                PlannedShot(
-                    start=10,
-                    end=12,
-                    cut="start",
-                    level="close",
-                    crop=Crop(zoom=1, x=0.5, y=0.5),
-                    crop_end=Crop(zoom=1.4, x=0.5, y=0.5),
-                ),
-                PlannedShot(
-                    start=12,
-                    end=14,
-                    cut="beat",
-                    level="tight",
-                    crop=Crop(zoom=1.6, x=0.5, y=0.5),
-                ),
-            ],
-        )
-    )
+    cut = film(scene("G01", [shot(10, 12, to=1.4), shot(12, 14, zoom=1.6)]))
     icon = dict(type="icon", asset="red.svg", width=0.3, dur=1.5)
     meme = dict(type="meme", asset="red.png", dur=1)
     entries = [

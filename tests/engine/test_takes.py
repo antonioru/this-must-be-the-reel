@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from made_up import measured
 
 from engine import language, script
 from engine.analysis import (
@@ -26,7 +27,6 @@ from engine.video import render
 from engine.video.timeline import timeline
 from shared import (
     Analysis,
-    AudioAnalysis,
     Color,
     Crop,
     Cut,
@@ -35,11 +35,8 @@ from shared import (
     Played,
     Reel,
     Scenes,
-    Shot,
     Shots,
-    Source,
     Transcript,
-    VisualAnalysis,
     Word,
     house_look,
     load,
@@ -77,40 +74,7 @@ def detect(md: str = MD, spoken: list[tuple[str, float]] = SPOKEN):
             words.append(
                 Word(i=len(words), text=w, start=t0 + 0.4 * j, end=t0 + 0.4 * j + 0.3, conf=0.95)
             )
-    dur = words[-1].end + 1.0
-    env = np.full(int(dur / 0.01), -80.0)
-    for w in words:
-        env[int(w.start / 0.01) : int(w.end / 0.01)] = -35.0
-    aud = AudioAnalysis(
-        sample_rate=16000,
-        hop_s=0.01,
-        noise_floor_db=-80,
-        speech_level_db=-35,
-        speech_threshold_db=-60,
-        peak_db=-20,
-        clipped_samples=0,
-        voiced=[],
-        silences=[],
-    )
-    src = Source(
-        path="synthetic.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=dur,
-        fps=25,
-        frame_count=int(dur * 25),
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
-    vis = VisualAnalysis(
-        analysis_size=(270, 480),
-        shot_detector="none",
-        faces=[],
-        motion=[],
-        brightness=[],
-        shots=[Shot(id="S1", start=0, end=dur, start_frame=0, end_frame=int(dur * 25))],
-    )
+    src, env, aud, vis = measured(words)
     sc = script.parse(md, Path("test.md"), ["sources"])
     al = match_script.align(sc, words)
     det = takes.build(sc, words, al, env, aud, src, vis, Settings(take_gap_s=1.5))

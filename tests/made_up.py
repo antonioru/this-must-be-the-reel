@@ -1,10 +1,15 @@
-"""A made-up reel for the tests: its recording, its shots, its scenes, its cut and its edit."""
+"""A made-up reel for the tests: its recording and what is measured in it, its shots, its scenes,
+its cut and its edit.
+"""
 
 import json
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from shared import (
+    AudioAnalysis,
     CaptionWord,
     Color,
     Crop,
@@ -15,12 +20,14 @@ from shared import (
     Overlay,
     Overlays,
     PlannedShot,
+    Shot,
     Shots,
     Sound,
     SoundEffect,
     SoundEffects,
     Source,
     VisualAnalysis,
+    Word,
     save,
     save_text,
 )
@@ -39,6 +46,37 @@ def recording(duration_s: float = 60, **other) -> Source:
         video_codec="h264",
     )
     return Source(duration_s=duration_s, **usual | other)
+
+
+def measured(words: Sequence[Word]) -> tuple[Source, np.ndarray, AudioAnalysis, VisualAnalysis]:
+    """A recording in which these words are said, and what the analysis measures in it: how loud
+    it is every 10 ms, what else there is about its sound, and its picture, which is one shot
+    without a face.
+    """
+    end = words[-1].end + 1
+    loud = np.full(int(end / 0.01), -80.0)
+    for w in words:
+        loud[int(w.start / 0.01) : int(w.end / 0.01)] = -35.0
+    sound = AudioAnalysis(
+        sample_rate=16000,
+        hop_s=0.01,
+        noise_floor_db=-80,
+        speech_level_db=-35,
+        speech_threshold_db=-60,
+        peak_db=-20,
+        clipped_samples=0,
+        voiced=[],
+        silences=[],
+    )
+    picture = VisualAnalysis(
+        analysis_size=(270, 480),
+        shot_detector="none",
+        shots=[Shot(id="S1", start=0, end=end, start_frame=0, end_frame=int(end * 25))],
+        faces=[],
+        motion=[],
+        brightness=[],
+    )
+    return recording(end), loud, sound, picture
 
 
 def shot(start: float, end: float, zoom: float = 1, to: float = 0, **other) -> PlannedShot:

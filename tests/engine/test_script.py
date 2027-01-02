@@ -8,16 +8,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import numpy as np
 import pytest
-from made_up import recording
+from made_up import measured
 
 from engine import language, script
 from engine.analysis import stages, write_script
 from engine.analysis.evaluate import evaluate
 from engine.analysis.match_script import similarity
 from engine.config import Inputs, Settings
-from shared import AudioAnalysis, Reel, Shot, Sound, Transcript, VisualAnalysis, Word
+from shared import Reel, Sound, Transcript, Word
 
 TEXT = """The baker's cat sleeps on the oven. It doesn't mind the heat, does it? [Cat on screen]
 
@@ -445,29 +444,7 @@ def test_analysis() -> None:
     """The analysis writes the script it makes, and finds the same takes with it once it is given
     back unchanged.
     """
-    end = TAKES[-1].end + 1
-    env = np.full(int(end / 0.01), -80.0)
-    for w in TAKES:
-        env[int(w.start / 0.01) : int(w.end / 0.01)] = -35.0
-    aud = AudioAnalysis(
-        sample_rate=16000,
-        hop_s=0.01,
-        noise_floor_db=-80,
-        speech_level_db=-35,
-        speech_threshold_db=-60,
-        peak_db=-20,
-        clipped_samples=0,
-        voiced=[],
-        silences=[],
-    )
-    vis = VisualAnalysis(
-        analysis_size=(270, 480),
-        shot_detector="none",
-        faces=[],
-        motion=[],
-        brightness=[],
-        shots=[Shot(id="S1", start=0, end=end, start_frame=0, end_frame=int(end * 25))],
-    )
+    src, env, aud, vis = measured(TAKES)
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
         (d / "edit").mkdir()
@@ -480,7 +457,7 @@ def test_analysis() -> None:
                 set(),
             )
             heard = Transcript(model="none", chunks=[], words=TAKES)
-            a = p.detect(recording(end), env, aud, heard, vis, Sound())
+            a = p.detect(src, env, aud, heard, vis, Sound())
             return a.takes, a.groups, a.off_script
 
         made = detect(None)
