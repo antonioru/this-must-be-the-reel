@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import cv2
 import numpy as np
+import pytest
 from pydantic import ValidationError
 from test_creative import put, reel_of, studio
 
@@ -236,12 +237,8 @@ def test_cut_out() -> None:
     cv2.ellipse(head, (570, 975), (150, 200), 0, 0, 360, 255, -1)
     assert cover._cut_out(photo, head)[975, 570, 3] == 255
     for nobody in (np.zeros_like(mask), lamp):
-        try:
+        with pytest.raises(ValueError, match="nobody"):
             cover._cut_out(photo, nobody)
-        except ValueError as e:
-            assert "nobody" in str(e)
-        else:
-            raise AssertionError("cut out nobody")
 
 
 def test_nobody() -> None:
@@ -264,12 +261,8 @@ def test_model() -> None:
         for damaged in (False, True):
             if damaged:
                 model.write_bytes(bytes(1000))
-            try:
+            with pytest.raises(ValueError, match="was not fetched.*switch the cut-out off"):
                 cover._matte(np.zeros((640, 360, 3), np.uint8), model)
-            except ValueError as e:
-                assert "was not fetched" in str(e) and "switch the cut-out off" in str(e)
-            else:
-                raise AssertionError("no model, and it found somebody")
 
 
 def test_format() -> None:
@@ -281,11 +274,8 @@ def test_format() -> None:
         {"kind": "sticker", "asset": "cover/x.gif"},
         {"kind": "tag", "text": "a", "x": 2},
     ):
-        try:
+        with pytest.raises(ValidationError):
             CoverItem.model_validate({"x": 0.5, "y": 0.5} | bad)
-        except ValidationError:
-            continue
-        raise AssertionError(f"accepted {bad}")
 
 
 def test_command() -> None:

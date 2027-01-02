@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from engine import script
 from engine.analysis import stages, write_script
@@ -89,15 +90,6 @@ def same(a: script.Script, b: script.Script) -> None:
     )
 
 
-def no_words(name: str, data: str) -> None:
-    try:
-        load(name, data)
-    except ValueError as e:
-        assert "No spoken text" in str(e), e
-    else:
-        raise AssertionError((name, data))
-
-
 def test_formats() -> None:
     md = load("a.md", TEXT.replace("# 1", "\\# 1"))
     assert len(md.paragraphs) == 3 and md.paragraphs[1].text.startswith("# 1 rule"), md.paragraphs
@@ -106,12 +98,8 @@ def test_formats() -> None:
         same(load(name, b"\xef\xbb\xbf" + data.replace("\n", "\r\n").encode()), md)
     assert [p.section for p in load("a.md", "\ufeff# Title\n\nSaid.").paragraphs] == ["Title"]
     assert load("a.txt", "Caf\xe9 \x93noir\x94".encode("latin-1")).raw == ["Café", "“noir”"]
-    try:
+    with pytest.raises(ValueError, match="^a.pdf is not a .md, .txt, .srt or .vtt file.$"):
         load("a.pdf", TEXT)
-    except ValueError as e:
-        assert str(e) == "a.pdf is not a .md, .txt, .srt or .vtt file."
-    else:
-        raise AssertionError("a .pdf was read")
 
 
 def test_rolling() -> None:
@@ -135,11 +123,17 @@ def test_rolling() -> None:
         "one",
         "two",
     ]
-    for name in ("a.md", "a.txt", "a.srt", "a.vtt"):
-        no_words(name, "")
-    no_words("a.srt", srt("", "", ""))
-    no_words("a.srt", "1\n\n2\n\n3\n")
-    no_words("a.vtt", "WEBVTT\n\nNOTE only this\n")
+    for name, data in (
+        ("a.md", ""),
+        ("a.txt", ""),
+        ("a.srt", ""),
+        ("a.vtt", ""),
+        ("a.srt", srt("", "", "")),
+        ("a.srt", "1\n\n2\n\n3\n"),
+        ("a.vtt", "WEBVTT\n\nNOTE only this\n"),
+    ):
+        with pytest.raises(ValueError, match="No spoken text"):
+            load(name, data)
 
 
 CAT = "The baker's cat sleeps on the oven. It does not mind the heat at all."
@@ -225,12 +219,9 @@ def test_make_once() -> None:
     )
     assert passages(md) == [CAT, BREAD, alike, "And then we ate."] and '10.0 s "Okay."' in md, md
     for few in ([], spoken(("One two three four", 0))):
-        try:
+        with pytest.raises(ValueError) as e:
             write_script.make(few, 1.5)
-        except ValueError as e:
-            assert str(e) == write_script.NO_SPEECH
-        else:
-            raise AssertionError(few)
+        assert str(e.value) == write_script.NO_SPEECH
 
 
 def test_analysis() -> None:

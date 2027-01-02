@@ -66,12 +66,10 @@ def offer(name: str, body: bytes, checksum: str | None = None) -> None:
 
 
 def refused(data: Path, *words: str) -> None:
-    try:
+    """The fetch ends with an error that has these words, and leaves nothing."""
+    with pytest.raises(OSError) as e:
         install_ffmpeg.ready(data)
-    except OSError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {words}")
+    assert all(w in str(e.value) for w in words), e.value
     assert not data.exists() or not list(data.iterdir()), f"it left {list(data.iterdir())}"
 
 

@@ -154,15 +154,6 @@ def heard(x: np.ndarray) -> list[tuple[float, float]]:
     ]
 
 
-def refused(entries: list[dict], *words: str) -> None:
-    try:
-        mixer(*entries)
-    except ValueError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {entries}")
-
-
 def test_format() -> None:
     for bad, word in (
         # one moment, and only one
@@ -181,12 +172,15 @@ def test_format() -> None:
         (beep(words="..."), "words"),
         (beep(start=3), "start"),
     ):
-        refused([bad], "effects.0", word)
-    refused(
-        [beep(), beep(asset="no.wav")], "effects.1 (no.wav): there is no file no.wav in this reel"
-    )
-    refused([beep(asset="text.wav")], "effects.0 (text.wav)", "not a sound")
-    refused([beep(asset="silent.wav")], "effects.0 (silent.wav)", "silent")
+        with pytest.raises(ValueError, match=f"(?s)effects.0.*{word}"):
+            mixer(bad)
+    for asset, why in (
+        ("no.wav", "there is no file no.wav in this reel"),
+        ("text.wav", "not a sound"),
+        ("silent.wav", "silent"),
+    ):
+        with pytest.raises(ValueError, match=rf"effects.1 \({asset}\): .*{why}"):
+            mixer(beep(), beep(asset=asset))
 
 
 def test_when() -> None:

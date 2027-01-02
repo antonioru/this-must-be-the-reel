@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import quote
 
+import pytest
 from test_jobs import make, runs, stand_in
 from test_routes import check_edit, like, refused, running, scratch
 
@@ -62,7 +63,7 @@ def test_upload() -> None:
     """
     with stand_in() as d, running(None) as call:
         (d / "stand.py").write_text(NEW)
-        top, was = d / "input", projects.ROOM
+        top = d / "input"
 
         def send(name: str, data: bytes = b"fine", **headers: str) -> tuple[int, bytes]:
             return call(f"/api/uploads?name={quote(name)}", "POST", data, **headers)
@@ -94,17 +95,13 @@ def test_upload() -> None:
         def usage(_):
             return SimpleNamespace(free=10**9 if [*top.glob(".making-*")] else 0)
 
-        try:
-            projects.ROOM = 10**18
+        with mock.patch.object(projects, "ROOM", 10**18):
             assert "Not enough room" in refused(send("a.mov"), 400, "no_room")
-            projects.ROOM = 0
-            with mock.patch.object(shutil, "disk_usage", usage):
-                projects.upload("a.mov", 10, half())
-            raise AssertionError("half a video was kept")
-        except RequestError as e:
-            assert "whole" in str(e), e
-        finally:
-            projects.ROOM = was
+        with (
+            mock.patch.object(shutil, "disk_usage", usage),
+            pytest.raises(RequestError, match="whole"),
+        ):
+            projects.upload("a.mov", 10, half())
         assert sorted(top.rglob("*")) == before and len(runs(d)) == n
 
 

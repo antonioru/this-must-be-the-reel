@@ -7,6 +7,8 @@ import json
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from shared import (
     LUMA,
     CaptionWord,
@@ -125,13 +127,10 @@ def test_select() -> None:
         (auto, {"G02": 1.21}),
         (auto, {"G02": 1.201}),
         (auto, {"G02": 0.99}),
-        (auto, {"G9": 1.1}),
-    ):  # an unknown scene
-        try:
+        (auto, {"G9": 1.1}),  # an unknown scene
+    ):
+        with pytest.raises(ValueError):
             select(sc, picks, speeds)
-            raise AssertionError(f"accepted {picks} {speeds}")
-        except ValueError:
-            pass
 
 
 def test_own_shots(caplog) -> None:
@@ -243,11 +242,8 @@ def test_own_shots(caplog) -> None:
         (dict(crop=dict(zoom=0.8, x=0.5, y=0.5)), "zoom"),
         (dict(size=2), "size"),
     ):
-        try:
+        with pytest.raises(ValueError, match=f"(?s)shots.0.*{word}"):
             played(shot(11, 12, 2), **bad)
-            raise AssertionError(f"accepted {bad}")
-        except ValueError as e:
-            assert "shots.0" in str(e) and word in str(e), e
     cut = select(scenes(), {"G01": "T02", "G02": "T04"})
     # no shots.json: as planned
     assert with_own_shots(cut.model_copy(deep=True), Path("no such folder")) == cut
@@ -354,16 +350,10 @@ def test_own_cuts(caplog) -> None:
     assert played((13.2, 13.8))[0] == plan and caplog.messages[0].startswith(
         "shots.json, cuts.0: nothing plays 13.20-13.80"
     ), caplog.text
-    try:
+    with pytest.raises(ValueError, match="leave nothing to play"):
         played((0, 1000))
-        raise AssertionError("cuts that leave nothing to play were accepted")
-    except ValueError as e:
-        assert "leave nothing to play" in str(e), e
-    try:
+    with pytest.raises(ValueError, match="(?s)cuts.0.*end"):
         played((12, 12))
-        raise AssertionError("accepted a cut of nothing")
-    except ValueError as e:
-        assert "cuts.0" in str(e) and "end" in str(e), e
 
 
 def test_edges_and_smoothness() -> None:
@@ -604,11 +594,8 @@ def test_color() -> None:
     # black and white: each channel is the luma
     assert all(abs(row[j] - w) < 1e-6 for row in m for j, w in enumerate(LUMA))
     for bad in ({"saturation": 2.1}, {"smoothing": 1.1}, {"smoothing": -0.1}):
-        try:
+        with pytest.raises(ValueError):
             Color(**bad)
-            raise AssertionError(f"{bad} accepted")
-        except ValueError:
-            pass
 
 
 def test_skin() -> None:
@@ -645,8 +632,5 @@ def test_sound() -> None:
     # scenes.json from before the sound: no proposal
     assert Scenes.model_fields["sound"].default_factory() == Sound()
     for bad in ({"ratio": 0.5}, {"mid_q": 9}, {"loudness": -5}, {"by": "me"}):
-        try:
+        with pytest.raises(ValueError):
             Sound(**bad)
-            raise AssertionError(f"{bad} accepted")
-        except ValueError:
-            pass

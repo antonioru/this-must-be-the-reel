@@ -226,12 +226,9 @@ def test_new() -> None:
         ).recording.path == str(odd.resolve()), made
         assert project.find("clip") == project.find("projects/clip") == d / "projects/clip"
         for wrong in ("clip-9", "../clip", "projects"):
-            try:
+            with pytest.raises(ValueError) as e:
                 project.find(wrong)
-            except ValueError as e:
-                assert str(d / wrong) in str(e) and str(d / "projects" / wrong) in str(e), e
-            else:
-                raise AssertionError(wrong)
+            assert str(d / wrong) in str(e.value) and str(d / "projects" / wrong) in str(e.value)
         # at once
         jobs = [
             subprocess.Popen([*REEL, "new", "--video", str(video)], stdout=subprocess.PIPE)
@@ -565,11 +562,8 @@ def test_ended() -> None:
         ), r.stderr[-900:]
         assert not list((folder / "exports").iterdir()), "a file stayed"
         # and the decoder: else the reel would hold its last picture to the next cut
-        with suppress(subprocess.CalledProcessError):
-            raise AssertionError(
-                "nobody said that it failed: "
-                f"{list(render.read_frames(str(d / 'not-there.mov'), 0, 5, 64, 64))}"
-            )
+        with pytest.raises(subprocess.CalledProcessError):
+            list(render.read_frames(str(d / "not-there.mov"), 0, 5, 64, 64))
 
 
 def test_without_project() -> None:
@@ -760,12 +754,8 @@ def test_download() -> None:
                 ("gone", "could not be fetched"),
                 ("m", "is not the file it has to be"),
             ):
-                try:
+                with pytest.raises(RuntimeError, match=why):
                     fetch.download_models(models, model)
-                except RuntimeError as e:
-                    assert why in str(e), e
-                else:
-                    raise AssertionError(f"{why}, and it said nothing")
                 assert {f.name for f in models.iterdir()} == {"m", *small[1:]}
         finally:
             (fetch.MODEL_URLS, fetch.MODEL_FILES, fetch.SMALL) = was

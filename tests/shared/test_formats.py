@@ -46,15 +46,6 @@ def project(slug: str, video: Path, **kw) -> Project:
     )
 
 
-def refused(do, *words: str) -> None:
-    try:
-        do()
-    except ValueError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {words}")
-
-
 def test_places() -> None:
     was = {
         k: os.environ.pop(k, None)
@@ -90,7 +81,9 @@ def test_places() -> None:
 def test_project() -> None:
     with tempfile.TemporaryDirectory() as d:
         video, folder = Path(d) / "Ünïted 'x'.mov", Path(d) / "a-reel"
-        refused(lambda: Project.load(folder), str(folder), "project.json")
+        with pytest.raises(ValueError, match="project.json") as e:
+            Project.load(folder)
+        assert str(folder) in str(e.value)
         p = project("a-reel", video)
         p.save(folder)  # makes the folder
         assert Project.load(folder) == p and p.script is None and p.scenes_saved_at is None
@@ -107,10 +100,14 @@ def test_project() -> None:
             "original back, or start again with this one.",
         )
         (folder / "project.json").write_text(json.dumps(p.model_dump() | {"more": 1}))
-        refused(lambda: Project.load(folder), str(folder), "more")
+        with pytest.raises(ValueError, match="more") as e:
+            Project.load(folder)
+        assert str(folder) in str(e.value)
         for bad in ("../x", "A", "a--b", "-a", "a-", "", "a\n", "a" * 61):
-            refused(lambda: project(bad, video), "slug")
-        refused(lambda: project("a", video, script="other.md"), "script")
+            with pytest.raises(ValueError, match="slug"):
+                project(bad, video)
+        with pytest.raises(ValueError, match="script"):
+            project("a", video, script="other.md")
 
 
 def test_put() -> None:
@@ -220,7 +217,8 @@ def test_by_and_key() -> None:
         )
         now = json.loads(f.read_text())["overlays"]
         assert all(new[k] == v for o, new in zip(old["overlays"], now) for k, v in o.items()), now
-    refused(lambda: Icon(type="icon", asset="a.svg", at=1, by="claude"), "by")
+    with pytest.raises(ValueError, match="by"):
+        Icon(type="icon", asset="a.svg", at=1, by="claude")
 
     icon, sound = was.overlays[0], SoundEffect(asset="sfx/bell.wav", words="the bell")
     for e, other in ((icon, dict(width=0.4)), (sound, dict(volume=-10))):

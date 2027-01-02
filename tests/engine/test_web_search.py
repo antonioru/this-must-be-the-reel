@@ -6,9 +6,11 @@ sites' own is ever opened.
 import json
 import sys
 from contextlib import contextmanager
+from unittest import mock
 
 import cv2
 import numpy as np
+import pytest
 from test_creative import SVG, moving
 from test_project import scratch
 
@@ -102,13 +104,12 @@ sys.stdout.buffer.write(open({str(d / "there")!r} + f"/{{at[-1]}}", "rb").read()
 
 
 def refused(w: web_search.Web, number: int, name: str) -> str:
+    """Why a picture that was found cannot be taken: nothing is put there then."""
     before = sorted(w.folder.rglob("*"))
-    try:
+    with pytest.raises(ValueError) as e:
         w.take(name, number)
-    except ValueError as e:
-        assert sorted(w.folder.rglob("*")) == before, "it was put there all the same"
-        return str(e)
-    raise AssertionError(f"{name} was taken")
+    assert sorted(w.folder.rglob("*")) == before, "it was put there all the same"
+    return str(e.value)
 
 
 def test_no_option() -> None:
@@ -166,16 +167,13 @@ def test_logo() -> None:
         assert [int(mm[240, x, 0]) for x in (240, 330, 342)] == [0, 0, 128], (
             "a circle 8 mm wide on a page of 20 mm"
         )
-        web_search.SVG_S, seconds = 1, web_search.SVG_S
-        try:  # an edge as thick as this one takes minutes, and forty of them hours
+        # an edge as thick as this one takes minutes, and forty of them hours
+        with mock.patch.object(web_search, "SVG_S", 1), pytest.raises(ValueError):
             web_search._frames(
                 b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><filter '
                 b'id="a"><feMorphology operator="dilate" radius="4"/></filter><rect width="9" '
                 b'height="9" filter="url(#a)"/></svg>'
             )
-            raise AssertionError("a stranger's SVG has all the time that it wants")
-        except ValueError:
-            web_search.SVG_S = seconds
         for bad in (
             "http://giphy.com/x",
             "https://giphy.com.evil.test/x",
@@ -219,11 +217,8 @@ def test_meme() -> None:
             None,
         )
         for kind, words in (("song", "x"), ("meme", " ?! ")):
-            try:
+            with pytest.raises(ValueError):
                 w.find(kind, words)
-                raise AssertionError((kind, words))
-            except ValueError:
-                pass
         # a picture that the user has: only what is one, and under the same rules
         (d / "mine.jpg").write_bytes(PNG + b"y")
         (d / "notes.txt").write_text("secret")
@@ -238,11 +233,8 @@ def test_meme() -> None:
             (d / "mine.jpg", ""),
             (d / "mine.jpg", "meme"),
         ):
-            try:
+            with pytest.raises(ValueError):
                 w.take("another", file=str(file), kind=kind)
-                raise AssertionError((file, kind))
-            except ValueError:
-                pass
         # what a reel shows of it goes into the library as it came, and never over a file that is
         # there
         (d / "library/memes").mkdir(parents=True)

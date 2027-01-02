@@ -4,8 +4,11 @@ compare what it really answers with them (same_shape).
 """
 
 import json
+import re
 import tempfile
 from pathlib import Path
+
+import pytest
 
 from server.projects import undecided
 from server.reel_folder import Place
@@ -136,12 +139,8 @@ def test_same_shape() -> None:
         (a | {"list": [{"type": "b", "y": ["1"]}]}, "answer.list[0].y[0]"),
         ([a], "answer"),
     ):
-        try:
+        with pytest.raises(AssertionError, match=re.escape(where)):
             same_shape(bad, a)
-        except AssertionError as e:
-            assert where in str(e), e
-        else:
-            raise AssertionError(f"accepted {bad}")
 
 
 def test_models() -> None:

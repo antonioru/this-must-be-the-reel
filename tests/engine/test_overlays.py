@@ -13,6 +13,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from engine.video import overlays, render
 from shared import CaptionWord, Crop, Cut, CutScene, Faces, Overlays, PlannedShot, Source
@@ -150,15 +151,6 @@ def box(img: np.ndarray) -> tuple[int, int, int, int]:
     return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 
 
-def refused(entries: list[dict], *words: str, gif: bytes = b"") -> None:
-    try:
-        drawer(*entries, gif=gif)
-    except ValueError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {entries}")
-
-
 def test_format() -> None:
     for bad, word in (
         # it comes in
@@ -188,31 +180,27 @@ def test_format() -> None:
         (meme(position="above"), "position"),
         (meme(enter="none"), "enter"),
     ):
-        refused([bad], "overlays.0", word)
-    refused(
-        [icon(), icon(asset="no.svg")], "overlays.1 (no.svg): there is no file no.svg in this reel"
-    )
-    refused([icon(asset="no.png")], "overlays.0 (no.png): there is no file no.png in this reel")
-    refused([icon(asset="text.png")], "overlays.0 (text.png)", "not a PNG")
-    refused([icon(asset="empty.png")], "overlays.0 (empty.png)", "not a PNG")
-    refused(
-        [icon(asset="text.svg")], "overlays.0 (text.svg): it is not a picture that can be drawn"
-    )
-    refused([meme()], "overlays.0 (meme.gif): there is no file meme.gif in this reel")
-    refused(
-        [dict(type="text", text="中", at=10)],
-        "there is no 中",
-        "use an emoji, or an icon" if overlays.EMOJI_FILE else "has no emoji: use an icon",
-    )
-    refused([meme(asset="text.png")], "overlays.0 (text.png)", "not a PNG")
-    # what some sites send as a .gif
-    refused([meme()], "overlays.0 (meme.gif)", "not a GIF", gif=b"RIFF1234WEBPVP8 ")
-    refused(
-        [meme()],
-        "overlays.0 (meme.gif)",
-        "not a GIF that ffmpeg can read",
-        gif=gif(plain("R"))[:13],
-    )
+        with pytest.raises(ValueError, match=f"(?s)overlays.0.*{word}"):
+            drawer(bad)
+    emoji = "use an emoji, or an icon" if overlays.EMOJI_FILE else "has no emoji: use an icon"
+    for bad, why in (
+        (icon(asset="no.svg"), r"\(no.svg\): there is no file no.svg in this reel"),
+        (icon(asset="no.png"), r"\(no.png\): there is no file no.png in this reel"),
+        (icon(asset="text.png"), r"\(text.png\).*not a PNG"),
+        (icon(asset="empty.png"), r"\(empty.png\).*not a PNG"),
+        (icon(asset="text.svg"), r"\(text.svg\): it is not a picture that can be drawn"),
+        (meme(), r"\(meme.gif\): there is no file meme.gif in this reel"),
+        (meme(asset="text.png"), r"\(text.png\).*not a PNG"),
+        (dict(type="text", text="中", at=10), rf"\(中\): there is no 中.*{emoji}"),
+    ):
+        with pytest.raises(ValueError, match=f"overlays.1 {why}"):
+            drawer(icon(), bad)
+    for data, why in (
+        (b"RIFF1234WEBPVP8 ", "not a GIF"),  # what some sites send as a .gif
+        (gif(plain("R"))[:13], "not a GIF that ffmpeg can read"),
+    ):
+        with pytest.raises(ValueError, match=rf"overlays.0 \(meme.gif\).*{why}"):
+            drawer(meme(), gif=data)
 
 
 def test_time() -> None:

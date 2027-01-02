@@ -301,27 +301,19 @@ def test_open_already() -> None:
                     c.sendall(says)
 
             threading.Thread(target=answer).start()
-            try:
+            with pytest.raises(OSError, match=f"{port}.*--port"):
                 routes.serve(None, port, False)
-                raise AssertionError("it started on a port that is taken")
-            except OSError as e:
-                assert str(port) in str(e) and "--port" in str(e), e
 
     # on Windows, where another program has the port for itself alone
-    def alone(*_: object) -> None:
-        raise PermissionError(
-            errno.EACCES,
-            "An attempt was made to access a socket in a way forbidden by its access permissions",
-        )
-
-    was, routes.make_server = routes.make_server, alone
-    try:
+    alone = PermissionError(
+        errno.EACCES,
+        "An attempt was made to access a socket in a way forbidden by its access permissions",
+    )
+    with (
+        mock.patch.object(routes, "make_server", side_effect=alone),
+        pytest.raises(OSError, match=f"{port}.*--port"),
+    ):
         routes.serve(None, port, False)
-        raise AssertionError("it started on a port that is taken")
-    except OSError as e:
-        assert str(port) in str(e) and "--port" in str(e), e
-    finally:
-        routes.make_server = was
 
 
 def test_whose_reels() -> None:
@@ -398,11 +390,10 @@ def test_kept_out() -> None:
                 with (
                     mock.patch.object(routes.os_differences, "making", side_effect=no),
                     mock.patch.object(routes.webbrowser, "open", side_effect=opened),
+                    pytest.raises(OSError) as e,
                 ):
-                    try:
-                        routes.serve(None, 0)
-                    except OSError as e:
-                        assert str(e) == words, e
+                    routes.serve(None, 0)
+                assert str(e.value) == words
             with running(None) as call:
                 assert refused(call("/api/models", "POST", {}), 403, "not_readable") == TEXT[
                     "not_readable"

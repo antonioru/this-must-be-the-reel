@@ -197,6 +197,8 @@ Sources: [pathlib](https://docs.python.org/3/library/pathlib.html), [subprocess]
 - Use pytest. Write plain functions with the name `test_…`, and plain `assert` statements.
 - Test one behavior in each function. The docstring says which.
 - Write the test first when you correct an error. It must fail before the correction.
+- Use `pytest.raises` for an error that must come: `with pytest.raises(ValueError, match="no such file"):`. Pydantic's `ValidationError` is a
+  `ValueError` too. Do not write `try`, `except` and `raise AssertionError` for this.
 - Put back all that a test changes: environment variables, settings, files. Use `monkeypatch` and `tmp_path` for this in new tests:
 
 ```python
@@ -211,5 +213,6 @@ def test_library_dir(monkeypatch, tmp_path):
   that.
 
 Sources: [pytest good practices](https://docs.pytest.org/en/stable/explanation/goodpractices.html),
+[pytest.raises](https://docs.pytest.org/en/stable/how-to/assert.html#assertions-about-expected-exceptions),
 [monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html),
 [tmp_path](https://docs.pytest.org/en/stable/how-to/tmp_path.html).
