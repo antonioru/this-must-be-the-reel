@@ -551,6 +551,7 @@ def test_article() -> None:
         for has in ("", "Are you a robot?"):
             shut = page | {
                 "link": f"https://shut.test/{len(has)}",
+                "date": "",
                 "headline": "Geese fly far",
                 "excerpt": "",
                 "highlight": "Geese fly",
@@ -562,9 +563,9 @@ def test_article() -> None:
                     and has in got["text"]
                     and "browser pane" in got["text"]
                 ), got
-                claude_requests._article(shut["link"], "The Daily Acme. 1 May 2026. Geese fly far")
+                claude_requests._article(shut["link"], "The Daily Acme. Geese fly far")
             [added] = change(p, "creative", {"do": "add", "entry": entry, "article": shut})
-            assert added["entry"]["note"] == f"From The Daily Acme, 1 May 2026. {shut['link']}"
+            assert added["entry"]["note"] == f"From The Daily Acme. {shut['link']}"
         [added] = change(
             p, "creative", {"do": "add", "entry": entry, "article": page | {"link": link}}
         )
@@ -609,7 +610,7 @@ def test_article() -> None:
             {"do": "add", "entry": entry, "article": page},
             pasted=f"Show this: The Daily Acme, 1 May 2026, {said}",
         )
-        assert "The Daily Acme" in added["entry"]["note"]
+        assert added["entry"]["note"] == "From The Daily Acme, 1 May 2026."
         # nothing lies over its words: neither what is there already, nor what comes later, unless
         # the user wants it so
         (p / "edit/overlays/sun.svg").write_text(SVG)

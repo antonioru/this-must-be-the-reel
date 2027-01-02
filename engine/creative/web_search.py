@@ -529,8 +529,7 @@ class Maker:
         self._keep(to, link=url, **page)
         return (
             f"overlays/{to.name} is made, a meme for the layout top-half. Its entry's note is: "
-            f'"From {a.outlet}{f", {a.date}" * bool(a.date)}. {url}". '
-            "Its last picture:"
+            f'"{news.note(a, url)}". Its last picture:'
         ), _frames(data)[0][-1]
 
 

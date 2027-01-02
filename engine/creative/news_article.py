@@ -146,6 +146,11 @@ def source(a: Article, pages: dict[str, str], own: str = "") -> str:
     return url
 
 
+def note(a: Article, url: str) -> str:
+    """What its entry says of it: who published it, when, and where it is read."""
+    return f"From {a.outlet}{f', {a.date}' * bool(a.date)}. {url}".rstrip()
+
+
 @cache
 def _wide(words: str, weight: int) -> float:
     """How wide they are set, in ems."""

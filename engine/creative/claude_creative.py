@@ -402,7 +402,7 @@ class CreativeStep:
             | {
                 "type": "meme",
                 "layout": "top-half",
-                "note": f"From {page.outlet}, {page.date}. {url}".strip(),
+                "note": news_article.note(page, url),
                 "asset": self._free(name, ".png"),
             }
         ), picture
