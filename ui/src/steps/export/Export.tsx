@@ -25,8 +25,8 @@ export function Export() {
   const [film, setFilm] = useState<Film | null>(null), [c, setC] = useState<Creative | null>(null), [error, setError] = useState<string | null>(null);
   const read = useCallback(() => {
     load(slug).then(setFilm, e => setError(e.message));
-    if (!detail.single) api.creative(slug).then(setC, e => setError(e.message));
-  }, [slug, detail.single]);
+    api.creative(slug).then(setC, e => setError(e.message));
+  }, [slug]);
   const drawing = running?.kind === "check" && running.project === slug;
   useEffect(() => { // and again when a job has ended: the ideas are drawn then, or the scenes are others
     if (running && !drawing) tried.current = false; // the check made room for that one, or was refused for it
@@ -40,17 +40,17 @@ export function Export() {
   const list = useMemo(() => (film ? editList(film.S, film.edit) : []), [film]);
   const laid = useMemo(() => (c ? laidOut(slug, c.overlays, c.check) : []), [slug, c]), heard = useMemo(() => (c ? heardIn(slug, c.effects, c.check) : []), [slug, c]);
   useKeys({ " ": () => viewer.current?.toggle() });
-  const back = <Button component="a" variant="default" href={stagePath(slug, detail.single ? "scenes" : "creative")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>;
+  const back = <Button component="a" variant="default" href={stagePath(slug, "creative")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>Creative</Button>;
   const again = () => { setError(null); read(); };
   if (!film || !jobs) return <Opening stage="export" detail={detail} back={back} error={error} onAgain={again} />;
   return (
     <Wizard stage="export" detail={detail} notice={wrongIn(detail, error, () => setError(null))}
       title="Your finished video"
-      about={detail.single ? "Watch it once more. Then make the finished video in 4K." : "Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."}
+      about="Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."
       back={back} status={drawing && "Updating the preview…"}
       preview={<Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />}>
       <Finished onFail={setError} onPlay={t => viewer.current?.play(Math.max(0, t - 0.7), t + 2)} />
-      {!detail.single && <Cover onFail={setError} />}
+      <Cover onFail={setError} />
     </Wizard>
   );
 }
@@ -64,7 +64,7 @@ const Make = ({ sign: Sign, title, children }: { sign: Icon; title: string; chil
 );
 
 function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; onPlay: (at: number) => void }) {
-  const { slug, detail } = useReel(), { jobs, running, refresh } = useJobsNow(), job = jobs!.export, on = job.state === "running";
+  const { slug } = useReel(), { jobs, running, refresh } = useJobsNow(), job = jobs!.export, on = job.state === "running";
   const [data, setData] = useState<Exports | null>(null), [watching, setWatching] = useState(false);
   const [asked, setAsked] = useState<string | boolean>(false), starting = coming(asked, job);
   const read = useCallback(() => { api.exports(slug).then(setData, e => onFail(e.message)); }, [slug]);
@@ -113,7 +113,7 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
         {odd.length > 0 && <Fold title={`${odd.length === 1 ? "One word" : `${odd.length} words`} in the captions to check`}>
           <Stack gap="xs" align="start">
             {odd.map((o, i) => <Group key={i} gap="xs"><Button variant="light" size="xs" onClick={() => onPlay(o.at)} leftSection={<IconPlayerPlayFilled size={12} />}>“{o.written}”</Button><Text size="sm" c="dimmed">sounds like “{o.heard}”</Text></Group>)}
-            {!detail.single && <Anchor href={stagePath(slug, "analysis")} onClick={follow}>Correct a word</Anchor>}
+            <Anchor href={stagePath(slug, "analysis")} onClick={follow}>Correct a word</Anchor>
           </Stack></Fold>}
         {paste && <div><Text c="dimmed" mb="xs">A sound asks for a credit. Put this under your post: “<span className="say">{paste}</span>”</Text><Copy /></div>}
         {whose && <Text c="dimmed">Make sure you may use these sounds: {whose}</Text>}

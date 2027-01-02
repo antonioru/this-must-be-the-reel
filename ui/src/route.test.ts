@@ -20,9 +20,9 @@ test("addresses", () => {
 
 test("a video opens at the first step that is not behind the user", () => {
   const as = (analysis: string, scenes: string, creative: string, exported: string, more = {}) => ({
-    single: false, summary: project.summary,
+    summary: project.summary,
     stages: Object.fromEntries(Object.entries({ analysis, scenes, creative, export: exported }).map(([k, state]) => [k, { state, note: "" } as StageState])), ...more,
-  } as Pick<Detail, "stages" | "summary" | "single">);
+  } as Pick<Detail, "stages" | "summary">);
   const none = { summary: null };
   expect(firstStage(as("ready", "blocked", "blocked", "blocked", none))).toBe("analysis");
   expect(firstStage(as("attention", "blocked", "blocked", "blocked", none))).toBe("analysis"); // it failed
@@ -30,7 +30,6 @@ test("a video opens at the first step that is not behind the user", () => {
   expect(firstStage(as("attention", "ready", "blocked", "blocked"))).toBe("scenes"); // the script it wrote itself is nobody's matter here
   expect(firstStage(as("done", "done", "attention", "ready"))).toBe("creative");
   expect(firstStage(as("done", "done", "done", "ready"))).toBe("export");
-  expect(firstStage(as("blocked", "ready", "blocked", "ready", { single: true }))).toBe("scenes");
   const early = as("done", "ready", "blocked", "blocked");
   expect((["analysis", "scenes", "creative", "export"] as const).map(s => opens(early, s))).toEqual([true, true, false, false]);
 });

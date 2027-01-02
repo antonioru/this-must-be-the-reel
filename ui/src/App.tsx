@@ -16,18 +16,7 @@ const SCREENS: Record<Stage, ComponentType> = { analysis: Analysis, scenes: Scen
 
 export function App() {
   const route = useRoute();
-  return <JobsContext value={useJobs(route.at === "reel" ? route.slug : null)}>{route.at === "reel" ? <Open key={route.slug} slug={route.slug} stage={route.stage} /> : <Home />}</JobsContext>;
-}
-
-/** A new video; a server for one edit (`reel-ui --analysis A --edit E`) has only that one, so it goes straight there. */
-function Home() {
-  const [known, setKnown] = useState(false);
-  useEffect(() => {
-    api.projects().then(async ({ projects: [p, more] }) => p && !more && p.slug === "edit" && (await api.project(p.slug)).single)
-      .catch(() => false) // the screen says what is wrong
-      .then(single => (single ? go(stagePath("edit", "scenes"), { replace: true }) : setKnown(true)));
-  }, []);
-  return known ? <Upload /> : null;
+  return <JobsContext value={useJobs(route.at === "reel" ? route.slug : null)}>{route.at === "reel" ? <Open key={route.slug} slug={route.slug} stage={route.stage} /> : <Upload />}</JobsContext>;
 }
 
 /** One video: what every step needs of it, then the step. One that is not open yet leads to the one that is. */

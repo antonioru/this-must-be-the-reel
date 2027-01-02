@@ -13,15 +13,14 @@ export function parse(path: string): Route {
 export const stagePath = (slug: string, stage: Stage) => `/p/${slug}/${stage}`;
 
 /** The step a video opens at: the first one that is not behind the user. The scenes are, once they are saved; Creative once it has run. */
-export function firstStage({ stages, summary, single }: Pick<Detail, "stages" | "summary" | "single">): Stage {
-  if (single) return "scenes";
+export function firstStage({ stages, summary }: Pick<Detail, "stages" | "summary">): Stage {
   if (!summary || stages.analysis.state === "running") return "analysis";
   if (stages.scenes.state !== "done") return "scenes";
   return stages.creative.state === "done" || stages.export.state === "done" ? "export" : "creative";
 }
 /** Whether a step can be opened now. */
-export const opens = ({ stages, summary, single }: Pick<Detail, "stages" | "summary" | "single">, s: Stage): boolean =>
-  s === "analysis" ? !single : (single || !!summary) && stages[s].state !== "blocked";
+export const opens = ({ stages, summary }: Pick<Detail, "stages" | "summary">, s: Stage): boolean =>
+  s === "analysis" || (!!summary && stages[s].state !== "blocked");
 
 // ---------- history ----------
 

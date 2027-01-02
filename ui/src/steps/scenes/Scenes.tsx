@@ -147,7 +147,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
       await api.saveCut(slug, cutBody(edits.now)); // the user's yes to the scenes
       await reload();
       setGuard(null);
-      go(stagePath(slug, detail.single ? "export" : "creative"));
+      go(stagePath(slug, "creative"));
     } catch (e) {
       setError((e as ApiError).message);
     }
@@ -214,12 +214,12 @@ function Editor({ first, written }: { first: Film; written: string }) {
       back={<Button variant="default" disabled={!steps || !!again} onClick={undo}
         leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
       next={<Button size="md" disabled={!!again} onClick={next} rightSection={<IconArrowRight size={18} />}>
-        Next: {detail.single ? "export" : "creative"}</Button>}
+        Next: creative</Button>}
       preview={<Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} graded={graded} onNow={setNow} onFail={setError}>
         <Button variant="light" onClick={() => setDialog("color")} leftSection={<IconPalette size={18} />}>Color</Button>
         <Button variant="light" onClick={() => setDialog("smooth")} leftSection={<IconWaveSine size={18} />}>Smoothness</Button>
       </Viewer>}>
-      {!detail.single && <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />}
+      <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />
       <LeftOut all={unheard(remarksIn(script), S, edit)} waits={again ? null : busy(running, slug)} onBack={restore} />
       <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
         {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>

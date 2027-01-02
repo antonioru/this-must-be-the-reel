@@ -32,7 +32,7 @@ const NONE: never[] = [];
 /** The video as it will be, on a phone: the takes with their cuts, framing, colour, sound and captions, and what lies on it. Nothing is
  *  rendered for it: what plays is the recording. Drawn on every frame straight into the page, no React in there. */
 export function Viewer({ S, list, color, sound, graded = true, laid = NONE, heard = NONE, onNow, onFail, children, ref }: Props) {
-  const { slug, detail, reload } = useReel(), [W, H] = S.output;
+  const { slug, reload } = useReel(), [W, H] = S.output;
   const va = useRef<HTMLVideoElement>(null), vb = useRef<HTMLVideoElement>(null), phone = useRef<HTMLDivElement>(null), footage = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), caption = useRef<SVGTextElement>(null), lift = useRef<SVGGElement>(null);
   const seek = useRef<HTMLInputElement>(null), time = useRef<HTMLSpanElement>(null), grade = useRef<SVGSVGElement>(null), blur = useRef(0);
@@ -147,7 +147,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
   return (
     <section className="viewer" aria-label="Preview">
       <div className="screen">
-        <div ref={phone} className="phone" style={{ aspectRatio: `${W} / ${H}`, ...(!detail.single && { backgroundImage: `url(${at(slug, "thumb.jpg")})` }) }}>
+        <div ref={phone} className="phone" style={{ aspectRatio: `${W} / ${H}`, backgroundImage: `url(${at(slug, "thumb.jpg")})` }}>
           <div ref={footage} className={graded ? "footage graded" : "footage"}>
             {[va, vb].map((ref, i) => ( // the class is the player's: React sets it once
               <video key={i} ref={ref} className={i ? "back" : ""} src={at(slug, "video")} preload="auto" playsInline

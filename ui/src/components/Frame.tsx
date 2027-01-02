@@ -19,8 +19,8 @@ export const Thumb = ({ slug }: { slug: string }) => <Frame picture={<img src={a
 
 /** The line right under the video, at the same place in every step: the way to the other videos, and `children`, the player's time. */
 export function Under({ children }: { children?: ReactNode }) {
-  const detail = useContext(ReelContext)?.detail, more = detail && !detail.single; // no reel: the page that has them all
-  return (more || children) && <p className="time">
-    {more && <Button className="mine" component="a" href="/" onClick={follow} title={detail.name} variant="subtle" size="compact-sm" leftSection={<IconLayoutGrid size={16} />}>Your videos</Button>}{children}
+  const detail = useContext(ReelContext)?.detail; // none: the page that has them all
+  return (detail || children) && <p className="time">
+    {detail && <Button className="mine" component="a" href="/" onClick={follow} title={detail.name} variant="subtle" size="compact-sm" leftSection={<IconLayoutGrid size={16} />}>Your videos</Button>}{children}
   </p>;
 }

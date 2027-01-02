@@ -20,8 +20,7 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
   stage: Stage; detail?: Detail; title?: ReactNode; about?: ReactNode; preview?: ReactNode; below?: ReactNode; notice?: ReactNode;
   back?: ReactNode; status?: ReactNode; next?: ReactNode; busy?: boolean; children?: ReactNode;
 } & Omit<ComponentProps<"div">, "title">) {
-  const steps = detail?.single ? STAGES.filter(s => s === "scenes" || s === "export") : STAGES;
-  const here = steps.indexOf(stage);
+  const here = STAGES.indexOf(stage);
   return (
     <div className="wizard" {...rest}>
       <header><div className="wide">
@@ -29,11 +28,11 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
           <a className="brand" href="/" onClick={follow}><img src={logo} alt="This must be the reel" /></a>
           <nav aria-label="Steps">
             <Stepper className="steps" active={here}
-              onStepClick={i => go(stagePath(detail!.slug, steps[i]))} wrap={false}>
-              {steps.map((s, i) => {
+              onStepClick={i => go(stagePath(detail!.slug, STAGES[i]))} wrap={false}>
+              {STAGES.map((s, i) => {
                 const [name, Sign] = STEPS[s], now = s === stage, can = !now && !!detail && opens(detail, s);
                 const done = can && detail.stages[s].state === "done"; // those before it are done all the same
-                return <Stepper.Step key={s} className={done ? "done" : ""} label={<>{now && <small>Step {i + 1} of {steps.length}</small>}{name}</>} icon={done ? <IconCheck /> : <Sign />} progressIcon={<Sign />} completedIcon={<IconCheck />}
+                return <Stepper.Step key={s} className={done ? "done" : ""} label={<>{now && <small>Step {i + 1} of {STAGES.length}</small>}{name}</>} icon={done ? <IconCheck /> : <Sign />} progressIcon={<Sign />} completedIcon={<IconCheck />}
                   loading={detail?.stages[s].state === "running"} allowStepSelect={can} disabled={!can && !now} aria-current={now ? "step" : undefined} aria-label={now ? undefined : name /* in one hand only its sign shows */} />;
               })}
             </Stepper>
