@@ -10,7 +10,7 @@ from typing import get_args
 from unittest.mock import patch
 
 import numpy as np
-from made_up import put
+from made_up import put, write_seen
 from test_creative import JOKE, LOGO, SAID, SVG, check, make, reel_of, studio
 from test_project import files, reel
 
@@ -21,6 +21,7 @@ from shared import (
     Crop,
     Cut,
     Faces,
+    FaceSample,
     Icon,
     IconStyle,
     LeftOut,
@@ -722,10 +723,9 @@ def test_cover() -> None:
     with studio() as (d, p):
         put(p, Icon(type="icon", asset="overlays/acme.svg", words="three", dur=0.8))
         faces = [
-            {"t": t / 5, "found": t != 3, "sharpness": 100 + t % 4, "yaw": 0} for t in range(20)
+            FaceSample(t=t / 5, found=t != 3, sharpness=100 + t % 4, yaw=0) for t in range(20)
         ]
-        (p / "analysis").mkdir(exist_ok=True)
-        (p / "analysis/visual.json").write_text(json.dumps({"key": "", "data": {"faces": faces}}))
+        write_seen(p, *faces)
         text, sheet = cover.brief(reel_of(p))
         # 12 of them, 4 in a row
         assert (
@@ -761,18 +761,9 @@ def test_cover() -> None:
         assert (
             plain[0].headline == "ONE TWO THREE\nFOUR FIVE SIX" and len({c.at for c in plain}) == 3
         )
-        assert all(
-            any(abs(c.at - f["t"]) < 1e-6 and f["found"] for f in faces) for c in told + plain
-        )
+        assert all(any(abs(c.at - f.t) < 1e-6 and f.found for f in faces) for c in told + plain)
         save(p / "edit/faces.json", Faces(faces=[]))
-        (p / "analysis/visual.json").write_text(
-            json.dumps(
-                {
-                    "key": "",
-                    "data": {"faces": [f | {"found": False, "sharpness": 0} for f in faces]},
-                }
-            )
-        )
+        write_seen(p, *(FaceSample(t=f.t, found=False) for f in faces))
         assert [c.cutout for c in cover.plain(reel_of(p))] == [False] * 3, (
             "nobody is seen in the whole video: the photo stays whole"
         )

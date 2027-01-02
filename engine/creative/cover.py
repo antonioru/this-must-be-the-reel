@@ -13,7 +13,6 @@ stay in the 3:4 middle, which a profile shows.
 
 from __future__ import annotations
 
-import json
 import logging
 import subprocess
 import tempfile
@@ -39,10 +38,12 @@ from shared import (
     Model,
     Overlays,
     Reel,
+    VisualAnalysis,
     load,
     models_dir,
     os_differences,
     read,
+    stage_result,
     with_own_shots,
     writing,
 )
@@ -444,14 +445,14 @@ def _moments(reel: Reel, cut: Cut) -> list[float]:
 
     Each is the sharpest around with the face to the camera.
     """
-    faces = json.loads(reel.visual.read_text())["data"]["faces"]
+    faces = stage_result(reel.visual, VisualAnalysis).faces
     # nobody is seen in the whole video: any moment then, and the photo stays whole
-    faces = [f for f in faces if f["found"]] or faces
+    faces = [f for f in faces if f.found] or faces
     plays = [(s.start, s.end) for c in cut.scenes for s in c.shots]
-    faces = [f for f in faces if any(a <= f["t"] < b for a, b in plays)] or faces
+    faces = [f for f in faces if any(a <= f.t < b for a, b in plays)] or faces
     n = min(PHOTOS, len(faces))
     parts = [faces[len(faces) * i // n : len(faces) * (i + 1) // n] for i in range(n)]
-    return [max(part, key=lambda f: f["sharpness"] * (1 - abs(f["yaw"])))["t"] for part in parts]
+    return [max(part, key=lambda f: f.sharpness * (1 - abs(f.yaw))).t for part in parts]
 
 
 def _parts(reel: Reel) -> tuple[Cut, Faces, list[float], str, dict[str, str]]:

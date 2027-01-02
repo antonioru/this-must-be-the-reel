@@ -510,10 +510,12 @@ def check_edit(call, reel: str, analysis: Path, edit: Path) -> None:
         json.dumps(
             {
                 "data": {
+                    "model": "",
+                    "chunks": [],
                     "words": [
                         {"i": i, "text": t, "start": a, "end": a + 0.4, "conf": 1}
                         for i, (t, a) in enumerate((("hi", 1), ("so", 6.2), ("far", 7)))
-                    ]
+                    ],
                 }
             }
         )

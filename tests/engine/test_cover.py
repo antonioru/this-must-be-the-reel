@@ -16,13 +16,13 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 import pytest
-from made_up import film, put, recording
+from made_up import film, put, recording, write_seen
 from pydantic import ValidationError
 from test_creative import reel_of, studio
 
 from engine.__main__ import main
 from engine.creative import cover
-from shared import Cover, CoverItem, Faces, Icon, house_look, save
+from shared import Cover, CoverItem, Faces, FaceSample, Icon, house_look, save
 
 GRID = (240, 1680)  # what a profile shows of 1920
 
@@ -204,10 +204,7 @@ def test_stickers() -> None:
     """
     with studio() as (_, p):
         put(p, Icon(type="icon", asset="overlays/acme.svg", words="three", dur=0.8))
-        (p / "analysis").mkdir(exist_ok=True)
-        (p / "analysis/visual.json").write_text(
-            json.dumps({"data": {"faces": [{"t": 0.2, "found": True, "sharpness": 1, "yaw": 0}]}})
-        )
+        write_seen(p, FaceSample(t=0.2, found=True, sharpness=1))
         item = Cover.model_validate_json(cover.plain(reel_of(p))[0].model_dump_json()).items[0]
         assert item == item.model_copy(update=cover.SPOTS[0]), item
 

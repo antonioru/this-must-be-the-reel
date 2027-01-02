@@ -1,15 +1,22 @@
-"""What the analysis found: analysis/analysis.json.
+"""What the analysis found: analysis/analysis.json, and the files of its stages.
 
 The recording, what was heard and seen, the script, and the takes with the evidence behind them.
 """
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Literal
 
 from .base import SCHEMA_VERSION, Model
 
 Range = tuple[int, int]
+
+
+def stage_result[M: Model](path: Path, kind: type[M]) -> M:
+    """What a stage found, as transcript.json and visual.json have it beside the stage's key."""
+    return kind.model_validate(json.loads(path.read_text())["data"])
 
 
 class Source(Model):

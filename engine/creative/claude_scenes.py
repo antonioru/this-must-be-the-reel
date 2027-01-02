@@ -7,7 +7,6 @@ a change can be made.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 
@@ -25,10 +24,12 @@ from shared import (
     Shots,
     Sound,
     Spelled,
+    Transcript,
     Word,
     load,
     read,
     respelled,
+    stage_result,
     with_own_shots,
 )
 
@@ -119,10 +120,7 @@ class ScenesStep:
         self.plan = load(reel.scenes, Scenes)
         self.cut = with_own_shots(load(reel.cut, Cut), reel.shots)
         self.own = read(reel.shots, Shots)  # what the user changed
-        self.heard = [
-            Word.model_validate(w)
-            for w in json.loads(reel.transcript.read_text())["data"]["words"]
-        ]
+        self.heard = stage_result(reel.transcript, Transcript).words
         self.timeline = timeline(self.cut)
         self.color, self.sound = read(reel.color, Color), read(reel.sound, Sound)
         self.scenes = {s.id: s for s in self.plan.scenes}

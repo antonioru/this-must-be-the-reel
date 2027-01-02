@@ -1,5 +1,6 @@
 """A made-up reel for the tests: its recording, its shots, its scenes, its cut and its edit."""
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from shared import (
     Cut,
     CutScene,
     Faces,
+    FaceSample,
     Overlay,
     Overlays,
     PlannedShot,
@@ -18,7 +20,9 @@ from shared import (
     SoundEffect,
     SoundEffects,
     Source,
+    VisualAnalysis,
     save,
+    save_text,
 )
 
 
@@ -90,6 +94,18 @@ def write_edit(project: Path, cut: Cut, faces: Sequence[tuple[float, ...]] = ())
         ("faces", Faces(faces=faces)),
     ):
         save(project / f"edit/{name}.json", part)
+
+
+def write_seen(project: Path, *faces: FaceSample) -> None:
+    """What the analysis saw in the recording of a project: these faces, in visual.json."""
+    seen = VisualAnalysis(
+        analysis_size=(0, 0), shot_detector="", shots=[], faces=faces, motion=[], brightness=[]
+    )
+    (project / "analysis").mkdir(exist_ok=True)
+    save_text(
+        project / "analysis/visual.json",
+        json.dumps({"key": "", "data": seen.model_dump(mode="json")}),
+    )
 
 
 def put(project: Path, *entries: Overlay | SoundEffect) -> None:

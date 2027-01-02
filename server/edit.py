@@ -5,7 +5,6 @@ All of it is checked before anything is written (Saving, in server/README.md).
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import subprocess
@@ -22,10 +21,12 @@ from shared import (
     Scenes,
     Shots,
     Sound,
+    Transcript,
     load,
     save,
     select,
     sound_filters,
+    stage_result,
     with_own_shots,
 )
 
@@ -89,15 +90,14 @@ def save_shots(place: Place, new: Shots) -> Shots:
 
     What is said in the time that it adds is filled in here, from the transcript.
     """
-    sc, f = scenes(place), place.transcript
-    said = json.loads(f.read_text())["data"]["words"] if f.exists() else []
-    for p in new.edges:
-        p.words = [
-            CaptionWord(text=w["text"], start=w["start"], end=w["end"])
-            for w in said
-            if p.start <= (w["start"] + w["end"]) / 2 < p.end
+    plans: list[Scenes | Cut] = [scenes(place)]
+    heard = stage_result(place.transcript, Transcript).words if place.transcript.exists() else []
+    for edges in new.edges:
+        edges.words = [
+            CaptionWord(text=w.text, start=w.start, end=w.end)
+            for w in heard
+            if edges.start <= (w.start + w.end) / 2 < edges.end
         ]
-    plans: list[Scenes | Cut] = [sc]
     if place.cut.exists():
         plans.append(load(place.cut, Cut))
     with tempfile.TemporaryDirectory() as d:  # a mistake is found before it is saved
