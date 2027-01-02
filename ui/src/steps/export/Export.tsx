@@ -118,7 +118,7 @@ const Finished = ({ onFail, onPlay }: { onFail: (text: string | null) => void, o
 
   const read = useCallback(() => {
     api.exports(slug).then(setData, e => onFail(e.message))
-  }, [slug])
+  }, [slug, onFail])
 
   useEffect(read, [read, job.state, job.started, jobs!.check.ended]) // what was made, and what the check found
 
@@ -267,13 +267,12 @@ const Cover = ({ onFail }: { onFail: (text: string | null) => void }) => {
   const [c, setC] = useState<CoverState & { plain?: boolean } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [typed, setTyped] = useState<string | null>(null) // typed: words that are not on it yet
-  const read = () => api.cover(slug).then(setC, e => onFail(e.message))
+  const read = useCallback(() => api.cover(slug).then(setC, e => onFail(e.message)), [slug, onFail])
   const text = typed ?? c?.cover.headline ?? ''
 
   useEffect(() => {
-    setTyped(null)
     read()
-  }, [slug])
+  }, [read])
 
   useHands({ stage: 'export', reload: read }) // one that they asked Claude for in the chat
 

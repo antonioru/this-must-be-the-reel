@@ -264,10 +264,10 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
       <div className="screen">
         <div ref={phone} className="phone" style={{ aspectRatio: `${W} / ${H}`, backgroundImage: `url(${at(slug, 'thumb.jpg')})` }}>
           <div ref={footage} className={graded ? 'footage graded' : 'footage'}>
-            {[va, vb].map((ref, i) => ( // the class is the player's: React sets it once
+            {[0, 1].map(i => ( // the class is the player's: React sets it once
               <video
                 key={i}
-                ref={ref}
+                ref={i ? vb : va}
                 className={i ? 'back' : ''}
                 src={at(slug, 'video')}
                 preload="auto"

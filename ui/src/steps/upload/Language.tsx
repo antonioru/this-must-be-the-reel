@@ -94,7 +94,7 @@ export const useLanguage = (onError: (text: string) => void) => {
       }, () => {})
     }
     was.current = running?.kind === 'models'
-  }, [running])
+  }, [running, onError])
 
   return {
     language,

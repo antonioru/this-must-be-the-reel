@@ -315,6 +315,12 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const looked = useRef(ended)
   const checked = useRef<string | null>(null)
 
+  const watch = (x: Idea) => {
+    due.current = null
+    setCurrent(x.id)
+    if (x.start !== null) viewer.current.play(Math.max(0, x.start - 0.8), x.end! + 0.6)
+  }
+
   useEffect(() => { // it has ended, or the scenes are others: how it stands now
     if (ended === looked.current) return
     looked.current = ended
@@ -323,8 +329,8 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       accept(now, asSaved.current.doc)
       const x = cards(edits.now, now.check).find(k => k.id === due.current || k.sounds.some(s => s.id === due.current))
       if (x && x.state !== 'removed') watch(x)
-    }).catch((e: ApiError) => setError(e.message))
-  }, [ended, slug])
+    }).catch((e: ApiError) => edits.show({ error: e.message }))
+  }, [ended, slug, edits])
 
   useEffect(() => { // once for each edit of these scenes: one that failed is not tried for ever
     if (running && !drawing) checked.current = null // the check made room for that one, and comes after it
@@ -332,9 +338,9 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     checked.current = rev
     api.start(slug, 'check').then(refresh, (e: ApiError) => {
       if (e.code === 'busy') checked.current = null
-      else setError(e.message)
+      else edits.show({ error: e.message })
     })
-  }, [need, running, saving, rev, ended, slug, refresh])
+  }, [need, running, drawing, saving, rev, ended, slug, refresh, edits])
 
   // ---------- the page ----------
 
@@ -357,12 +363,6 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     if (f) frames.current.set(x.id, at(slug, `media/${f}`, check!.made_at))
     else if (key && x.state === 'removed' && !frames.current.has(x.id)) frames.current.set(x.id, at(slug, `media/check/${key}.jpg`))
     return frames.current.get(x.id) ?? null
-  }
-
-  const watch = (x: Idea) => {
-    due.current = null
-    setCurrent(x.id)
-    if (x.start !== null) viewer.current.play(Math.max(0, x.start - 0.8), x.end! + 0.6)
   }
 
   const drop = (x: Idea) => {

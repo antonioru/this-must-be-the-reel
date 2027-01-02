@@ -97,7 +97,7 @@ export const Upload = () => {
       setWanted(false)
       setError(e.message)
     })
-  }, [wanted, ready, script])
+  }, [wanted, ready, here, language, video, script])
 
   /** How far the video is, under its name. */
   const progress = ({ error, sent, file }: Video) => {

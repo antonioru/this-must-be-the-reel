@@ -1,5 +1,5 @@
 import { useEventListener } from '@mantine/hooks'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 /** What a slider's events come to. In Chrome it jumps to a finger as soon as that touches it, also when the finger only wants to push the page. So
  *  the first change of a touch waits: the next one takes its place, letting go makes it count, and a page that moves instead drops it. */
@@ -54,7 +54,7 @@ export const Slider = ({ name, says, from, to, value, onChange, onLetGo, ...rang
     now.current = { onChange, onLetGo }
   })
 
-  const { current: hand } = useRef(grip(v => now.current.onChange(v), () => now.current.onLetGo?.()))
+  const [hand] = useState(() => grip(v => now.current.onChange(v), () => now.current.onLetGo?.()))
   const input = useEventListener('change', hand.done) // the browser's: React's onChange is every move
   return (
     <label className="slider">
