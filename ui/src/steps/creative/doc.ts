@@ -254,6 +254,18 @@ export function linksIn(text: string): string[] {
   return (text.match(/(https?:\/\/|www\.)[^\s<>"']+/gi) ?? []).map(l => clean(l).replace(/^www\./i, "https://www.").replace(/^https?/i, s => s.toLowerCase())).filter(l => URL.canParse(l) && new URL(l).hostname.includes("."));
 }
 
+/** One change of something that is there. `id`: the card's own, or that of one of its sounds. */
+function decided(
+  d: Doc, c: Exclude<CreativeChange, { do: "undo" | "picture" | "add" }>, id: number, card: Card, deck: Card[],
+): Doc {
+  const sound = id === card.id ? undefined : id;
+  switch (c.do) {
+    case "change": return change(d, id, c.entry);
+    case "remove": return remove(d, card, sound);
+    case "keep": return keep(d, card, sound);
+    case "back": return putBack(d, card, deck, sound);
+  }
+}
 /** What Claude changed, made in the edit. "undo" is the page's: it keeps the edits before. */
 export function made(d: Doc, check: Check | null, changes: Exclude<CreativeChange, { do: "undo" | "picture" }>[]): Doc {
   let last: Own<Overlay> | undefined; // what the change before put on the picture: the sound after it, on its name, is its own, not an older one's of that name
@@ -266,9 +278,9 @@ export function made(d: Doc, check: Check | null, changes: Exclude<CreativeChang
       continue;
     }
     last = undefined;
-    const x = all(d).find(x => x.key === c.key), card = deck.find(k => k.id === x?.id || k.sounds.some(s => s.id === x?.id)), sound = card && card.id !== x?.id ? x?.id : undefined;
-    if (!x || !card) continue;
-    d = c.do === "change" ? change(d, x.id, c.entry) : c.do === "remove" ? remove(d, card, sound) : c.do === "keep" ? keep(d, card, sound) : putBack(d, card, deck, sound);
+    const x = all(d).find(x => x.key === c.key);
+    const card = deck.find(k => k.id === x?.id || k.sounds.some(s => s.id === x?.id));
+    if (x && card) d = decided(d, c, x.id, card, deck);
   }
   return d;
 }
