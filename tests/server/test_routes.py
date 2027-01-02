@@ -22,6 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from made_up import recording, shot
 from test_fixtures import fixture, same_shape
 
 from server import routes
@@ -35,13 +36,11 @@ from shared import (
     Color,
     Crop,
     Cut,
-    PlannedShot,
     Scene,
     Scenes,
     SceneTake,
     Shots,
     Sound,
-    Source,
     color_tables,
     house_look,
     skin_tables,
@@ -81,17 +80,6 @@ def scratch(d: str) -> tuple[Path, Path]:
     analysis.mkdir()
     video = Path(d) / "rec.mov"
     video.write_bytes(bytes(range(256)) * 4)
-    src = Source(
-        path=str(video),
-        size_bytes=1024,
-        mtime=0,
-        duration_s=10,
-        fps=25,
-        frame_count=250,
-        width=1080,
-        height=1920,
-        video_codec="h264",
-    )
     t = SceneTake(
         take="T01",
         start=1,
@@ -104,16 +92,12 @@ def scratch(d: str) -> tuple[Path, Path]:
         pace=4,
         speed=1.0,
         clips=[(1, 6)],
-        shots=[
-            PlannedShot(
-                start=1, end=6, cut="start", level="close", crop=Crop(zoom=1, x=0.5, y=0.5)
-            )
-        ],
+        shots=[shot(1, 6)],
     )
     sc = Scenes(
         generated_at="2026-01-01T00:00:00+00:00",
         analysis="analysis.json",
-        source=src,
+        source=recording(10, path=str(video)),
         output=(720, 1280),
         eye_target=(0.5, 0.5),
         pace_target=4.0,

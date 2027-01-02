@@ -9,12 +9,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from made_up import recording
 
 from engine import script
 from engine.analysis import stages, write_script
 from engine.analysis.evaluate import evaluate
 from engine.config import Inputs, Settings
-from shared import AudioAnalysis, Reel, Shot, Sound, Source, Transcript, VisualAnalysis, Word
+from shared import AudioAnalysis, Reel, Shot, Sound, Transcript, VisualAnalysis, Word
 
 TEXT = """The baker's cat sleeps on the oven. It doesn't mind the heat, does it? [Cat on screen]
 
@@ -243,17 +244,6 @@ def test_analysis() -> None:
         voiced=[],
         silences=[],
     )
-    src = Source(
-        path="x.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=end,
-        fps=25,
-        frame_count=int(end * 25),
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
     vis = VisualAnalysis(
         analysis_size=(270, 480),
         shot_detector="none",
@@ -273,9 +263,8 @@ def test_analysis() -> None:
                 Settings(),
                 set(),
             )
-            a = p.detect(
-                src, env, aud, Transcript(model="none", chunks=[], words=TAKES), vis, Sound()
-            )
+            heard = Transcript(model="none", chunks=[], words=TAKES)
+            a = p.detect(recording(end), env, aud, heard, vis, Sound())
             return a.takes, a.groups, a.off_script
 
         made = detect(None)

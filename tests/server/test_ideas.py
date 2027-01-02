@@ -16,6 +16,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from unittest import mock
 
+from made_up import film, put, recording
 from test_fixtures import fixture, same_shape
 from test_jobs import ended, make, stand_in, until
 from test_routes import like, refused, running, scratch
@@ -30,7 +31,6 @@ from shared import (
     Check,
     Cover,
     CoverItem,
-    Cut,
     Icon,
     LeftOutEntry,
     Meme,
@@ -43,7 +43,6 @@ from shared import (
     ShownEntry,
     SoundEffect,
     SoundEffects,
-    Source,
     Text,
     Transcript,
     Word,
@@ -118,17 +117,6 @@ SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><script>alert(1)</script><rect '
     'width="9" height="9"/></svg>'
 )
-SOURCE = Source(
-    path="rec.mov",
-    size_bytes=4,
-    mtime=0,
-    duration_s=10,
-    fps=25,
-    frame_count=250,
-    width=1080,
-    height=1920,
-    video_codec="h264",
-)
 API = "/api/projects/a-reel"
 
 
@@ -160,10 +148,7 @@ def studio():
             (d / "library" / kind).mkdir(parents=True, exist_ok=True)
             (d / "library" / kind / f).write_text(data)
         p = make(d / "projects", "a-reel", scenes_saved_at="2026-01-01T00:00:00+00:00")
-        save(
-            p / "edit/cut.json",
-            Cut(source=SOURCE, output=(720, 1280), analysed_at="", saved_at="then", scenes=[]),
-        )
+        save(p / "edit/cut.json", film(source=recording(10), saved_at="then"))
         for f, data in (
             ("overlays/sun.svg", SVG),
             ("overlays/cat.gif", "GIF89a"),
@@ -182,17 +167,6 @@ def studio():
         finally:
             for k in ("REEL_LIBRARY_DIR", "STAND_CAPTIONS"):
                 del os.environ[k]
-
-
-def put(p: Path, *entries) -> None:
-    save(
-        p / "edit/overlays.json",
-        Overlays(overlays=[e for e in entries if not isinstance(e, SoundEffect)]),
-    )
-    save(
-        p / "edit/sfx.json",
-        SoundEffects(effects=[e for e in entries if isinstance(e, SoundEffect)]),
-    )
 
 
 def checked(p: Path, *entries, left_out=(), broken=(), cut: str = "then") -> None:

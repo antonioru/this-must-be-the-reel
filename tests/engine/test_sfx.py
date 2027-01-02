@@ -14,19 +14,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from made_up import film, recording, scene, shot
 
 from engine.video import render, sfx
-from shared import (
-    CaptionWord,
-    Crop,
-    Cut,
-    CutScene,
-    Overlays,
-    PlannedShot,
-    Reel,
-    SoundEffects,
-    Source,
-)
+from shared import Cut, Overlays, Reel, SoundEffects
 
 RATE = render.RATE
 RNG = np.random.default_rng(0)
@@ -36,48 +27,12 @@ def cut(length: float = 2) -> Cut:
     """Two scenes of `length` seconds in the reel: G10, from 10 s of the recording, and G30, from
     30 s of it, 1.2 times as fast and zooming in.
     """
-    src = Source(
-        path="x.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=600,
-        fps=25,
-        frame_count=15000,
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
-    said = {
-        10: [("Anthropic", 10.2, 10.6), ("makes", 10.6, 10.8), ("Claude,", 10.8, 11.2)],
-        30: [("Claude", 30.6, 30.9), ("costs", 30.9, 31.2), ("$20.", 31.2, 31.8)],
-    }
-    return Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            CutScene(
-                scene=f"G{a}",
-                take=f"T{a}",
-                start=a,
-                end=a + length * v,
-                by="auto",
-                speed=v,
-                words=[CaptionWord(text=w, start=s, end=e) for w, s, e in said[a]],
-                shots=[
-                    PlannedShot(
-                        start=a,
-                        end=a + length * v,
-                        cut="start",
-                        level="close",
-                        crop=Crop(zoom=1, x=0.5, y=0.5),
-                        crop_end=z,
-                    )
-                ],
-            )
-            for a, v, z in ((10, 1, None), (30, 1.2, Crop(zoom=1.1, x=0.5, y=0.5)))
-        ],
+    first = [("Anthropic", 10.2, 10.6), ("makes", 10.6, 10.8), ("Claude,", 10.8, 11.2)]
+    then = [("Claude", 30.6, 30.9), ("costs", 30.9, 31.2), ("$20.", 31.2, 31.8)]
+    return film(
+        scene("G10", [shot(10, 10 + length)], first),
+        scene("G30", [shot(30, 30 + length * 1.2, to=1.1)], then, speed=1.2),
+        source=recording(600),
     )
 
 
@@ -514,9 +469,7 @@ def test_write() -> None:
             ("sfx/mine.wav", -14, "user"),
         ]
         # a close-up framed by hand (shots.json) is one of the reel's, as the render shows it
-        own = PlannedShot(
-            start=14, end=15, cut="beat", level="close", crop=Crop(zoom=1.5, x=0.5, y=0.5)
-        )
+        own = shot(14, 15, zoom=1.5, cut="beat")
         (edit / "shots.json").write_text(json.dumps({"shots": [own.model_dump()]}))
         (edit / "sfx.json").unlink()
         (folder / "sparkle.wav").rename(folder / "beat.wav")

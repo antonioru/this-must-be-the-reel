@@ -16,7 +16,8 @@ from io import StringIO
 from pathlib import Path
 from unittest import mock
 
-from test_ideas import API, SUN, contents, put, studio
+from made_up import put
+from test_ideas import API, SUN, contents, studio
 from test_jobs import ended, stand_in, until
 from test_projects import NEW
 from test_routes import like, refused, running

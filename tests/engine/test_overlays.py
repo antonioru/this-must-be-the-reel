@@ -14,9 +14,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
+from made_up import film, scene, shot
 
 from engine.video import overlays, render
-from shared import CaptionWord, Crop, Cut, CutScene, Faces, Overlays, PlannedShot, Source
+from shared import Cut, Faces, Overlays
 
 GREY = 128
 # twice as wide as high, with margins
@@ -31,44 +32,7 @@ def cut() -> Cut:
     close. The recording has the reel's shape, so in the first shot the shares of the frame are the
     same in both.
     """
-    src = Source(
-        path="x.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=60,
-        fps=25,
-        frame_count=1500,
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
-    return Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            CutScene(
-                scene=f"G{a}",
-                take=f"T{a}",
-                start=a,
-                end=a + 2,
-                by="auto",
-                speed=1,
-                words=[],
-                shots=[
-                    PlannedShot(
-                        start=a,
-                        end=a + 2,
-                        cut="start",
-                        level="close",
-                        crop=Crop(zoom=z, x=0.5, y=0.5),
-                    )
-                ],
-            )
-            for a, z in ((10, 1), (30, 2))
-        ],
-    )
+    return film(scene("G10", [shot(10, 12)]), scene("G30", [shot(30, 32, zoom=2)]))
 
 
 def drawer(*entries: dict, gif: bytes = b"") -> overlays.Drawer:
@@ -223,37 +187,16 @@ def test_moments() -> None:
     2, 4 and 5.52 s.
     """
 
-    def scene(a: float, words: dict[str, float], *cuts: float, speed: float = 1) -> CutScene:
-        return CutScene(
-            scene=f"G{a}",
-            take=f"T{a}",
-            start=a,
-            end=cuts[-1],
-            by="auto",
-            speed=speed,
-            words=[CaptionWord(text=w, start=t, end=t + 0.2) for w, t in words.items()],
-            shots=[
-                PlannedShot(
-                    start=x, end=y, cut="split", level="close", crop=Crop(zoom=1, x=0.5, y=0.5)
-                )
-                for x, y in zip((a, *cuts), cuts)
-            ],
-        )
-
     def reel(speed: float = 1) -> render.Timeline:
-        c = cut()
-        c.scenes = [
-            scene(
-                10,
-                {"Look": 10.12, "at": 10.72, "Claude.": 11.32, "Now,": 13, "then": 13.8},
-                10.6,
-                12,
-                14,
-                speed=speed,
-            ),
-            scene(30, {"Claude": 30.12, "wins": 31.2, "again!": 32.72}, 31.52, 33),
-        ]
-        return render.timeline(c)
+        said = lambda words: [(word, at, at + 0.2) for word, at in words.items()]
+        first = {"Look": 10.12, "at": 10.72, "Claude.": 11.32, "Now,": 13, "then": 13.8}
+        then = {"Claude": 30.12, "wins": 31.2, "again!": 32.72}
+        return render.timeline(
+            film(
+                scene("G10", [shot(10, 10.6), shot(10.6, 12), shot(12, 14)], said(first), speed),
+                scene("G30", [shot(30, 31.52), shot(31.52, 33)], said(then)),
+            )
+        )
 
     def when(tl: render.Timeline | None = None, **kw) -> tuple[float, float] | None:
         tl = tl or reel()

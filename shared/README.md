@@ -249,5 +249,6 @@ tests/shared/
   test_selection.py        what select() accepts and refuses, save(), the colour curves, the skin tables, the sound filters
   test_os_differences.py   a program's end with all that it started, the lock, making(), plain()
   test_start.py            the start script of the repository, with stand-ins for uv and curl
+tests/made_up.py           makes the files of a reel, for the tests of all packages
 tests/as_windows.py        runs a test of any package as if on Windows
 ```

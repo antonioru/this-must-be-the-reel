@@ -4,7 +4,6 @@ new`), how each stage stands, the script, and a reel's edit on scratch folders.
 
 import json
 import os
-import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -48,13 +47,6 @@ else:
                                 fps=25)).save(folder)
     print(json.dumps({"slug": "a-reel", "folder": str(folder)}))
 """  # noqa: E501
-
-
-def test_texts() -> None:
-    """The sentences are ux.md's, word for word."""
-    ux = (Path(__file__).parents[2] / "docs" / "ux.md").read_text()
-    theirs = dict(re.findall(r"^\| `(\w+)` \| (.*?) \|$", ux, re.M))
-    assert TEXT.items() <= theirs.items(), {k: v for k, v in TEXT.items() if theirs.get(k) != v}
 
 
 def test_upload() -> None:

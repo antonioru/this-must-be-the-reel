@@ -16,12 +16,13 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 import pytest
+from made_up import film, put, recording
 from pydantic import ValidationError
-from test_creative import put, reel_of, studio
+from test_creative import reel_of, studio
 
 from engine.__main__ import main
 from engine.creative import cover
-from shared import Cover, CoverItem, Cut, Faces, Icon, Source, house_look, save
+from shared import Cover, CoverItem, Faces, Icon, house_look, save
 
 GRID = (240, 1680)  # what a profile shows of 1920
 
@@ -299,26 +300,8 @@ def test_command() -> None:
             ],
             check=True,
         )
-        save(
-            edit / "cut.json",
-            Cut(
-                source=Source(
-                    path=str(video),
-                    size_bytes=1,
-                    mtime=0,
-                    duration_s=2,
-                    fps=25,
-                    frame_count=50,
-                    width=270,
-                    height=480,
-                    video_codec="h264",
-                ),
-                output=(720, 1280),
-                analysed_at="",
-                saved_at="",
-                scenes=[],
-            ),
-        )
+        source = recording(2, path=str(video), width=270, height=480)
+        save(edit / "cut.json", film(source=source))
         save(edit / "color.json", house_look())
         save(edit / "faces.json", Faces(faces=[(0, 0.5, 0.5, 0.4, 0.3)]))
         (edit / "overlays/red.svg").write_text(

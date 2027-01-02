@@ -21,31 +21,22 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 import pytest
+from made_up import film, put, scene, shot, write_edit
 from test_project import REEL, clip, files, new, reel, scratch
 from test_sfx import tone, wav
 
 from engine import ffmpeg
 from engine.creative import ideas, news_article
 from shared import (
-    CaptionWord,
-    Color,
-    Crop,
     Cut,
-    CutScene,
-    Faces,
     Icon,
     Link,
     Links,
     Meme,
-    Overlays,
-    PlannedShot,
     Project,
     Reel,
     Removed,
-    Shots,
-    Sound,
     SoundEffect,
-    SoundEffects,
     Text,
     desk_dir,
     entry_key,
@@ -88,60 +79,13 @@ def make(d: Path, name: str) -> Path:
     p = Path(new("--video", clip(d / f"{name}.mov", 4))["folder"])
     # cut from a copy, as the reel of a phone's recording is
     src = ffmpeg.probe(Path(shutil.copy2(Project.load(p).recording.path, p / "recording.mp4")))
-    words = [CaptionWord(text=w, start=0.05 + i / 2, end=0.45 + i / 2) for i, w in enumerate(SAID)]
-    save(
-        p / "edit/cut.json",
-        Cut(
-            source=src,
-            output=(720, 1280),
-            analysed_at="",
-            saved_at="then",
-            scenes=[
-                CutScene(
-                    scene=f"G{i}",
-                    take="T1",
-                    start=2 * i,
-                    end=2 * i + 1.96,
-                    by="auto",
-                    speed=1,
-                    words=words[4 * i : 4 * i + 4],
-                    shots=[
-                        PlannedShot(
-                            start=2 * i,
-                            end=2 * i + 1.96,
-                            cut="start",
-                            level="medium",
-                            crop=Crop(zoom=1, x=0.5, y=0.5),
-                        )
-                    ],
-                )
-                for i in range(2)
-            ],
-        ),
-    )
-    for name, part in (
-        ("color", Color()),
-        ("sound", Sound()),
-        ("shots", Shots()),
-        ("overlays", Overlays()),
-        ("sfx", SoundEffects()),
-        ("faces", Faces(faces=[(t / 5, 0.5, 0.5, 0.3, 0.2) for t in range(20)])),
-    ):
-        save(p / f"edit/{name}.json", part)
+    words = [(w, 0.05 + i / 2, 0.45 + i / 2) for i, w in enumerate(SAID)]
+    halves = scene("G0", [shot(0, 1.96)], words[:4]), scene("G1", [shot(2, 3.96)], words[4:])
+    faces = [(t / 5, 0.5, 0.5, 0.3, 0.2) for t in range(20)]
+    write_edit(p, film(*halves, source=src, saved_at="then"), faces)
     for folder in ("overlays", "sfx"):
         (p / "edit" / folder).mkdir()
     return p
-
-
-def put(p: Path, *entries) -> None:
-    save(
-        p / "edit/overlays.json",
-        Overlays(overlays=[e for e in entries if not isinstance(e, SoundEffect)]),
-    )
-    save(
-        p / "edit/sfx.json",
-        SoundEffects(effects=[e for e in entries if isinstance(e, SoundEffect)]),
-    )
 
 
 def check(p: Path, *args) -> dict:

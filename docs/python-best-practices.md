@@ -209,6 +209,13 @@ def test_library_dir(monkeypatch, tmp_path):
 ```
 
 - Do not use the network, a real recording or Claude. Make a small video with FFmpeg, and use a stand-in program for the rest.
+- [`tests/made_up.py`](../tests/made_up.py) makes the files of a reel: its recording, its scenes, its cut and its edit. Say only what your test is
+  about:
+
+```python
+film(scene("G1", [shot(10, 11), shot(12, 13, zoom=2)], [("Hello", 10.2, 10.6)]))
+```
+
 - Give each test file a different name in the full project. The test files import helpers from each other, and pytest needs different names for
   that.
 

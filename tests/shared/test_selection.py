@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from made_up import recording, shot
 
 from shared import (
     LUMA,
@@ -24,7 +25,6 @@ from shared import (
     Shots,
     Smoothness,
     Sound,
-    Source,
     Spelled,
     color_tables,
     house_look,
@@ -50,15 +50,7 @@ def take(tid: str, start: float, speed: float = 1.0) -> SceneTake:
         pace=4.0,
         speed=speed,
         clips=[(start, start + 5)],
-        shots=[
-            PlannedShot(
-                start=start,
-                end=start + 5,
-                cut="start",
-                level="close",
-                crop=Crop(zoom=1, x=0.5, y=0.5),
-            )
-        ],
+        shots=[shot(start, start + 5)],
     )
 
 
@@ -66,17 +58,7 @@ def scenes() -> Scenes:
     return Scenes(
         generated_at="2026-01-01T00:00:00+00:00",
         analysis="analysis.json",
-        source=Source(
-            path="rec.mov",
-            size_bytes=1,
-            mtime=0,
-            duration_s=40,
-            fps=25,
-            frame_count=1000,
-            width=1920,
-            height=1080,
-            video_codec="h264",
-        ),
+        source=recording(40, width=1920, height=1080),
         output=(720, 1280),
         eye_target=(0.5, 0.5),
         pace_target=4.0,
@@ -135,25 +117,12 @@ def test_select() -> None:
 
 
 def test_own_shots(caplog) -> None:
-    def shot(
-        start: float, end: float, zoom: float, to: float = 0, since: float = 0
-    ) -> PlannedShot:
-        """A still shot, or a push-in from `zoom` to `to` that starts at `since`."""
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut="split",
-            level="close",
-            crop=Crop(zoom=zoom, x=0.5, y=0.5),
-            **(dict(crop_end=Crop(zoom=to, x=0.5, y=0.5), zoom_from=since) if to else {}),
-        )
-
     # two clips: a pause was cut out from 13 to 14 s; the second one ends on a push-in
     plan = [
         shot(10, 11, 1.2),
         shot(11, 11.5, 2),
         shot(11.5, 13, 1.5),
-        shot(14, 16, 1.5, to=2, since=15),
+        shot(14, 16, 1.5, to=2, zoom_from=15),
     ]
 
     def played(*own: PlannedShot, **kw) -> list[PlannedShot]:
@@ -211,7 +180,7 @@ def test_own_shots(caplog) -> None:
 
     # a push-in cut short, one joined midway, and one of your own over the pause: each part looks
     # as the whole did then
-    own = shot(12, 15, 1, to=3, since=12)
+    own = shot(12, 15, 1, to=3, zoom_from=12)
     for whole, parts in (
         (plan[3], [played(shot(15.5, 16, 3))[3]]),
         (plan[3], [played(shot(14, 15.5, 3))[4]]),
@@ -251,18 +220,8 @@ def test_own_shots(caplog) -> None:
 
 
 def test_own_cuts(caplog) -> None:
-    def shot(start: float, end: float, zoom: float, **kw) -> PlannedShot:
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut="split",
-            level="close",
-            crop=Crop(zoom=zoom, x=0.5, y=0.5),
-            **kw,
-        )
-
     # two clips, 10-13 and 14-16 s, with a word every half second; the second one ends on a push-in
-    push = shot(14, 16, 1.5, crop_end=Crop(zoom=2, x=0.5, y=0.5), zoom_from=15)
+    push = shot(14, 16, 1.5, to=2, zoom_from=15)
     plan = [shot(10, 11, 1.2), shot(11, 13, 2), push]
     said = [10.1, 10.6, 11.1, 11.6, 12.1, 12.6, 14.1, 14.6, 15.1, 15.6]
 
@@ -358,19 +317,9 @@ def test_own_cuts(caplog) -> None:
 
 
 def test_edges_and_smoothness() -> None:
-    def shot(
-        start: float, end: float, zoom: float, cut: str = "split", to: float = 0
-    ) -> PlannedShot:
-        # the eyes stay at 0.44 of the height
-        crop = lambda z: Crop(zoom=z, x=0.5, y=0.5 + 0.06 * (1 / z - 1))
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut=cut,
-            level="close",
-            crop=crop(zoom),
-            **(dict(crop_end=crop(to), zoom_from=start) if to else {}),
-        )
+    def crop(zoom: float) -> Crop:
+        """This close, and the eyes stay at 0.44 of the height."""
+        return Crop(zoom=zoom, x=0.5, y=0.5 + 0.06 * (1 / zoom - 1))
 
     def word(text: str, start: float, end: float) -> CaptionWord:
         return CaptionWord(text=text, start=start, end=end)
@@ -382,14 +331,14 @@ def test_edges_and_smoothness() -> None:
         sc.eye_target = (0.5, 0.44)
         a, b = sc.scenes[0].takes[0], sc.scenes[1].takes[0]
         a.shots = [
-            shot(10, 12, 1.0, "start"),
-            shot(12, 13, 1.4),
-            shot(13.4, 15, 1.2, "pause", to=1.5),
+            shot(10, 12, cut="start"),
+            shot(12, 13, crop=crop(1.4)),
+            shot(13.4, 15, cut="pause", crop=crop(1.2), crop_end=crop(1.5), zoom_from=13.4),
         ]
         a.words = [word("one", 10.1, 11), word("two", 12, 12.9), word("three", 13.5, 14.8)]
         b.start = 15
         b.end = 20
-        b.shots = [shot(15, 20, 1.0, "start")]
+        b.shots = [shot(15, 20, cut="start")]
         b.words = [word("four", 15.1, 16)]
         return sc
 

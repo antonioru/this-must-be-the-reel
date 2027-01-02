@@ -10,8 +10,9 @@ from typing import get_args
 from unittest.mock import patch
 
 import numpy as np
-from test_creative import JOKE, LOGO, SAID, SVG, check, make, put, reel_of, studio
-from test_project import reel
+from made_up import put
+from test_creative import JOKE, LOGO, SAID, SVG, check, make, reel_of, studio
+from test_project import files, reel
 
 from engine.creative import claude_creative, claude_requests, cover, make_assets, web_search
 from engine.video import overlays
@@ -164,15 +165,11 @@ def analysed(p: Path) -> None:
     )
 
 
-def everything(p: Path) -> dict[str, bytes]:
-    return {str(f): f.read_bytes() for f in p.rglob("*") if f.is_file()}
-
-
 def test_scenes() -> None:
     with studio() as (_, p):
         analysed(p)
         save(p / "edit/shots.json", Shots(cuts=[LeftOut(start=1, end=1.4)]))
-        before = everything(p)
+        before = files(p)
         text = look(p, "scenes", about={"at": 2.1, "scene": "G1"})
         for said in (
             "SCENE 1 (scene G0, take T0",
@@ -255,7 +252,7 @@ def test_scenes() -> None:
         assert [bool(x.get("wrong")) for x in got] == [True] * 5 + [
             False
         ] and "there is no 'sing'" in got[1]["text"], got
-        assert everything(p) == before, "it wrote something"
+        assert files(p) == before, "it wrote something"
 
 
 def test_texts() -> None:
@@ -306,7 +303,7 @@ def test_creative() -> None:
             type="text", text="😂" if overlays.EMOJI_FILE else "LOL", words="six", until="cut"
         )
         put(p, logo, joke)
-        before = everything(p)
+        before = files(p)
         key, other = entry_key(logo), entry_key(joke)
         text = look(p, "creative", about={"key": key})
         for said in (
@@ -333,7 +330,7 @@ def test_creative() -> None:
             },
         ]
         faster, longer, gone, drawn, picture = got = change(p, "creative", *good)
-        assert everything(p) == before, "it wrote something"
+        assert files(p) == before, "it wrote something"
         assert [c for c in got if "file" in c] == [drawn]
         assert (
             faster["entry"] == logo.model_dump(mode="json") | {"enter_dur": 0.2, "by": "user"}
@@ -435,7 +432,7 @@ def test_creative() -> None:
         }
         # a logo that it found on the web is added like one of the library, and goes there once it
         # is; one that it does not show does not
-        before = everything(p)
+        before = files(p)
         globex = {
             "do": "add",
             "entry": {
@@ -462,7 +459,7 @@ def test_creative() -> None:
         assert [c["entry"]["asset"] for c in change(p, "creative", globex)] == [
             "overlays/globex.svg"
         ]
-        assert everything(p) == before and {f.name for f in (d / "library/logos").iterdir()} == {
+        assert files(p) == before and {f.name for f in (d / "library/logos").iterdir()} == {
             "acme.svg",
             "globex.svg",
         }
@@ -680,7 +677,7 @@ def test_work() -> None:
     the reel's.
     """
     with studio() as (_, p):
-        before, work = everything(p), desk_dir() / "work-abc123"
+        before, work = files(p), desk_dir() / "work-abc123"
         work.mkdir(parents=True)
         (work / "run.json").write_text(json.dumps({"project": p.name, "icons": "8-bit"}))
         got = asks(
@@ -704,7 +701,7 @@ def test_work() -> None:
         assert (work / "output/edit/overlays/little-sun.png").read_bytes().startswith(
             b"\x89PNG"
         ) and (work / "output/edit/sfx/blip.wav").exists()
-        assert everything(p) == before
+        assert files(p) == before
 
 
 def test_styles() -> None:

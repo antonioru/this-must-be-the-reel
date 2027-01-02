@@ -6,6 +6,7 @@ transcription (engine/video/check_captions.py). No media needed.
 from pathlib import Path
 
 import numpy as np
+from made_up import film, scene, shot
 from test_takes import detect  # the take tests' synthetic recording
 
 from engine import script
@@ -17,12 +18,7 @@ from shared import (
     Analysis,
     AudioAnalysis,
     CaptionWord,
-    Crop,
-    Cut,
-    CutScene,
     FaceSample,
-    PlannedShot,
-    Source,
     Transcript,
     Word,
     select,
@@ -254,55 +250,10 @@ def test_pages() -> None:
     )
 
 
-def reel(*scenes: CutScene) -> render.Timeline:
-    """What the render makes of these scenes."""
-    src = Source(
-        path="x.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=60,
-        fps=25,
-        frame_count=1500,
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
-    return render.timeline(
-        Cut(source=src, output=(720, 1280), analysed_at="", saved_at="", scenes=list(scenes))
-    )
-
-
-def scene(
-    name: str,
-    spans: list[tuple[float, float]],
-    words: list[tuple[str, float, float]],
-    speed: float = 1,
-) -> CutScene:
-    """A scene that plays these seconds of the recording, a pause cut out between two of them."""
-    return CutScene(
-        scene=name,
-        take="T1",
-        start=spans[0][0],
-        end=spans[-1][1],
-        by="auto",
-        speed=speed,
-        words=[CaptionWord(text=t, start=a, end=b) for t, a, b in words],
-        shots=[
-            PlannedShot(
-                start=a,
-                end=b,
-                cut="pause" if i else "start",
-                level="medium",
-                crop=Crop(zoom=1, x=0.5, y=0.5),
-            )
-            for i, (a, b) in enumerate(spans)
-        ],
-    )
-
-
 def test_place() -> None:
     words = [("in", 10.5, 10.8), ("early", 11.8, 12.3), ("gone", 14.0, 14.2)]
-    tl = reel(scene("G1", [(10, 11), (12, 13)], words, speed=1.2))
+    # a pause is cut out between the two shots
+    tl = render.timeline(film(scene("G1", [shot(10, 11), shot(12, 13)], words, speed=1.2)))
     # where the second clip starts in the reel
     first = sum(s.frames for s in tl.shots[:1]) / tl.fps
     assert [(w.text, a, b) for w, a, b, _ in tl.words] == [
@@ -318,10 +269,9 @@ def test_place_scenes_that_touch() -> None:
     """A take that plays on from one scene into the next, without a pause, is one clip, so its
     sound is not cut. The second scene keeps its captions, and the icons and sounds on its words.
     """
-    tl = reel(
-        scene("G1", [(10, 12)], [("One", 10.2, 10.5), ("scene.", 11.6, 12.1)]),
-        scene("G2", [(12, 13), (14, 15)], [("The", 12.1, 12.4), ("next", 14.2, 14.5)]),
-    )
+    first = scene("G1", [shot(10, 12)], [("One", 10.2, 10.5), ("scene.", 11.6, 12.1)])
+    then = [("The", 12.1, 12.4), ("next", 14.2, 14.5)]
+    tl = render.timeline(film(first, scene("G2", [shot(12, 13), shot(14, 15)], then)))
     assert [[s.scene for s in clip] for clip in render.clips(tl)] == [["G1", "G2"], ["G2"]]
     assert [(w.text, a, b, name) for w, a, b, name in tl.words] == [
         ("One", 0.2, 0.5, "G1"),

@@ -23,6 +23,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from made_up import film, scene, shot, write_edit
 
 from engine import __main__, ffmpeg, project
 from engine import download_models as fetch
@@ -31,18 +32,11 @@ from engine.analysis import transcribe, visual
 from engine.video import render
 from shared import (
     CaptionWord,
-    Color,
     Cover,
-    Crop,
     Cut,
-    CutScene,
-    Faces,
     Icon,
     Overlays,
-    PlannedShot,
     Project,
-    Shots,
-    Sound,
     SoundEffects,
     Transcript,
     os_differences,
@@ -122,44 +116,8 @@ def edit(folder: Path, scenes: int = 1) -> None:
     there are scenes.
     """
     src = ffmpeg.probe(Path(Project.load(folder).recording.path))
-    save(
-        folder / "edit/cut.json",
-        Cut(
-            source=src,
-            output=(720, 1280),
-            analysed_at="",
-            saved_at="",
-            scenes=[
-                CutScene(
-                    scene=f"G{i}",
-                    take="T1",
-                    start=0,
-                    end=src.duration_s,
-                    by="auto",
-                    speed=1,
-                    shots=[
-                        PlannedShot(
-                            start=0,
-                            end=src.duration_s,
-                            cut="start",
-                            level="medium",
-                            crop=Crop(zoom=1, x=0.5, y=0.5),
-                        )
-                    ],
-                )
-                for i in range(scenes)
-            ],
-        ),
-    )
-    for name, part in (
-        ("color", Color()),
-        ("sound", Sound()),
-        ("shots", Shots()),
-        ("overlays", Overlays()),
-        ("sfx", SoundEffects()),
-        ("faces", Faces(faces=[])),
-    ):
-        save(folder / f"edit/{name}.json", part)
+    whole = [scene(f"G{i}", [shot(0, src.duration_s)]) for i in range(scenes)]
+    write_edit(folder, film(*whole, source=src))
 
 
 def steps(log: str) -> list[str]:
