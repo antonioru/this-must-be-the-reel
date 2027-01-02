@@ -5,7 +5,11 @@ media, no app needed).
 
 import json
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import pytest
+from made_up import recording, shot
 
 from shared import (
     LUMA,
@@ -13,6 +17,8 @@ from shared import (
     Color,
     Crop,
     Cut,
+    CutScene,
+    NothingLeftError,
     PlannedShot,
     Played,
     Scene,
@@ -21,11 +27,11 @@ from shared import (
     Shots,
     Smoothness,
     Sound,
-    Source,
     Spelled,
     color_tables,
     house_look,
     save,
+    save_text,
     select,
     skin_tables,
     sound_filters,
@@ -47,15 +53,7 @@ def take(tid: str, start: float, speed: float = 1.0) -> SceneTake:
         pace=4.0,
         speed=speed,
         clips=[(start, start + 5)],
-        shots=[
-            PlannedShot(
-                start=start,
-                end=start + 5,
-                cut="start",
-                level="close",
-                crop=Crop(zoom=1, x=0.5, y=0.5),
-            )
-        ],
+        shots=[shot(start, start + 5)],
     )
 
 
@@ -63,17 +61,7 @@ def scenes() -> Scenes:
     return Scenes(
         generated_at="2026-01-01T00:00:00+00:00",
         analysis="analysis.json",
-        source=Source(
-            path="rec.mov",
-            size_bytes=1,
-            mtime=0,
-            duration_s=40,
-            fps=25,
-            frame_count=1000,
-            width=1920,
-            height=1080,
-            video_codec="h264",
-        ),
+        source=recording(40, width=1920, height=1080),
         output=(720, 1280),
         eye_target=(0.5, 0.5),
         pace_target=4.0,
@@ -125,35 +113,19 @@ def test_select() -> None:
         (auto, {"G02": 1.21}),
         (auto, {"G02": 1.201}),
         (auto, {"G02": 0.99}),
-        (auto, {"G9": 1.1}),
-    ):  # an unknown scene
-        try:
+        (auto, {"G9": 1.1}),  # an unknown scene
+    ):
+        with pytest.raises(ValueError):
             select(sc, picks, speeds)
-            raise AssertionError(f"accepted {picks} {speeds}")
-        except ValueError:
-            pass
 
 
 def test_own_shots(caplog) -> None:
-    def shot(
-        start: float, end: float, zoom: float, to: float = 0, since: float = 0
-    ) -> PlannedShot:
-        """A still shot, or a push-in from `zoom` to `to` that starts at `since`."""
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut="split",
-            level="close",
-            crop=Crop(zoom=zoom, x=0.5, y=0.5),
-            **(dict(crop_end=Crop(zoom=to, x=0.5, y=0.5), zoom_from=since) if to else {}),
-        )
-
     # two clips: a pause was cut out from 13 to 14 s; the second one ends on a push-in
     plan = [
         shot(10, 11, 1.2),
         shot(11, 11.5, 2),
         shot(11.5, 13, 1.5),
-        shot(14, 16, 1.5, to=2, since=15),
+        shot(14, 16, 1.5, to=2, zoom_from=15),
     ]
 
     def played(*own: PlannedShot, **kw) -> list[PlannedShot]:
@@ -211,7 +183,7 @@ def test_own_shots(caplog) -> None:
 
     # a push-in cut short, one joined midway, and one of your own over the pause: each part looks
     # as the whole did then
-    own = shot(12, 15, 1, to=3, since=12)
+    own = shot(12, 15, 1, to=3, zoom_from=12)
     for whole, parts in (
         (plan[3], [played(shot(15.5, 16, 3))[3]]),
         (plan[3], [played(shot(14, 15.5, 3))[4]]),
@@ -243,29 +215,16 @@ def test_own_shots(caplog) -> None:
         (dict(crop=dict(zoom=0.8, x=0.5, y=0.5)), "zoom"),
         (dict(size=2), "size"),
     ):
-        try:
+        with pytest.raises(ValueError, match=f"(?s)shots.0.*{word}"):
             played(shot(11, 12, 2), **bad)
-            raise AssertionError(f"accepted {bad}")
-        except ValueError as e:
-            assert "shots.0" in str(e) and word in str(e), e
     cut = select(scenes(), {"G01": "T02", "G02": "T04"})
     # no shots.json: as planned
     assert with_own_shots(cut.model_copy(deep=True), Path("no such folder")) == cut
 
 
 def test_own_cuts(caplog) -> None:
-    def shot(start: float, end: float, zoom: float, **kw) -> PlannedShot:
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut="split",
-            level="close",
-            crop=Crop(zoom=zoom, x=0.5, y=0.5),
-            **kw,
-        )
-
     # two clips, 10-13 and 14-16 s, with a word every half second; the second one ends on a push-in
-    push = shot(14, 16, 1.5, crop_end=Crop(zoom=2, x=0.5, y=0.5), zoom_from=15)
+    push = shot(14, 16, 1.5, to=2, zoom_from=15)
     plan = [shot(10, 11, 1.2), shot(11, 13, 2), push]
     said = [10.1, 10.6, 11.1, 11.6, 12.1, 12.6, 14.1, 14.6, 15.1, 15.6]
 
@@ -354,62 +313,56 @@ def test_own_cuts(caplog) -> None:
     assert played((13.2, 13.8))[0] == plan and caplog.messages[0].startswith(
         "shots.json, cuts.0: nothing plays 13.20-13.80"
     ), caplog.text
-    try:
+    with pytest.raises(NothingLeftError):
         played((0, 1000))
-        raise AssertionError("cuts that leave nothing to play were accepted")
-    except ValueError as e:
-        assert "leave nothing to play" in str(e), e
-    try:
+    with pytest.raises(ValueError, match="(?s)cuts.0.*end"):
         played((12, 12))
-        raise AssertionError("accepted a cut of nothing")
-    except ValueError as e:
-        assert "cuts.0" in str(e) and "end" in str(e), e
 
 
-def test_edges_and_smoothness() -> None:
-    def shot(
-        start: float, end: float, zoom: float, cut: str = "split", to: float = 0
-    ) -> PlannedShot:
-        # the eyes stay at 0.44 of the height
-        crop = lambda z: Crop(zoom=z, x=0.5, y=0.5 + 0.06 * (1 / z - 1))
-        return PlannedShot(
-            start=start,
-            end=end,
-            cut=cut,
-            level="close",
-            crop=crop(zoom),
-            **(dict(crop_end=crop(to), zoom_from=start) if to else {}),
-        )
+def word(text: str, start: float, end: float) -> CaptionWord:
+    return CaptionWord(text=text, start=start, end=end)
 
-    def word(text: str, start: float, end: float) -> CaptionWord:
-        return CaptionWord(text=text, start=start, end=end)
 
-    # one take over both scenes (10-15 and, right after it, 15-20), and another of the first
-    def plan() -> Scenes:
-        sc = scenes()
-        sc.source = sc.source.model_copy(update=dict(width=1080, height=1920))
-        sc.eye_target = (0.5, 0.44)
-        a, b = sc.scenes[0].takes[0], sc.scenes[1].takes[0]
-        a.shots = [
-            shot(10, 12, 1.0, "start"),
-            shot(12, 13, 1.4),
-            shot(13.4, 15, 1.2, "pause", to=1.5),
-        ]
-        a.words = [word("one", 10.1, 11), word("two", 12, 12.9), word("three", 13.5, 14.8)]
-        b.start = 15
-        b.end = 20
-        b.shots = [shot(15, 20, 1.0, "start")]
-        b.words = [word("four", 15.1, 16)]
-        return sc
+def plan() -> Scenes:
+    """One take over both scenes (10-15 and, right after it, 15-20), and another of the first."""
 
-    def played(**own):
-        with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "shots.json"
-            save(f, Shots(**own))
-            sc = with_own_shots(plan(), f)
-        return sc.scenes[0].takes[0], sc.scenes[1].takes[0], sc.scenes[0].takes[1]
+    def crop(zoom: float) -> Crop:
+        """This close, and the eyes stay at 0.44 of the height."""
+        return Crop(zoom=zoom, x=0.5, y=0.5 + 0.06 * (1 / zoom - 1))
 
-    spans = lambda t: [(s.start, s.end) for s in t.shots]
+    sc = scenes()
+    sc.source = sc.source.model_copy(update=dict(width=1080, height=1920))
+    sc.eye_target = (0.5, 0.44)
+    a, b = sc.scenes[0].takes[0], sc.scenes[1].takes[0]
+    a.shots = [
+        shot(10, 12, cut="start"),
+        shot(12, 13, crop=crop(1.4)),
+        shot(13.4, 15, cut="pause", crop=crop(1.2), crop_end=crop(1.5), zoom_from=13.4),
+    ]
+    a.words = [word("one", 10.1, 11), word("two", 12, 12.9), word("three", 13.5, 14.8)]
+    b.start = 15
+    b.end = 20
+    b.shots = [shot(15, 20, cut="start")]
+    b.words = [word("four", 15.1, 16)]
+    return sc
+
+
+def played(**own) -> tuple[SceneTake, SceneTake, SceneTake]:
+    """What the user changed, over the plan: its take in each scene, and the other of the first."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "shots.json"
+        save(f, Shots(**own))
+        sc = with_own_shots(plan(), f)
+    return sc.scenes[0].takes[0], sc.scenes[1].takes[0], sc.scenes[0].takes[1]
+
+
+def spans(of: SceneTake | CutScene) -> list[tuple[float, float]]:
+    """From when to when each of its shots plays."""
+    return [(s.start, s.end) for s in of.shots]
+
+
+def test_edges_and_pauses() -> None:
+    """A scene that begins or ends elsewhere, and a pause inside it that comes back."""
     as_planned = plan().scenes[0].takes[0]
     a, b, other = played()
     assert (a.shots, a.words) == (as_planned.shots, as_planned.words)
@@ -466,6 +419,9 @@ def test_edges_and_smoothness() -> None:
         and spans(b) == [(15, 20)]
     )
 
+
+def test_smoothness() -> None:
+    """How close the closer shots and the zooms come, and how long the pauses are."""
     # closer shots less close: the eyes stay where they were on screen. None closer: one framing,
     # and no zoom
     # where the point y of the recording shows
@@ -569,6 +525,16 @@ def test_save() -> None:
         )
 
 
+def test_save_at_once() -> None:
+    """The server answers each request in a thread of its own: two can save one file at once."""
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "links.json"
+        texts = [str(n) * 9999 for n in range(8)]
+        with ThreadPoolExecutor(len(texts)) as at_once:
+            list(at_once.map(save_text, [path] * 40, texts * 5))  # it raises what one of them does
+        assert path.read_text() in texts and list(Path(d).iterdir()) == [path]
+
+
 def test_color() -> None:
     none = dict(
         exposure=0,
@@ -604,11 +570,8 @@ def test_color() -> None:
     # black and white: each channel is the luma
     assert all(abs(row[j] - w) < 1e-6 for row in m for j, w in enumerate(LUMA))
     for bad in ({"saturation": 2.1}, {"smoothing": 1.1}, {"smoothing": -0.1}):
-        try:
+        with pytest.raises(ValueError):
             Color(**bad)
-            raise AssertionError(f"{bad} accepted")
-        except ValueError:
-            pass
 
 
 def test_skin() -> None:
@@ -645,8 +608,5 @@ def test_sound() -> None:
     # scenes.json from before the sound: no proposal
     assert Scenes.model_fields["sound"].default_factory() == Sound()
     for bad in ({"ratio": 0.5}, {"mid_q": 9}, {"loudness": -5}, {"by": "me"}):
-        try:
+        with pytest.raises(ValueError):
             Sound(**bad)
-            raise AssertionError(f"{bad} accepted")
-        except ValueError:
-            pass

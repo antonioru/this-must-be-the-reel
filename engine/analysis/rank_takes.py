@@ -2,8 +2,8 @@
 
 Each criterion maps a candidate (plus its take's measurements and its group peers) to 0..1. Weights
 come from Settings.scoring, so a criterion can be added, refined or re-weighted without touching
-detection. Nothing is discarded: every candidate keeps its per-criterion values, and the ranking is
-advisory until take selection is built on top of it.
+detection. Nothing is discarded: every candidate keeps its per-criterion values. A scene starts
+with its best complete take (scenes.py), and the user can pick another one.
 """
 
 from __future__ import annotations

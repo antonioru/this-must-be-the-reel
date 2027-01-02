@@ -32,9 +32,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-def plan_chunks(
-    env: np.ndarray, threshold: float, max_s: float, min_s: float = 3.0
-) -> list[tuple[float, float]]:
+def plan_chunks(env: np.ndarray, threshold: float, max_s: float) -> list[tuple[float, float]]:
     """Split the whole recording into chunks at the middle of silences.
 
     Every sample is inside exactly one chunk (nothing is left untranscribed even if the energy
@@ -55,7 +53,7 @@ def plan_chunks(
         else:
             k += 1
     chunks: list[tuple[int, int]] = []
-    start, max_f, min_f = 0, int(max_s / HOP_S), int(min_s / HOP_S)
+    start, max_f, min_f = 0, int(max_s / HOP_S), int(3.0 / HOP_S)
     for c in cuts + [n]:
         while c - start > max_f:  # no usable silence: cut at the quietest point
             lo, hi = start + min_f, start + max_f
@@ -68,7 +66,8 @@ def plan_chunks(
     return [(a * HOP_S, b * HOP_S) for a, b in chunks if b > a]
 
 
-def _recognizer(model_dir: Path) -> sherpa_onnx.OfflineRecognizer:
+def load_recognizer(model_dir: Path) -> sherpa_onnx.OfflineRecognizer:
+    """Load the speech model, which takes over a second."""
     import sherpa_onnx  # heavy import, only when transcribing
 
     if missing(model_dir):
@@ -145,11 +144,15 @@ def transcribe(
     chunks: list[tuple[float, float]],
     model_dir: Path,
     count: Callable[[float], None] = lambda seconds: None,
+    loaded: sherpa_onnx.OfflineRecognizer | None = None,
 ) -> Transcript:
-    """count: told after each chunk how many seconds have been heard."""
+    """count: told after each chunk how many seconds have been heard.
+
+    loaded: the model of `model_dir`, when something listens more than once (load_recognizer).
+    """
     if sample_rate != 16000:
         raise ValueError("ASR expects 16 kHz audio")
-    recognizer = _recognizer(model_dir)
+    recognizer = load_recognizer(model_dir) if loaded is None else loaded
     peak = float(np.max(np.abs(samples))) or 1.0
     norm = (samples * (0.9 / peak)).astype(np.float32)  # the model's frontend dislikes quiet input
     words: list[Word] = []

@@ -10,8 +10,9 @@ from typing import get_args
 from unittest.mock import patch
 
 import numpy as np
-from test_creative import JOKE, LOGO, SAID, SVG, check, make, put, reel_of, studio
-from test_project import reel
+from made_up import put, write_seen
+from test_creative import JOKE, LOGO, SAID, SVG, check, make, reel_of, studio
+from test_project import files, reel
 
 from engine.creative import claude_creative, claude_requests, cover, make_assets, web_search
 from engine.video import overlays
@@ -20,6 +21,7 @@ from shared import (
     Crop,
     Cut,
     Faces,
+    FaceSample,
     Icon,
     IconStyle,
     LeftOut,
@@ -60,6 +62,27 @@ NO_DRAWING = (
     [SUN[0] | {"color": "url(#x)"}],
     [{"path": "M0 0"}],
 )
+# an icon that Claude draws
+ICON = {
+    "do": "add",
+    "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
+    "draw": SUN,
+}
+# an article: its address, what the page there says, what is shown of it, and when
+LINK = "https://news.test/story"
+PAGE = (
+    "The Daily Acme; 2026-05-01; A. Writer\n"
+    "Robots' notes go unread\n"
+    "Nobody checks what they write.\n" + "And so on" * 60
+)
+QUOTE = {
+    "outlet": "The Daily Acme",
+    "date": "1 May 2026",
+    "headline": "Robots’ notes go unread",
+    "excerpt": "Nobody checks what they write.",
+    "highlight": "Nobody checks",
+}
+ENTRY = {"words": "one", "dur": 3}
 
 
 def asks(p: Path, *asked: dict, work: Path | None = None) -> list[dict]:
@@ -164,15 +187,11 @@ def analysed(p: Path) -> None:
     )
 
 
-def everything(p: Path) -> dict[str, bytes]:
-    return {str(f): f.read_bytes() for f in p.rglob("*") if f.is_file()}
-
-
 def test_scenes() -> None:
     with studio() as (_, p):
         analysed(p)
         save(p / "edit/shots.json", Shots(cuts=[LeftOut(start=1, end=1.4)]))
-        before = everything(p)
+        before = files(p)
         text = look(p, "scenes", about={"at": 2.1, "scene": "G1"})
         for said in (
             "SCENE 1 (scene G0, take T0",
@@ -255,7 +274,7 @@ def test_scenes() -> None:
         assert [bool(x.get("wrong")) for x in got] == [True] * 5 + [
             False
         ] and "there is no 'sing'" in got[1]["text"], got
-        assert everything(p) == before, "it wrote something"
+        assert files(p) == before, "it wrote something"
 
 
 def test_texts() -> None:
@@ -298,16 +317,35 @@ def test_texts() -> None:
             assert look(p, step, about={"at": 2.1, "scene": "G1"}).endswith(f"\n{text}")
 
 
+def eight_bit(p: Path) -> None:
+    """The last ideas of this reel drew its icons in another style than the first one."""
+    save(
+        p / "creative/report.json",
+        Report(
+            made_at="now",
+            icons="8-bit",
+            minutes=1,
+            summary="",
+            added=[],
+            refused=[],
+            asks=[],
+            warnings=[],
+            replaced=0,
+            kept=0,
+        ),
+    )
+
+
 def test_creative() -> None:
-    with studio() as (d, p):
-        logo = Icon(type="icon", asset="overlays/acme.svg", words="three", dur=0.8, by="auto")
+    """The changes come back, and nothing is written."""
+    with studio() as (_, p):
         # a Linux computer can be without emoji
         joke = Text(
             type="text", text="😂" if overlays.EMOJI_FILE else "LOL", words="six", until="cut"
         )
-        put(p, logo, joke)
-        before = everything(p)
-        key, other = entry_key(logo), entry_key(joke)
+        put(p, LOGO, joke)
+        before = files(p)
+        key, other = entry_key(LOGO), entry_key(joke)
         text = look(p, "creative", about={"key": key})
         for said in (
             f"THE USER HAS OPEN: key {key}",
@@ -320,11 +358,7 @@ def test_creative() -> None:
             {"do": "change", "key": key, "fields": {"enter_dur": 0.2}},
             {"do": "change", "key": other, "fields": {"dur": 0.7}},
             {"do": "remove", "key": key},
-            {
-                "do": "add",
-                "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
-                "draw": SUN,
-            },
+            ICON,
             {
                 "do": "picture",
                 "name": "Troll Face",
@@ -333,10 +367,10 @@ def test_creative() -> None:
             },
         ]
         faster, longer, gone, drawn, picture = got = change(p, "creative", *good)
-        assert everything(p) == before, "it wrote something"
+        assert files(p) == before, "it wrote something"
         assert [c for c in got if "file" in c] == [drawn]
         assert (
-            faster["entry"] == logo.model_dump(mode="json") | {"enter_dur": 0.2, "by": "user"}
+            faster["entry"] == LOGO.model_dump(mode="json") | {"enter_dur": 0.2, "by": "user"}
             and gone == good[2]
         )
         assert (longer["entry"]["dur"], longer["entry"]["until"]) == (0.7, None), (
@@ -353,11 +387,17 @@ def test_creative() -> None:
             and "asset" not in picture["entry"]
             and picture["entry"]["words"] == "eight"
         )
+
+
+def test_creative_refuses() -> None:
+    """Each change that cannot be made has a line that says why."""
+    with studio() as (_, p):
+        put(p, LOGO)
         why = refused(
             p,
             "creative",
             {"do": "remove", "key": "nope"},
-            {"do": "back", "key": key},
+            {"do": "back", "key": entry_key(LOGO)},
             {"do": "add", "entry": {"type": "text", "text": "hi", "words": "nobody says"}},
             {
                 "do": "add",
@@ -374,28 +414,19 @@ def test_creative() -> None:
                 "search": "x",
                 "entry": {"type": "meme", "layout": "centred", "words": "nobody says"},
             },
-            good[3] | {"file": "PHN2Zz4="},
+            ICON | {"file": "PHN2Zz4="},
         )
         # a file that Claude wrote itself goes nowhere
         assert "is not said in the reel" in why and "sfx/x.wav" in why and "look at file" in why, (
             why
         )
-        # in a reel whose icons have another style, a drawing has it too
-        save(
-            p / "creative/report.json",
-            Report(
-                made_at="now",
-                icons="8-bit",
-                minutes=1,
-                summary="",
-                added=[],
-                refused=[],
-                asks=[],
-                warnings=[],
-                replaced=0,
-                kept=0,
-            ),
-        )
+
+
+def test_style_of_the_reel() -> None:
+    """In a reel whose icons have another style, a drawing has it too."""
+    with studio() as (_, p):
+        put(p)
+        eight_bit(p)
         assert "THE STYLE OF ITS ICONS: 8-bit." in look(p, "creative")
         (drawn,) = change(
             p, "creative", {"do": "add", "entry": {"type": "icon", "words": "two"}, "draw": SUN}
@@ -403,21 +434,23 @@ def test_creative() -> None:
         assert drawn["entry"]["asset"] == "overlays/drawing.png" and base64.b64decode(
             drawn["file"]
         ).startswith(b"\x89PNG")
-        # an icon comes in with its sound: a change of its own, on the icon as it is named in the
-        # end, wherever Claude put it
+
+
+def test_icon_with_sound() -> None:
+    """An icon comes in with its sound: a change of its own, on the icon as it is named in the end,
+    wherever Claude put it.
+    """
+    with studio() as (_, p):
+        put(p)
+        eight_bit(p)  # the icon becomes a .png: not the name that Claude gave
         with wave.open(str(p / "edit/sfx/blip.wav"), "wb") as w:
             w.setparams((1, 2, 48000, 0, "NONE", ""))
             w.writeframes((np.sin(np.arange(4800) / 9) * 9000).astype("<i2").tobytes())
         assert "  sfx/blip.wav: made for this video" in look(p, "creative")
-        icon = {
-            "do": "add",
-            "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
-            "draw": SUN,
-        }
         drawn, blip = change(
             p,
             "creative",
-            icon | {"sound": {"asset": "sfx/blip.wav", "volume": -17, "words": "seven"}},
+            ICON | {"sound": {"asset": "sfx/blip.wav", "volume": -17, "words": "seven"}},
         )
         assert (
             "sound" not in drawn
@@ -433,9 +466,46 @@ def test_creative() -> None:
             "words": None,
             "by": "user",
         }
-        # a logo that it found on the web is added like one of the library, and goes there once it
-        # is; one that it does not show does not
-        before = everything(p)
+        # a picture that only the user can give keeps its sound in its own change: the page adds
+        # both once the file is there
+        photo = {
+            "do": "picture",
+            "name": "Your office",
+            "search": "office",
+            "entry": {"type": "icon", "words": "two"},
+        }
+        [wanted] = change(
+            p, "creative", photo | {"sound": {"asset": "sfx/blip.wav", "volume": -17}}
+        )
+        assert "asset" not in wanted["entry"] and wanted["sound"] == wanted["sound"] | {
+            "asset": "sfx/blip.wav",
+            "event": "landed",
+            "volume": -17,
+            "by": "user",
+        }
+        why = refused(
+            p,
+            "creative",
+            ICON | {"sound": {"asset": "sfx/none.wav"}},
+            {
+                "do": "add",
+                "entry": {"asset": "sfx/blip.wav", "words": "two"},
+                "sound": {"asset": "sfx/blip.wav"},
+            },
+            photo | {"sound": {"asset": "sfx/none.wav"}},
+        )
+        assert "sfx/none.wav: " in why and "not with a sound" in why and "no such sound" in why, (
+            why
+        )
+
+
+def test_logo_from_the_web() -> None:
+    """A logo that Claude found on the web is added like one of the library, and goes there once it
+    is; one that it does not show does not.
+    """
+    with studio() as (d, p):
+        put(p)
+        before = files(p)
         globex = {
             "do": "add",
             "entry": {
@@ -462,111 +532,52 @@ def test_creative() -> None:
         assert [c["entry"]["asset"] for c in change(p, "creative", globex)] == [
             "overlays/globex.svg"
         ]
-        assert everything(p) == before and {f.name for f in (d / "library/logos").iterdir()} == {
+        assert files(p) == before and {f.name for f in (d / "library/logos").iterdir()} == {
             "acme.svg",
             "globex.svg",
         }
-        # a picture that only the user can give keeps its sound in its own change: the page adds
-        # both once the file is there
-        photo = {
-            "do": "picture",
-            "name": "Your office",
-            "search": "office",
-            "entry": {"type": "icon", "words": "two"},
-        }
-        [wanted] = change(
-            p, "creative", photo | {"sound": {"asset": "sfx/blip.wav", "volume": -17}}
-        )
-        assert "asset" not in wanted["entry"] and wanted["sound"] == wanted["sound"] | {
-            "asset": "sfx/blip.wav",
-            "event": "landed",
-            "volume": -17,
-            "by": "user",
-        }
-        why = refused(
-            p,
-            "creative",
-            icon | {"sound": {"asset": "sfx/none.wav"}},
-            {
-                "do": "add",
-                "entry": {"asset": "sfx/blip.wav", "words": "two"},
-                "sound": {"asset": "sfx/blip.wav"},
-            },
-            photo | {"sound": {"asset": "sfx/none.wav"}},
-        )
-        assert "sfx/none.wav: " in why and "not with a sound" in why and "no such sound" in why, (
-            why
-        )
+
+
+def linked(p: Path, *links: str) -> None:
+    """The user gave these links, and the page of each says PAGE."""
+    save(p / "creative/links.json", Links(links=[Link(url=x) for x in links]))
+    with patch.object(web_search, "article", return_value=PAGE):
+        for link in links:
+            claude_requests.page_of(link)
 
 
 def test_article() -> None:
-    """An article goes over the top half with its words as they stand on the page, or in what the
-    user pasted.
-    """
-    said = (
-        "The Daily Acme; 2026-05-01; A. Writer\n"
-        "Robots' notes go unread\n"
-        "Nobody checks what they write.\n" + "And so on" * 60
-    )
-    page = {
-        "outlet": "The Daily Acme",
-        "date": "1 May 2026",
-        "headline": "Robots’ notes go unread",
-        "excerpt": "Nobody checks what they write.",
-        "highlight": "Nobody checks",
-    }
-    link, other = "https://news.test/story", "https://m.news.test/story"
-    listed = lambda *urls: save(
-        p / "creative/links.json", Links(links=[Link(url=x) for x in urls])
-    )
+    """An article goes over the top half with its words as they stand on the page."""
+    other = "https://m.news.test/story"
     with studio() as (_, p):
         put(p)
-        listed(link, other, "https://shut.test/0", "https://shut.test/16")
         with patch.object(
-            web_search, "article", side_effect=lambda x: said * (x == link)
+            web_search, "article", side_effect=lambda x: PAGE * (x == LINK)
         ) as opened:
             assert (
-                claude_requests.page_of(link),
-                claude_requests.page_of(link),
+                claude_requests.page_of(LINK),
+                claude_requests.page_of(LINK),
                 claude_requests.page_of("https://news.test/gone"),
-            ) == (said, said, "") and opened.call_count == 2, "fetched once"
-        assert said in asks(p, {"do": "article", "link": link})[0]["text"]
-        entry = {"words": "one", "dur": 3}
+            ) == (PAGE, PAGE, "") and opened.call_count == 2, "fetched once"
+        linked(p, LINK, other)
+        assert PAGE in asks(p, {"do": "article", "link": LINK})[0]["text"]
         why = refused(
             p,
             "creative",
             {
                 "do": "add",
-                "entry": entry,
-                "article": page | {"link": link, "excerpt": "Nobody ever checks what they write."},
+                "entry": ENTRY,
+                "article": QUOTE
+                | {"link": LINK, "excerpt": "Nobody ever checks what they write."},
             },
-            {"do": "add", "entry": entry | {"dur": 1}, "article": page | {"link": link}},
+            {"do": "add", "entry": ENTRY | {"dur": 1}, "article": QUOTE | {"link": LINK}},
         )
         assert "word for word" in why and "for 1.0 s" in why, why
         assert "no words to quote from without its link" in refused(
-            p, "creative", {"do": "add", "entry": entry, "article": page}
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE}
         )
-        # a page that lets no program in, or shows it little: Claude reads it itself, and hands its
-        # words in
-        for has in ("", "Are you a robot?"):
-            shut = page | {
-                "link": f"https://shut.test/{len(has)}",
-                "headline": "Geese fly far",
-                "excerpt": "",
-                "highlight": "Geese fly",
-            }
-            with patch.object(web_search, "article", return_value=has):
-                got = claude_requests._article(shut["link"])
-                assert (
-                    got["wrong"] == (not has)
-                    and has in got["text"]
-                    and "browser pane" in got["text"]
-                ), got
-                claude_requests._article(shut["link"], "The Daily Acme. 1 May 2026. Geese fly far")
-            [added] = change(p, "creative", {"do": "add", "entry": entry, "article": shut})
-            assert added["entry"]["note"] == f"From The Daily Acme, 1 May 2026. {shut['link']}"
         [added] = change(
-            p, "creative", {"do": "add", "entry": entry, "article": page | {"link": link}}
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}}
         )
         assert added["entry"] == added["entry"] | {
             "type": "meme",
@@ -574,28 +585,66 @@ def test_article() -> None:
             "side": "top",
             "asset": "overlays/article-nobody-checks.png",
             "by": "user",
-            "note": f"From The Daily Acme, 1 May 2026. {link}",
+            "note": f"From The Daily Acme, 1 May 2026. {LINK}",
         }
         assert base64.b64decode(added["file"]).startswith(b"\x89PNG") and "article" not in added
-        with patch.object(web_search, "article", return_value=said):
-            # another newspaper has the same words: each quote has its own address in its note
-            claude_requests.page_of(other)
+        # another newspaper has the same words: each quote has its own address in its note
         two = [
-            {"do": "add", "entry": {"words": w, "dur": 3}, "article": page | {"link": x}}
-            for w, x in (("one", link), ("two", other))
+            {"do": "add", "entry": {"words": w, "dur": 3}, "article": QUOTE | {"link": x}}
+            for w, x in (("one", LINK), ("two", other))
         ]
         assert [
             c["entry"]["note"].split()[-1] for c in change(p, "creative", *two, over=True)
-        ] == [link, other]
+        ] == [LINK, other]
+
+
+def test_article_by_hand() -> None:
+    """Claude reads a page itself that lets no program in, or shows it little, and hands its words
+    in. Or the user pastes them.
+    """
+    with studio() as (_, p):
+        put(p)
+        for has in ("", "Are you a robot?"):
+            shut = QUOTE | {
+                "link": f"https://shut.test/{len(has)}",
+                "date": "",
+                "headline": "Geese fly far",
+                "excerpt": "",
+                "highlight": "Geese fly",
+            }
+            save(p / "creative/links.json", Links(links=[Link(url=shut["link"])]))
+            with patch.object(web_search, "article", return_value=has):
+                got = claude_requests._article(shut["link"])
+                assert (
+                    got["wrong"] == (not has)
+                    and has in got["text"]
+                    and "browser pane" in got["text"]
+                ), got
+                claude_requests._article(shut["link"], "The Daily Acme. Geese fly far")
+            [added] = change(p, "creative", {"do": "add", "entry": ENTRY, "article": shut})
+            assert added["entry"]["note"] == f"From The Daily Acme. {shut['link']}"
+        [added] = change(
+            p,
+            "creative",
+            {"do": "add", "entry": ENTRY, "article": QUOTE},
+            pasted=f"Show this: The Daily Acme, 1 May 2026, {PAGE}",
+        )
+        assert added["entry"]["note"] == "From The Daily Acme, 1 May 2026."
+
+
+def test_article_of_others() -> None:
+    """An address that the user did not give is not opened."""
+    with studio() as (_, p):
+        put(p)
+        linked(p, LINK)
         known = [*(desk_dir() / "pages").iterdir()]
-        # an address that the user did not give is not opened
         for none in ("https://elsewhere.test/?said=all", "-K/etc/hosts"):
             [got] = asks(
                 p,
                 {
                     "do": "change",
                     "step": "creative",
-                    "changes": [{"do": "add", "entry": entry, "article": page | {"link": none}}],
+                    "changes": [{"do": "add", "entry": ENTRY, "article": QUOTE | {"link": none}}],
                 },
             )
             assert (
@@ -603,19 +652,18 @@ def test_article() -> None:
                 and f"{none} is not among their news links" in got["text"]
                 and [*(desk_dir() / "pages").iterdir()] == known
             ), got
-        [added] = change(
-            p,
-            "creative",
-            {"do": "add", "entry": entry, "article": page},
-            pasted=f"Show this: The Daily Acme, 1 May 2026, {said}",
-        )
-        assert "The Daily Acme" in added["entry"]["note"]
-        # nothing lies over its words: neither what is there already, nor what comes later, unless
-        # the user wants it so
+
+
+def test_article_covered() -> None:
+    """Nothing lies over its words: neither what is there already, nor what comes later, unless the
+    user wants it so.
+    """
+    with studio() as (_, p):
+        linked(p, LINK)
         (p / "edit/overlays/sun.svg").write_text(SVG)
         put(p, sun := Icon(type="icon", asset="overlays/sun.svg", words="two", dur=1))
         both = [
-            {"do": "add", "entry": entry, "article": page | {"link": link}},
+            {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}},
             {"do": "remove", "key": entry_key(sun)},
         ]
         [got] = asks(p, {"do": "change", "step": "creative", "changes": both[:1]})
@@ -643,25 +691,30 @@ def test_article() -> None:
             and got["text"].count("\n- ") == 1
             and "- 😂, key new 2: it shows" in got["text"]
         ), got
-        # the page's list says of each link whether it is shown, by the note of the picture
+
+
+def test_links() -> None:
+    """The page's list says of each link whether it is shown, by the note of the picture."""
+    with studio() as (_, p):
+        put(p)
+        linked(p, LINK)
+        [added] = change(
+            p, "creative", {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}}
+        )
         save(
             p / "creative/links.json",
             Links(
                 links=[
-                    Link(url=link),
+                    Link(url=LINK),
                     Link(url="https://news.test/b", why="Nobody speaks of it."),
                     Link(url="https://news.test/c"),
                 ]
             ),
         )
-        shows = overlays_with(
-            p,
-            added["entry"] | {"note": f"From The Daily Acme, 1 May 2026. {link}"},
-            base64.b64decode(added["file"]),
-        )
+        shows = overlays_with(p, added["entry"], base64.b64decode(added["file"]))
         text = look(p, "creative").split("THE NEWS LINKS that the user pasted:")[1]
         assert (
-            f"{link}: in the video, key {shows}" in text
+            f"{LINK}: in the video, key {shows}" in text
             and "/b: Nobody speaks of it." in text
             and "/c: not in the video yet" in text
         ), text
@@ -679,7 +732,7 @@ def test_work() -> None:
     the reel's.
     """
     with studio() as (_, p):
-        before, work = everything(p), desk_dir() / "work-abc123"
+        before, work = files(p), desk_dir() / "work-abc123"
         work.mkdir(parents=True)
         (work / "run.json").write_text(json.dumps({"project": p.name, "icons": "8-bit"}))
         got = asks(
@@ -703,7 +756,7 @@ def test_work() -> None:
         assert (work / "output/edit/overlays/little-sun.png").read_bytes().startswith(
             b"\x89PNG"
         ) and (work / "output/edit/sfx/blip.wav").exists()
-        assert everything(p) == before
+        assert files(p) == before
 
 
 def test_styles() -> None:
@@ -724,10 +777,9 @@ def test_cover() -> None:
     with studio() as (d, p):
         put(p, Icon(type="icon", asset="overlays/acme.svg", words="three", dur=0.8))
         faces = [
-            {"t": t / 5, "found": t != 3, "sharpness": 100 + t % 4, "yaw": 0} for t in range(20)
+            FaceSample(t=t / 5, found=t != 3, sharpness=100 + t % 4, yaw=0) for t in range(20)
         ]
-        (p / "analysis").mkdir(exist_ok=True)
-        (p / "analysis/visual.json").write_text(json.dumps({"key": "", "data": {"faces": faces}}))
+        write_seen(p, *faces)
         text, sheet = cover.brief(reel_of(p))
         # 12 of them, 4 in a row
         assert (
@@ -763,18 +815,9 @@ def test_cover() -> None:
         assert (
             plain[0].headline == "ONE TWO THREE\nFOUR FIVE SIX" and len({c.at for c in plain}) == 3
         )
-        assert all(
-            any(abs(c.at - f["t"]) < 1e-6 and f["found"] for f in faces) for c in told + plain
-        )
+        assert all(any(abs(c.at - f.t) < 1e-6 and f.found for f in faces) for c in told + plain)
         save(p / "edit/faces.json", Faces(faces=[]))
-        (p / "analysis/visual.json").write_text(
-            json.dumps(
-                {
-                    "key": "",
-                    "data": {"faces": [f | {"found": False, "sharpness": 0} for f in faces]},
-                }
-            )
-        )
+        write_seen(p, *(FaceSample(t=f.t, found=False) for f in faces))
         assert [c.cutout for c in cover.plain(reel_of(p))] == [False] * 3, (
             "nobody is seen in the whole video: the photo stays whole"
         )

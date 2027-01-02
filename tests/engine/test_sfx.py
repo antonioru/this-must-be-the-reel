@@ -1,7 +1,7 @@
 """Sound effects (shared.SoundEffect, engine/video/sfx.py): what sfx.json may say, when each
-effect is heard and stops, how loud, that the voice stays as it is and nothing clips, what the
-analysis says of a library's sounds and what `reel sfx` proposes. Its sounds are made here, but for
-the last test's; it needs ffmpeg, which reads them.
+effect is heard and stops, how loud, that the voice stays as it is and nothing clips, and what the
+analysis says of a library's sounds. Its sounds are made here, but for the last test's; it needs
+ffmpeg, which reads them.
 """
 
 import json
@@ -14,70 +14,26 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from made_up import film, recording, scene, shot
 
+from engine.ffmpeg import RATE
 from engine.video import render, sfx
-from shared import (
-    CaptionWord,
-    Crop,
-    Cut,
-    CutScene,
-    Overlays,
-    PlannedShot,
-    Reel,
-    SoundEffects,
-    Source,
-)
+from engine.video.timeline import timeline
+from shared import Cut, Overlays, Sound, SoundEffects
 
-RATE = render.RATE
 RNG = np.random.default_rng(0)
 
 
-def cut(length: float = 2) -> Cut:
-    """Two scenes of `length` seconds in the reel: G10, from 10 s of the recording, and G30, from
-    30 s of it, 1.2 times as fast and zooming in.
+def cut() -> Cut:
+    """Two scenes of 2 seconds in the reel: G10, from 10 s of the recording, and G30, from 30 s of
+    it, 1.2 times as fast and zooming in.
     """
-    src = Source(
-        path="x.mov",
-        size_bytes=0,
-        mtime=0,
-        duration_s=600,
-        fps=25,
-        frame_count=15000,
-        width=1080,
-        height=1920,
-        video_codec="none",
-    )
-    said = {
-        10: [("Anthropic", 10.2, 10.6), ("makes", 10.6, 10.8), ("Claude,", 10.8, 11.2)],
-        30: [("Claude", 30.6, 30.9), ("costs", 30.9, 31.2), ("$20.", 31.2, 31.8)],
-    }
-    return Cut(
-        source=src,
-        output=(720, 1280),
-        analysed_at="",
-        saved_at="",
-        scenes=[
-            CutScene(
-                scene=f"G{a}",
-                take=f"T{a}",
-                start=a,
-                end=a + length * v,
-                by="auto",
-                speed=v,
-                words=[CaptionWord(text=w, start=s, end=e) for w, s, e in said[a]],
-                shots=[
-                    PlannedShot(
-                        start=a,
-                        end=a + length * v,
-                        cut="start",
-                        level="close",
-                        crop=Crop(zoom=1, x=0.5, y=0.5),
-                        crop_end=z,
-                    )
-                ],
-            )
-            for a, v, z in ((10, 1, None), (30, 1.2, Crop(zoom=1.1, x=0.5, y=0.5)))
-        ],
+    first = [("Anthropic", 10.2, 10.6), ("makes", 10.6, 10.8), ("Claude,", 10.8, 11.2)]
+    then = [("Claude", 30.6, 30.9), ("costs", 30.9, 31.2), ("$20.", 31.2, 31.8)]
+    return film(
+        scene("G10", [shot(10, 12)], first),
+        scene("G30", [shot(30, 32.4, to=1.1)], then, speed=1.2),
+        source=recording(600),
     )
 
 
@@ -120,7 +76,7 @@ def mixer(*entries: dict) -> sfx.Mixer:
         (Path(d) / "text.wav").write_text("not a sound")
         effects = SoundEffects.model_validate_json(json.dumps({"effects": entries}))
         return sfx.Mixer(
-            render.timeline(cut()),
+            timeline(cut()),
             effects,
             Overlays.model_validate_json(json.dumps({"overlays": OVERLAYS})),
             Path(d),
@@ -154,15 +110,6 @@ def heard(x: np.ndarray) -> list[tuple[float, float]]:
     ]
 
 
-def refused(entries: list[dict], *words: str) -> None:
-    try:
-        mixer(*entries)
-    except ValueError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {entries}")
-
-
 def test_format() -> None:
     for bad, word in (
         # one moment, and only one
@@ -181,12 +128,15 @@ def test_format() -> None:
         (beep(words="..."), "words"),
         (beep(start=3), "start"),
     ):
-        refused([bad], "effects.0", word)
-    refused(
-        [beep(), beep(asset="no.wav")], "effects.1 (no.wav): there is no file no.wav in this reel"
-    )
-    refused([beep(asset="text.wav")], "effects.0 (text.wav)", "not a sound")
-    refused([beep(asset="silent.wav")], "effects.0 (silent.wav)", "silent")
+        with pytest.raises(ValueError, match=f"(?s)effects.0.*{word}"):
+            mixer(bad)
+    for asset, why in (
+        ("no.wav", "there is no file no.wav in this reel"),
+        ("text.wav", "not a sound"),
+        ("silent.wav", "silent"),
+    ):
+        with pytest.raises(ValueError, match=rf"effects.1 \({asset}\): .*{why}"):
+            mixer(beep(), beep(asset=asset))
 
 
 def test_when() -> None:
@@ -248,7 +198,7 @@ def test_play() -> None:
 
 
 def test_volume() -> None:
-    voice = render.Sound().loudness
+    voice = Sound().loudness
     for volume in (0, -14):  # against the voice, whatever the level of the file
         for asset in ("beep.wav", "faint.wav", "long.wav"):
             got = sfx._loudest(
@@ -292,74 +242,7 @@ def _placed(t: float, x: np.ndarray, n: int) -> np.ndarray:
     return out
 
 
-def proposed(
-    overlays: list[dict], *stock: dict, mine: tuple = (), length: float = 2
-) -> list[tuple]:
-    library = sfx.Library(sounds=[sfx.Stock(**{"seconds": 1, "volume": -14, **s}) for s in stock])
-    tl = render.timeline(cut(length))
-    ov = Overlays.model_validate_json(json.dumps({"overlays": overlays}))
-    return [
-        (e.asset, round(sfx.when(e, tl, ov), 2), e.by)
-        for e in sfx.propose(
-            tl, ov, library, SoundEffects.model_validate({"effects": list(mine)}).effects
-        )
-    ]
-
-
-def test_proposals() -> None:
-    bell = dict(file="bell.wav", on=["confetti", "🎉"])
-    pop = dict(file="pop.wav", on=["meme", "graphic"])
-    party = [
-        icon(confetti=True),
-        dict(type="text", text="so 🎉 good", at=36, dur=1),
-        icon(at=40, side="top"),
-    ]
-    # by what an overlay is or shows, as it lands; the more telling sound first; none within 4 s of
-    # another
-    assert proposed(party, pop, bell, length=20) == [
-        ("sfx/pop.wav", 0.72, "auto"),
-        ("sfx/pop.wav", 25.32, "auto"),
-    ]
-    assert proposed(party, bell, pop, length=20) == [
-        ("sfx/bell.wav", 0.72, "auto"),
-        ("sfx/bell.wav", 25.32, "auto"),
-    ]
-    assert proposed(party[2:], bell, pop, length=20) == [("sfx/pop.wav", 28.64, "auto")]
-    # it fades in: no pop, but what goes with a reveal, as it starts
-    assert proposed([icon(enter="fade-in")], pop) == []
-    assert proposed([icon(enter="fade-in"), icon(at=36)], dict(file="a.wav", on=["reveal"])) == [
-        ("sfx/a.wav", 0.4, "auto")
-    ]
-    # over the face it is a meme, in a pause; while something is said it is not
-    meme = dict(position="overlapping", enter="fade-in", dur=0.6)
-    assert proposed([icon(at=11.32, **meme)], pop) == [("sfx/pop.wav", 1.64, "auto")]
-    assert proposed([icon(at=10.9, **meme)], pop) == []
-    gif = dict(type="meme", asset="overlays/shrug.gif", layout="centred", enter="fade-in", dur=0.6)
-    assert (
-        proposed([dict(gif, at=11.32)], pop) == [("sfx/pop.wav", 1.64, "auto")]
-        and proposed([dict(gif, at=10.9)], pop) == []
-    )
-    # by the words: as they end, or on an overlay that shows them; whole words only
-    assert proposed([], dict(file="a.wav", on=["makes Claude"])) == [("sfx/a.wav", 1.2, "auto")]
-    assert proposed(
-        [dict(type="text", text="ONE more", at=31.2)], dict(file="a.wav", on=["one"])
-    ) == [("sfx/a.wav", 3.32, "auto")]
-    assert proposed([], dict(file="a.wav", on=["cost"])) == []  # "costs" is another word
-    # by the picture, and never when it goes with nothing
-    assert proposed([], dict(file="a.wav", on=["scene"])) == [("sfx/a.wav", 2, "auto")]
-    assert proposed([], dict(file="a.wav", on=["zoom"])) == [("sfx/a.wav", 2, "auto")]
-    assert proposed(party, dict(file="a.wav")) == []
-    # yours stay, and none is proposed near them
-    own = dict(asset="sfx/own.wav", at=12, note="mine")
-    assert proposed(party, bell, pop, mine=(own,), length=20) == [
-        ("sfx/own.wav", 2, "user"),
-        ("sfx/bell.wav", 25.32, "auto"),
-    ]
-
-
 def test_analyse() -> None:
-    # a sound can be named for any cue
-    assert set(sfx.CUES) <= {word for names in sfx.NAMES for word in names.split()}
     with tempfile.TemporaryDirectory() as d:
         folder, out = Path(d) / "library/sfx", Path(d) / "output/sounds.json"
         folder.mkdir(parents=True)
@@ -483,52 +366,6 @@ def test_sounds_of_another_version(tmp_path) -> None:
     out.write_text(old)
     assert [s.file for s in sfx.analyse(folder, out).sounds] == ["pop.wav"]
     assert (tmp_path / "sounds.unreadable.json").read_text() == old
-
-
-def test_write() -> None:
-    with tempfile.TemporaryDirectory() as d:
-        edit, folder, sounds = Path(d) / "edit", Path(d) / "library", Path(d) / "sounds.json"
-        here = Reel(None, edit, Path(d) / "analysis")
-        edit.mkdir()
-        folder.mkdir()
-        wav(folder / "sparkle.wav", tone(1000, 0.2))
-        wav(folder / "other.wav", tone(1000, 0.2))
-        (edit / "cut.json").write_text(cut(20).model_dump_json())
-        (edit / "overlays.json").write_text(json.dumps({"overlays": [icon(confetti=True)]}))
-        for _ in range(2):  # again: it replaces what it proposed, it does not add to it
-            sfx.write(here, folder)
-            (one,) = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
-            stock = sfx.Library.model_validate_json(sounds.read_text()).sounds[0]
-            assert (one.asset, one.overlay, one.event, one.volume, one.by) == (
-                "sfx/sparkle.wav",
-                "overlays/a.svg",
-                "landed",
-                stock.volume,
-                "auto",
-            ) and stock.credit in one.note
-            assert (edit / one.asset).read_bytes() == (folder / "sparkle.wav").read_bytes()
-        saved = json.loads((edit / "sfx.json").read_text())
-        saved["effects"] = [
-            {**saved["effects"][0], "by": "user", "volume": -9},
-            beep(asset="sfx/mine.wav", at=36),
-        ]
-        (edit / "sfx.json").write_text(json.dumps(saved))
-        sfx.write(here, folder)  # what you changed or added stays
-        kept = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
-        assert [(e.asset, e.volume, e.by) for e in kept] == [
-            ("sfx/sparkle.wav", -9, "user"),
-            ("sfx/mine.wav", -14, "user"),
-        ]
-        # a close-up framed by hand (shots.json) is one of the reel's, as the render shows it
-        own = PlannedShot(
-            start=14, end=15, cut="beat", level="close", crop=Crop(zoom=1.5, x=0.5, y=0.5)
-        )
-        (edit / "shots.json").write_text(json.dumps({"shots": [own.model_dump()]}))
-        (edit / "sfx.json").unlink()
-        (folder / "sparkle.wav").rename(folder / "beat.wav")
-        sfx.write(here, folder)
-        (one,) = SoundEffects.model_validate_json((edit / "sfx.json").read_text()).effects
-        assert (one.asset, one.at) == ("sfx/beat.wav", 14)
 
 
 def test_library() -> None:

@@ -18,19 +18,18 @@ from datetime import datetime
 from itertools import count
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from shared import (
     SCRIPT_ENDINGS,
     SLUG,
     VIDEO_ENDINGS,
     Language,
+    Model,
     Project,
-    Reel,
     Scenes,
     input_dir,
     iso,
-    load,
     now,
     os_differences,
     projects_dir,
@@ -44,24 +43,13 @@ from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
-SINGLE = "Only for reels made in this page."
 # bytes to leave free beside a recording: its analysis and an export need some
 ROOM = 2_000_000_000
+# how long `reel new` may take: seconds, as it reads the head of a recording and one picture,
+# however long that is
+NEW_S = 120
+EXPORT = re.compile(r"reel-(?:4k|1080)(?:-\d{8}-\d{6})?\.mp4")  # an exported video's name
 _writing = threading.Lock()  # of project.json: two requests would each write back what they read
-
-
-def single(analysis: Path, edit: Path) -> Place:
-    """The one reel of single mode, slug "edit".
-
-    It is an analysis and its edit in folders of your own.
-    """
-    scenes = Reel(None, edit, analysis).scenes
-    if not scenes.exists():
-        raise FileNotFoundError(f"{scenes} not found: run `reel analyze` first")
-    video = Path(load(scenes, Scenes).source.path)
-    if not video.exists():
-        raise FileNotFoundError(f"source video {video} not found")
-    return Place("edit", video.stem[:80], edit.parent / "jobs", None, edit, analysis)
 
 
 def place(slug: str) -> Place | None:
@@ -74,9 +62,7 @@ def place(slug: str) -> Place | None:
     root = projects_dir() / slug
     if not (root / "project.json").is_file():
         return None
-    return Place(
-        slug, Project.load(root).name, root / "jobs", root, root / "edit", root / "analysis"
-    )
+    return Place(slug, Project.load(root).name, root)
 
 
 def existing(slug: str) -> Place:
@@ -102,30 +88,23 @@ def recording(place: Place) -> Path:
     Of a phone's, the ordinary copy that the analysis has made (engine/analysis/phone_video.py),
     once there is one: it has the same times, and every browser plays it.
     """
-    if place.root:
-        p = Project.load(place.root)
-        if wrong := _problem(place, p):
-            raise RequestError(409, *wrong)
-        # copy_of is there only beside a copy that is whole, and of this recording
-        return place.copy if place.copy_of.is_file() else Path(p.recording.path)
-    video = Path(load(place.scenes, Scenes).source.path)
-    if not video.is_file():
-        raise RequestError(409, "recording_moved", path=video)
-    return video
+    p = Project.load(place.root)
+    if wrong := _problem(place, p):
+        raise RequestError(409, *wrong)
+    # copy_of is there only beside a copy that is whole, and of this recording
+    return place.copy if place.copy_of.is_file() else Path(p.recording.path)
 
 
 def ready_for(place: Place, kind: str) -> None:
     """Fail with what a job still waits for: the analysis, the saved scenes, or the recording."""
-    if place.root is None:
-        return
     p = Project.load(place.root)
-    if kind not in ("models", "analyze"):
+    if kind != "analyze":
         if not place.cut.exists():
             raise RequestError(409, "not_analysed")
         if kind in ("creative", "export") and not p.scenes_saved_at:
             raise RequestError(409, "scenes_first")
     # an analysis makes the copy again
-    if kind != "sfx" and (wrong := p.problem() if kind == "analyze" else _problem(place, p)):
+    if wrong := p.problem() if kind == "analyze" else _problem(place, p):
         raise RequestError(409, *wrong)
 
 
@@ -139,15 +118,10 @@ def _newest(*files: Path) -> float:
 
 def exports(place: Place) -> list[Path]:
     """The exported videos, the newest first (not the preview, exports/reel.mp4)."""
-    if place.root is None:
-        found = [place.exports / "reel-4k.mp4"]
-    else:
-        found = [
-            f
-            for f in place.exports.glob("reel-*.mp4")
-            if re.fullmatch(r"reel-(4k|1080)(-\d{8}-\d{6})?\.mp4", f.name)
-        ]
-    return sorted((f for f in found if f.is_file()), key=lambda f: f.stat().st_mtime, reverse=True)
+    found = [
+        f for f in place.exports.glob("reel-*.mp4") if EXPORT.fullmatch(f.name) and f.is_file()
+    ]
+    return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 
 
 def stale(place: Place, video: Path) -> bool:
@@ -161,151 +135,75 @@ def stale(place: Place, video: Path) -> bool:
     return int(_newest(*place.edit.glob("*.json"))) > begun
 
 
-def undecided(place: Place) -> tuple[int, int]:
-    """How many entries the overlays and the sounds have, and how many cards wait for a decision.
-
-    The cards of the review, as the page counts them (doc.ts, `cards`): a picture with its sounds
-    is one, and waits while any of them is `by: auto`.
-    """
-    every = []
-    for f, part in ((place.overlays, "overlays"), (place.sfx, "effects")):
-        try:
-            every += [
-                (part, e if isinstance(e, dict) else {}) for e in json.loads(f.read_text())[part]
-            ]
-        except FileNotFoundError:
-            pass
-        except (ValueError, KeyError, TypeError) as wrong:
-            # a mistake made by hand: the review says it, the list goes on
-            log.warning("%s: %s", f, wrong)
-    names = [e.get("text") or e.get("asset") for part, e in every if part == "overlays"]
-    waits = set()
-    for i, (part, e) in enumerate(every):
-        # a sound goes with the nth overlay of the name it gives; one whose overlay is not in the
-        # edit is a card of its own
-        same = (
-            [k for k, name in enumerate(names) if name == e.get("overlay")]
-            if part == "effects" and e.get("overlay")
-            else []
-        )
-        nth = e.get("nth", 1)
-        if e.get("by") == "auto":
-            waits.add(same[nth - 1] if isinstance(nth, int) and 0 < nth <= len(same) else i)
-    return len(every), len(waits)
-
-
 def script_source(place: Place) -> str:
     """Where the reel's script is from: "given", "generated" by the analysis, or "none" yet."""
-    if place.root is None:
-        return "none"
     if Project.load(place.root).script:
         return "given"
     return "generated" if place.made_script.exists() else "none"
 
 
-def _stages(place: Place) -> dict:
+def _stages(place: Place) -> dict[str, str]:
     """The table of C11, the first row that fits."""
-
-    def is_(state: str, note: str = "") -> dict:
-        return {"state": state, "note": note}
-
-    done = exports(place)
-    export = jobs.read(place, "export")["state"]
-    ex = (
-        is_("running", "Exporting")
-        if export == "running"
-        else is_("attention", "The export failed")
-        if export == "failed"
-        else is_("ready", "Not exported yet")
-        if not done
-        else is_("attention", "Changed since the last export")
-        if stale(place, done[0])
-        else is_("done")
-    )
-    if place.root is None:  # its scenes are what it is for: it opens there
-        return {
-            "analysis": is_("blocked", SINGLE),
-            "scenes": is_("ready", "Choose the takes"),
-            "creative": is_("blocked", SINGLE),
-            "export": ex,
-        }
-    saved, found = Project.load(place.root).scenes_saved_at, place.scenes
+    found, saved = place.scenes, Project.load(place.root).scenes_saved_at
     job = jobs.read(place, "analyze")
-    wrong = {
-        "failed": "The analysis failed",
-        "stopped": "The analysis was stopped",
-        "interrupted": "The analysis was cut off",
-    }
     late = (
         found.exists()
         and job["ended"]
         and datetime.fromisoformat(job["ended"]).timestamp() < int(found.stat().st_mtime)
     )
     an = (
-        is_("running", "Analysing")
+        "running"
         if job["state"] == "running"
-        else is_("attention", wrong[job["state"]])
-        if job["state"] in wrong and not late
-        else is_("ready", "Not analysed yet")
-        if not found.exists()
-        else is_("attention", "Script not confirmed")
-        if script_source(place) == "generated"
-        else is_("done")
+        else "done"
+        if found.exists()
+        and (late or job["state"] in ("idle", "done"))
+        and script_source(place) != "generated"
+        else "ready"
     )
-    sc = (
-        is_("blocked", TEXT["not_analysed"])
-        if not found.exists()
-        else is_("done")
-        if saved
-        else is_("ready", "Choose the takes")
-    )
-    creative, (every, todo) = jobs.read(place, "creative")["state"], undecided(place)
-    wait = is_("blocked", TEXT["scenes_first"])
+    sc = "blocked" if not found.exists() else "done" if saved else "ready"
+    creative = jobs.read(place, "creative")["state"]
+    entries = files.rows(place.overlays, "overlays") + files.rows(place.sfx, "effects")
     cr = (
-        is_("running", "Claude is at work")
+        "running"
         if creative == "running"
-        else wait
+        else "blocked"
         if not saved
-        else is_("attention", f"{todo} to review")
-        if todo
-        else is_("attention", "The creative analysis failed")
-        if creative == "failed"
-        else is_("done")
-        if every or place.report.exists()
-        else is_("ready", "Not run yet")
+        else "done"
+        if (entries or place.report.exists())
+        and creative != "failed"
+        and all(e.get("by") != "auto" for e in entries)
+        else "ready"
     )
-    return {
-        "analysis": an,
-        "scenes": sc,
-        "creative": cr,
-        "export": ex if saved or export == "running" else wait,
-    }
+    export, done = jobs.read(place, "export")["state"], exports(place)
+    ex = (
+        "running"
+        if export == "running"
+        else "blocked"
+        if not saved
+        else "done"
+        if done and export != "failed" and not stale(place, done[0])
+        else "ready"
+    )
+    return {"analysis": an, "scenes": sc, "creative": cr, "export": ex}
 
 
 def card(place: Place) -> dict:
     """A reel as the list shows it."""
-    if place.root is None:
-        src = load(place.scenes, Scenes).source
-        problem, seconds = None, src.duration_s
-        if not Path(src.path).is_file():
-            problem = "recording_moved", TEXT["recording_moved"].format(path=src.path)
-        changed = _newest(*place.edit.glob("*.json"), place.scenes)
-    else:
-        p = Project.load(place.root)
-        problem, seconds = _problem(place, p), p.recording.duration_s
-        changed = _newest(
-            place.root / "project.json",
-            place.scenes,
-            *place.edit.glob("*.json"),
-            *place.jobs.glob("*.json"),
-            *place.creative.glob("*.json"),
-        )
+    p = Project.load(place.root)
+    problem = _problem(place, p)
+    changed = _newest(
+        place.root / "project.json",
+        place.scenes,
+        *place.edit.glob("*.json"),
+        *place.jobs.glob("*.json"),
+        *place.creative.glob("*.json"),
+    )
     return {
         "slug": place.slug,
         "name": place.name,
-        "duration_s": seconds,
+        "duration_s": p.recording.duration_s,
         "changed_at": iso(changed),
-        "problem": problem and dict(zip(("code", "text"), problem)),
+        "problem": problem and problem[1],
         "stages": _stages(place),
     }
 
@@ -326,7 +224,7 @@ def cards() -> list[dict]:
 
 
 def detail(place: Place) -> dict:
-    """A reel as its own page shows it: its card, its script and its recording."""
+    """A reel as its own page shows it: its card, what was found in it, and its language."""
     summary = None
     # the page analyses a reel without scenes again
     if sc := files.made(place.scenes, Scenes):
@@ -336,16 +234,11 @@ def detail(place: Place) -> dict:
             "left_out": sum(len(s.excluded) for s in sc.scenes),
             "analysed_at": sc.generated_at,
         }
-    p = Project.load(place.root) if place.root else None
-    r = p.recording if p else sc and sc.source
-    assert r  # single mode has an analysis (single)
+    p = Project.load(place.root)
     return card(place) | {
-        "single": place.root is None,
-        "script": script_source(place),
         "summary": summary,
-        "language": p.language if p else "en",
-        "language_sure": p is None or p.language_sure,
-        "recording": {"path": r.path, "width": r.width, "height": r.height, "fps": r.fps},
+        "language": p.language,
+        "language_sure": p.language_sure,
     }
 
 
@@ -376,21 +269,17 @@ def frame(place: Place, at: float) -> Path:
 
 
 def _change(place: Place, **what: str | bool) -> None:
-    assert place.root  # in single mode, nobody comes here
     with _writing:
         Project.load(place.root).model_copy(update=what).save(place.root)
 
 
 def scenes_saved(place: Place) -> None:
     """The user has said yes to the scenes: Creative and Export open."""
-    if place.root:
-        _change(place, scenes_saved_at=now())
+    _change(place, scenes_saved_at=now())
 
 
 def set_language(place: Place, language: Language) -> dict:
     """What the user answered when the analysis asked which one it is."""
-    if place.root is None:
-        raise RequestError(409, "invalid", SINGLE)
     _change(place, language=language, language_sure=True)
     return detail(place)
 
@@ -404,8 +293,6 @@ def script(place: Place) -> dict:
 
 def save_script(place: Place, text: str) -> dict:
     """The user's script, or the generated one confirmed: from now on it is the reel's own."""
-    if place.root is None:
-        raise RequestError(409, "invalid", SINGLE)
     # ponytail: roughly what the engine takes for spoken (script.parse): not comments, headings
     # and [directions]
     if not re.search(
@@ -441,7 +328,7 @@ def _video(path: str) -> str:
 
 def _reel_new(*args: str) -> dict:
     """The answer of `reel new`: one JSON object."""
-    return json.loads(jobs.ask("new", *args, seconds=120))
+    return json.loads(jobs.ask("new", *args, seconds=NEW_S))
 
 
 def _plain(name: str) -> str:
@@ -492,16 +379,14 @@ def upload(called: str, size: int, chunks: Iterable[bytes]) -> dict:
                 shutil.rmtree(folder, ignore_errors=True)
 
 
-class _Script(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Script(Model):
     name: str
     text: str
 
 
-class New(BaseModel):
+class New(Model):
     """What makes a new reel: a recording that is on this computer, and maybe its script."""
 
-    model_config = ConfigDict(extra="forbid")
     video: str
     name: str | None = Field(None, max_length=80)
     script: _Script | None = None

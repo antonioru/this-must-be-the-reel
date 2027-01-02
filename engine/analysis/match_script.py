@@ -278,7 +278,37 @@ def align(script: Script, words: list[Word]) -> list[AlignedToken]:
             state = ("MIO"[bpO[t, j]], j)
     path.reverse()
 
-    # ---- misheard, not off-script (the module's note) ----
+    _bridge(path, toks, pause, script)
+
+    out: list[AlignedToken] = []
+    run = -1
+    for (tok, wi, wj), (kind, j, code) in zip(toks, path):
+        span = {"word": wi, "word_to": wj if wj != wi else None}
+        if kind == "M":
+            if code in (JUMP, RESUMED) or run < 0:
+                run += 1
+            out.append(
+                AlignedToken(token=tok, **span, op=op_name(S[j], tok), script_token=j, run=run)
+            )
+        elif kind == "I":
+            out.append(AlignedToken(token=tok, **span, op="ins", script_token=j, run=run))
+        else:
+            out.append(AlignedToken(token=tok, **span, op="off", script_token=None, run=None))
+    return out
+
+
+def _bridge(
+    path: list[tuple[str, int, int]],
+    toks: list[tuple[str, int, int]],
+    pause: np.ndarray,
+    script: Script,
+) -> None:
+    """Read words as misheard, not off-script, where they sound like the script's next ones.
+
+    The module's note says when. A second look at the finished path of `align`: it changes the path
+    and the tokens heard, in place.
+    """
+    S, M, T = script.tokens, len(script.tokens), len(toks)
     # before each new run and at the end; last to first, as words that are one token together
     # shorten the lists after them
     for t1 in reversed(
@@ -336,19 +366,3 @@ def align(script: Script, words: list[Word]) -> list[AlignedToken]:
             + [("M", j0 + 1 + i, ADV) for i in range(k)]
             + [("I", j0 + k, -1)] * (n - hi)
         )
-
-    out: list[AlignedToken] = []
-    run = -1
-    for (tok, wi, wj), (kind, j, code) in zip(toks, path):
-        span = {"word": wi, "word_to": wj if wj != wi else None}
-        if kind == "M":
-            if code in (JUMP, RESUMED) or run < 0:
-                run += 1
-            out.append(
-                AlignedToken(token=tok, **span, op=op_name(S[j], tok), script_token=j, run=run)
-            )
-        elif kind == "I":
-            out.append(AlignedToken(token=tok, **span, op="ins", script_token=j, run=run))
-        else:
-            out.append(AlignedToken(token=tok, **span, op="off", script_token=None, run=None))
-    return out

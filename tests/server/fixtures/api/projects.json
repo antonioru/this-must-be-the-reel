@@ -7,22 +7,10 @@
    "changed_at": "2026-12-20T17:58:02+00:00",
    "problem": null,
    "stages": {
-    "analysis": {
-     "state": "attention",
-     "note": "Script not confirmed"
-    },
-    "scenes": {
-     "state": "done",
-     "note": ""
-    },
-    "creative": {
-     "state": "attention",
-     "note": "3 to review"
-    },
-    "export": {
-     "state": "running",
-     "note": "Exporting"
-    }
+    "analysis": "ready",
+    "scenes": "done",
+    "creative": "ready",
+    "export": "running"
    }
   },
   {
@@ -32,22 +20,10 @@
    "changed_at": "2026-12-20T17:52:40+00:00",
    "problem": null,
    "stages": {
-    "analysis": {
-     "state": "ready",
-     "note": "Not analysed yet"
-    },
-    "scenes": {
-     "state": "blocked",
-     "note": "The analysis has not run yet."
-    },
-    "creative": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    },
-    "export": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    }
+    "analysis": "ready",
+    "scenes": "blocked",
+    "creative": "blocked",
+    "export": "blocked"
    }
   },
   {
@@ -57,22 +33,10 @@
    "changed_at": "2026-12-20T11:20:05+00:00",
    "problem": null,
    "stages": {
-    "analysis": {
-     "state": "done",
-     "note": ""
-    },
-    "scenes": {
-     "state": "ready",
-     "note": "Choose the takes"
-    },
-    "creative": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    },
-    "export": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    }
+    "analysis": "done",
+    "scenes": "ready",
+    "creative": "blocked",
+    "export": "blocked"
    }
   },
   {
@@ -82,22 +46,10 @@
    "changed_at": "2026-12-19T20:02:51+00:00",
    "problem": null,
    "stages": {
-    "analysis": {
-     "state": "attention",
-     "note": "The analysis failed"
-    },
-    "scenes": {
-     "state": "blocked",
-     "note": "The analysis has not run yet."
-    },
-    "creative": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    },
-    "export": {
-     "state": "blocked",
-     "note": "Save the scenes first."
-    }
+    "analysis": "ready",
+    "scenes": "blocked",
+    "creative": "blocked",
+    "export": "blocked"
    }
   },
   {
@@ -107,22 +59,10 @@
    "changed_at": "2026-12-18T19:14:00+00:00",
    "problem": null,
    "stages": {
-    "analysis": {
-     "state": "done",
-     "note": ""
-    },
-    "scenes": {
-     "state": "done",
-     "note": ""
-    },
-    "creative": {
-     "state": "done",
-     "note": ""
-    },
-    "export": {
-     "state": "done",
-     "note": ""
-    }
+    "analysis": "done",
+    "scenes": "done",
+    "creative": "done",
+    "export": "done"
    }
   },
   {
@@ -130,31 +70,15 @@
    "name": "Rainy market",
    "duration_s": 530.9,
    "changed_at": "2026-12-16T09:41:33+00:00",
-   "problem": {
-    "code": "recording_moved",
-    "text": "The recording is not where it was: /Users/you/Desktop/rainy-market.mov. Put it back there to go on."
-   },
+   "problem": "The recording is not where it was: /Users/you/Desktop/rainy-market.mov. Put it back there to go on.",
    "stages": {
-    "analysis": {
-     "state": "done",
-     "note": ""
-    },
-    "scenes": {
-     "state": "done",
-     "note": ""
-    },
-    "creative": {
-     "state": "ready",
-     "note": "Not run yet"
-    },
-    "export": {
-     "state": "attention",
-     "note": "Changed since the last export"
-    }
+    "analysis": "done",
+    "scenes": "done",
+    "creative": "ready",
+    "export": "ready"
    }
   }
  ],
- "output": true,
  "running": {
   "project": "harbour-walk",
   "name": "Harbour walk",

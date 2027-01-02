@@ -20,13 +20,14 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from test_routes import like, refused, running, scratch
+from made_up import make
+from test_routes import like, refused, running
 
 from server import jobs
 from server.errors import TEXT, RequestError
 from server.jobs import command, said
-from server.projects import place, single
-from shared import Project, Recording, os_differences
+from server.projects import place
+from shared import os_differences
 
 REAL = list(jobs.ENGINE)
 # STAND says how it behaves; every run adds its command line to $STAND_DIR/runs
@@ -47,27 +48,8 @@ if how in ("child", "stubborn", "crash"):
     if how == "crash": say("now 42 turns so far"); os._exit(9)
 until = time.monotonic() + (60 if how in ("child", "stubborn", "long") else 0.6)
 while time.monotonic() < until: time.sleep(0.05)
-say("step sound 2/3")
+say("step sound 2/3"); say("done")
 """  # noqa: E501
-
-
-def make(root: Path, slug: str, **kw) -> Path:
-    """A project with the edit that the analysis starts, of a 'recording' of 4 bytes."""
-    video = root.parent / f"{slug}.mov"
-    video.write_bytes(b"1234")
-    folder = root / slug
-    (folder / "edit").mkdir(parents=True)
-    (folder / "edit" / "cut.json").write_text("{}")
-    Project(
-        slug=slug,
-        name=slug.replace("-", " ").capitalize(),
-        made_at="2026-01-01T00:00:00+00:00",
-        **kw,
-        recording=Recording(
-            path=str(video), size_bytes=4, mtime=0, duration_s=10, width=1080, height=1920, fps=25
-        ),
-    ).save(folder)
-    return folder
 
 
 @contextmanager
@@ -106,11 +88,11 @@ if what == "fail": sys.exit("12:00:00 INFO    reel: at it\\n12:00:01 ERROR   ree
 if what == "answer": print(json.dumps([sys.stdin.read()]))
 """
     monkeypatch.setattr(jobs, "ENGINE", [sys.executable, "-c", say])
-    assert json.loads(jobs.ask("answer", sent="é")) == ["é"] and jobs.ask("answer") == '[""]\n'
-    for what, error in (("fail", "it broke"), ("nothing", TEXT["cut_off"])):
-        with pytest.raises(RequestError) as e:
-            jobs.ask(what)
-        assert (e.value.status, e.value.error) == (500, error)
+    assert json.loads(jobs.ask("answer", seconds=30, sent="é")) == ["é"]
+    assert jobs.ask("answer", seconds=30) == '[""]\n' and jobs.ask("nothing", seconds=30) == ""
+    with pytest.raises(RequestError) as e:
+        jobs.ask("fail", seconds=30)
+    assert (e.value.status, e.value.error) == (500, "it broke")
     with pytest.raises(subprocess.TimeoutExpired):
         jobs.ask("wait", seconds=0.1)
 
@@ -164,22 +146,25 @@ def free() -> bool:
     return True
 
 
+def test_engine_says_that_it_ended_well(tmp_path) -> None:
+    """The real one's last line, which tells how a job ended that nobody saw."""
+    for args, well in ((["new", "--check", "--video", "x.mov"], True), (["render"], False)):
+        r = subprocess.run([*REAL, *args], capture_output=True, text=True, cwd=tmp_path)
+        assert (not r.returncode, said(r.stderr)["done"]) == (well, well), r.stderr
+
+
 def test_said() -> None:
     log = (
-        "12:00:00 INFO    asr: step asr 4/7\n"
+        "12:00:00 INFO    asr: step asr 4/6\n"
         "12:00:01 INFO    reel.x: transcribed 30 of 120 seconds\n"
         "120 of 120 seconds\n"
         "frame= 4 of 4 frames\r12:00:02 DEBUG   a: step nothing\n"
         "12:00:02 WARNING a: now  \n"
     )
     s = said(log)
-    assert (s["step"], s["progress"], s["detail"]) == (
-        {"name": "asr", "i": 4, "n": 7},
-        0.25,
-        " ",
-    ), s
+    assert (s["step"], s["progress"], s["detail"]) == ({"name": "asr", "i": 4}, 0.25, " "), s
     # a count belongs to the step before it
-    assert said(log + "12:00:03 INFO    a: step visual 5/7\n")["progress"] is None
+    assert said(log + "12:00:03 INFO    a: step visual 5/6\n")["progress"] is None
     assert said("12:00:00 INFO    a: drawn 1 of 2 frames")["progress"] is None
     assert (
         said("12:00:00 INFO    a: step x 1/1\n12:00:00 INFO    a: drawn 0 of 0 frames")["progress"]
@@ -229,9 +214,11 @@ def test_said() -> None:
         assert said(log + full)["error"] == TEXT["disk_full"], full
     assert said(trace + tools)["error"] == "ValueError: no"
     assert said("12:00:00 ERROR   reel: " + "x" * 400 + "\nmore")["error"] == "x" * 300
-    assert said("\n".join(map(str, range(100))))["log"].splitlines() == [
-        str(i) for i in range(60, 100)
-    ]
+    end = "12:00:03 INFO    reel: done\n"
+    for well in (log + end, log + end + tools):  # whatever a library writes at the very end
+        assert said(well)["done"], well
+    for cut in (log, end + log, log + "12:00:03 INFO    a: 2 of 3 done\n"):
+        assert not said(cut)["done"], cut
 
 
 def test_commands() -> None:
@@ -250,27 +237,12 @@ def test_commands() -> None:
         assert command("creative", p, {}) == [*run, "creative", "run", *of, "--icons", "hand"]
         assert command("creative", p, {"icons": "8-bit"})[-2:] == ["--icons", "8-bit"]
         assert command("check", p, {}) == [*run, "creative", "check", *of]
-        assert command("sfx", p, {}) == [*run, "sfx", *of] and command("render", p, {}) == [
-            *run,
-            "render",
-            *of,
-        ]
         for size in ("4k", "1080"):
             *cmd, out = command("export", p, {"size": size})
             assert cmd == [*run, "render", *of, f"--{size}", "--out"], cmd
             assert re.fullmatch(
                 re.escape(str(root / f"exports/reel-{size}-")) + r"\d{8}-\d{6}\.mp4", out
             ), out
-        one = single(*scratch(d))
-        assert command("export", one, {}) == [
-            *run,
-            "render",
-            "--4k",
-            "--edit",
-            str(d / "edit"),
-            "--out",
-            str(d / "reel-4k.mp4"),
-        ]
         for kind, options in (
             ("rm", {}),
             ("creative", {"icons": "neon"}),
@@ -279,33 +251,23 @@ def test_commands() -> None:
             ("creative", {"icons": True}),
             ("creative", {"model": "opus"}),
             ("export", {"size": "8k"}),
-            ("render", {"size": "4k"}),
             ("analyze", {"--force": "asr"}),
         ):
-            try:
+            with pytest.raises(ValueError):
                 command(kind, p, options)
-            except ValueError:
-                continue
-            raise AssertionError(f"accepted: {kind} {options}")
-        for kind, options in (("analyze", {}), ("export", {"size": "1080"})):
-            try:
-                command(kind, one, options)
-            except ValueError:
-                continue
-            raise AssertionError(f"accepted for one edit: {kind} {options}")
 
 
 def test_each_kind() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel", scenes_saved_at="2026-01-01T00:00:00+00:00")
         reel = "/api/projects/a-reel/jobs"
         first = like("jobs", call(reel))
         assert (
             first["running"] is None
             and {j["state"] for j in first["jobs"].values()} == {"idle"}
-            and list(first["jobs"]) == list(jobs.OPTIONS)
+            and list(first["jobs"]) == list(jobs.KINDS)
         )
-        for kind in jobs.OPTIONS:
+        for kind in jobs.KINDS:
             path = "/api/models" if kind == "models" else f"{reel}/{kind}"
             job = like("job-start", call(path, "POST", {}))
             assert (
@@ -318,7 +280,7 @@ def test_each_kind() -> None:
             job = now["jobs"][kind]
             assert (job["state"], job["step"], job["progress"], job["detail"]) == (
                 "running",
-                {"name": "draw", "i": 1, "n": 3},
+                {"name": "draw", "i": 1},
                 0.25,
                 "41 turns so far",
             ), job
@@ -333,11 +295,7 @@ def test_each_kind() -> None:
             assert (job["state"], job["error"], job["progress"]) == ("done", None, None) and job[
                 "ended"
             ], job
-            assert (
-                job["step"] == {"name": "sound", "i": 2, "n": 3}
-                and "drawn 1 of 4" in job["log"]
-                and free()
-            ), job
+            assert job["step"] == {"name": "sound", "i": 2} and free(), job
         assert (
             like("models", call("/api/models"))["state"] == "done"
             and (d / "projects/.jobs/models.log").exists()
@@ -347,17 +305,13 @@ def test_each_kind() -> None:
             "analyze",
             "creative",
             "creative",
-            "sfx",
-            "render",
             "render",
         ]
-        assert (
-            json.loads(call(reel)[1])["jobs"]["creative"]["options"] == jobs.DEFAULTS["creative"]
-        )
+        assert json.loads(call(reel)[1])["jobs"]["creative"]["options"] == {"icons": "hand"}
 
 
 def test_failed() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         path = "/api/projects/a-reel/jobs/analyze"
         tools = jobs.TOOLS
@@ -399,7 +353,7 @@ def test_full_disk() -> None:
 
     Without an answer all the same, the page shows it running for ever.
     """
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         reel = make(d / "projects", "a-reel", scenes_saved_at="x")
         path = "/api/projects/a-reel/jobs"
         real = jobs.save
@@ -417,7 +371,7 @@ def test_full_disk() -> None:
 
         for kind, how, why, *end in (
             ("analyze", "silent", errno.ENOSPC, "failed", TEXT["disk_full"]),
-            ("render", "silent", errno.EIO, "failed", TEXT["cut_off"]),
+            ("creative", "silent", errno.EIO, "failed", TEXT["cut_off"]),
             ("export", "ok", errno.ENOSPC, "done", None),
         ):
             os.environ["STAND"] = how
@@ -436,9 +390,9 @@ def test_full_disk() -> None:
             and ended(call, f"{path}/export")["ended"]
         )
         # its server was killed
-        real(reel / "jobs/sfx.json", jobs.State(kind="sfx", state="running", started="x"))
+        real(reel / "jobs/check.json", jobs.State(kind="check", state="running", started="x"))
         with full(lambda s: True):
-            assert look("sfx") == ["interrupted", TEXT["disk_full"]]
+            assert look("check") == ["interrupted", TEXT["disk_full"]]
             assert (
                 refused(call(f"{path}/check", "POST"), 507, "disk_full") == TEXT["disk_full"]
                 and free()
@@ -455,14 +409,14 @@ def test_full_disk() -> None:
 
         # it works already, but nobody can stop what has no number in the lock: it must not go on
         with mock.patch.object(jobs, "_write", no_room):
-            call(f"{path}/render", "POST")
-            assert ended(call, f"{path}/render")["state"] == "failed" and free()
+            call(f"{path}/export", "POST")
+            assert ended(call, f"{path}/export")["state"] == "failed" and free()
 
 
 def test_stop() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
-        path = "/api/projects/a-reel/jobs/render"
+        path = "/api/projects/a-reel/jobs/analyze"
         # nothing runs: nothing happens
         assert like("job-stop", call(path, "DELETE"))["state"] == "idle"
         patience = jobs.TERM_S
@@ -485,7 +439,7 @@ def test_stop() -> None:
 
 
 def test_one_at_a_time() -> None:
-    with stand_in() as d, running(None) as call, running(single(*scratch(d))) as other:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel", scenes_saved_at="x")
         make(d / "projects", "b-reel")
         got = []
@@ -502,7 +456,6 @@ def test_one_at_a_time() -> None:
         assert all(refused(g, 409, "busy") == text for g in got if g[0] == 409)
         like("error", (200, next(b for c, b in got if c == 409)))
         assert refused(call("/api/projects/b-reel/jobs/analyze", "POST"), 409, "busy") == text
-        assert refused(other("/api/projects/edit/jobs/export", "POST"), 409, "busy") == text
         # not that one's to stop
         assert (
             json.loads(call("/api/projects/b-reel/jobs/analyze", "DELETE")[1])["state"] == "idle"
@@ -513,30 +466,28 @@ def test_one_at_a_time() -> None:
         )
 
 
-def test_single() -> None:
-    with stand_in() as d, running(single(*scratch(d))) as call:
-        reel = "/api/projects/edit/jobs"
-        like("job-start", call(f"{reel}/export", "POST"))
+def test_check_makes_room() -> None:
+    """It is for the preview alone: what else starts in its reel does not wait for it."""
+    with stand_in() as d, running() as call:
+        for slug in ("a-reel", "b-reel"):
+            make(d / "projects", slug, scenes_saved_at="x")
+        reel = "/api/projects/a-reel/jobs"
+        os.environ["STAND"] = "long"
+        call(f"{reel}/check", "POST")
+        for path in ("/api/projects/b-reel/jobs/export", f"{reel}/check"):
+            refused(call(path, "POST"), 409, "busy")
+        os.environ["STAND"] = "ok"
+        assert call(f"{reel}/export", "POST")[0] == 202
+        check = json.loads(call(reel)[1])["jobs"]["check"]
+        assert (check["state"], check["error"]) == ("stopped", None), check
         assert ended(call, f"{reel}/export")["state"] == "done"
-        assert (
-            (d / "reel-4k.log").exists()
-            and (d / "jobs" / "export.json").exists()
-            and "--edit" in runs(d)[0]
-        )
-        refused(call(f"{reel}/export", "POST", {"size": "1080"}), 400, "invalid")
-        for kind in ("analyze", "creative", "check", "render"):
-            assert (
-                refused(call(f"{reel}/{kind}", "POST"), 409, "invalid")
-                == "Only for reels made in this page."
-            )
-        assert len(runs(d)) == 1
 
 
 def test_refused() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         reel = "/api/projects/a-reel/jobs"
-        for kind in ("rm", "models"):
+        for kind in ("rm", "render", "models"):
             refused(call(f"{reel}/{kind}", "POST"), 400, "invalid")
             refused(call(f"{reel}/{kind}", "DELETE"), 400, "invalid")
         for kind, body in (
@@ -557,16 +508,49 @@ def test_refused() -> None:
         assert refused(call(f"{reel}/export", "POST"), 409, "scenes_first") == TEXT["scenes_first"]
         refused(call(f"{reel}/creative", "POST"), 409, "scenes_first")
         (d / "a-reel.mov").rename(d / "away.mov")
-        for kind in ("analyze", "check", "render"):
+        for kind in ("analyze", "check"):
             assert "not where it was" in refused(
                 call(f"{reel}/{kind}", "POST"), 409, "recording_moved"
             )
         (d / "a-reel.mov").write_bytes(b"12345")
         refused(call(f"{reel}/analyze", "POST"), 409, "recording_changed")
         (folder / "edit" / "cut.json").unlink()
-        for kind in ("creative", "check", "render", "sfx", "export"):
+        for kind in ("creative", "check", "export"):
             refused(call(f"{reel}/{kind}", "POST"), 409, "not_analysed")
         assert not runs(d) and not (d / "projects" / ".lock").exists()
+
+
+def test_an_earlier_version() -> None:
+    """What version 0.1.2 left of two kinds of jobs and of the analysis's reports, which are gone,
+    is in nobody's way. Such a job that it still runs is waited for, as any other.
+    """
+    with stand_in() as d, running() as call:
+        folder, reel = make(d / "projects", "a-reel", scenes_saved_at="x"), "/api/projects/a-reel"
+        for kind in ("sfx", "render"):
+            old = jobs.State(kind=kind, state="running", started="x")
+            jobs.save(folder / f"jobs/{kind}.json", old)
+        old = jobs.State(kind="analyze", state="done", started="x", ended=jobs.now())
+        jobs.save(folder / "jobs/analyze.json", old)
+        last = "12:00:00 INFO    engine.analysis.stages: step report 7/7\n"
+        (folder / "jobs/analyze.log").write_text(f"{last}12:00:25 INFO    reel: done\n")
+        for f in ("exports/reel.mp4", "analysis/report/timeline.md"):
+            (folder / f).parent.mkdir(parents=True)
+            (folder / f).write_text("of that version")
+        held = {"project": "a-reel", "name": "A reel", "kind": "render", "started": "x"}
+        fd = jobs._take()
+        jobs._write(fd, held | {"pid": 1})
+        now = like("jobs", call(f"{reel}/jobs"))
+        assert now["running"] == held
+        was = now["jobs"].pop("analyze")
+        assert was["state"] == "done" and was["step"] == {"name": "report", "i": 7}
+        assert {j["state"] for j in now["jobs"].values()} == {"idle"}
+        assert refused(call(f"{reel}/jobs/export", "POST"), 409, "busy").startswith(
+            'A job of "A reel" is running.'
+        )
+        os.close(fd)
+        assert call(f"{reel}/jobs/export", "POST")[0] == 202
+        assert ended(call, f"{reel}/jobs/export")["state"] == "done"
+        assert like("exports", call(f"{reel}/exports"))["exports"] == []
 
 
 def server(d: Path) -> tuple[subprocess.Popen, str]:
@@ -591,10 +575,10 @@ def ask(url: str, method: str = "GET") -> dict:
 
 
 def test_servers_come_and_go() -> None:
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         os.environ["STAND"] = "child"
-        path = "/api/projects/a-reel/jobs/render"
+        path = "/api/projects/a-reel/jobs/analyze"
 
         def begin() -> tuple[subprocess.Popen, int, int]:
             (d / "child").unlink(missing_ok=True)
@@ -619,7 +603,7 @@ def test_servers_come_and_go() -> None:
         p, pid, child = begin()
         p.kill()
         p.wait()
-        assert json.loads(call("/api/projects/a-reel/jobs")[1])["jobs"]["render"][
+        assert json.loads(call("/api/projects/a-reel/jobs")[1])["jobs"]["analyze"][
             "state"
         ] == "running" and not gone(pid)
         assert (
@@ -627,6 +611,15 @@ def test_servers_come_and_go() -> None:
             and free()
             and until(lambda: gone(child))
         )
+        # one that ends well then: nobody saw it, but its log says so
+        os.environ["STAND"] = "ok"
+        p, url = server(d)
+        ask(url + path, "POST")
+        p.kill()
+        p.wait()
+        job = ended(call, path)
+        assert (job["state"], job["error"]) == ("done", None) and job["ended"], job
+        os.environ["STAND"] = "child"
         # of an upload that it did not end, in the folder that it made at its start: the next one
         # clears it away
         half = d / "input/.making-x/half.mov"
@@ -641,6 +634,6 @@ def test_servers_come_and_go() -> None:
         job = ended(call, path)
         assert job["state"] == "interrupted" and job["ended"], job
         assert (
-            json.loads((d / "projects/a-reel/jobs/render.json").read_text())["state"]
+            json.loads((d / "projects/a-reel/jobs/analyze.json").read_text())["state"]
             == "interrupted"
         )

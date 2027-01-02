@@ -7,12 +7,11 @@ a change can be made.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 
 from engine.analysis.cuts import HOLD_S
-from engine.video.render import reel_time, timeline
+from engine.video.timeline import reel_time, timeline
 from shared import (
     About,
     CaptionWord,
@@ -25,10 +24,12 @@ from shared import (
     Shots,
     Sound,
     Spelled,
+    Transcript,
     Word,
     load,
     read,
     respelled,
+    stage_result,
     with_own_shots,
 )
 
@@ -85,25 +86,12 @@ says that this one is bad.
 
 def _settings(now: Model) -> str:
     """The numbers of a part of the edit: what each does, how far it goes and how it stands."""
-    out = []
-    for name, field in type(now).model_json_schema()["properties"].items():
-        if field.get("type") == "number":
-            what = (
-                field.get("description")
-                or {
-                    "closeups": (
-                        "how much closer the closer shots come: 1 as planned, 0 all as wide as "
-                        "the widest"
-                    ),
-                    "zooms": "how far the slow zooms go: 1 as planned, 0 none",
-                    "pauses": "seconds more (below 0: less) that each pause keeps",
-                }[name]
-            )
-            out.append(
-                f"  {name} = {getattr(now, name):g} ({field['minimum']:g} to "
-                f"{field['maximum']:g}): {what}"
-            )
-    return "\n".join(out)
+    return "\n".join(
+        f"  {name} = {getattr(now, name):g} ({field['minimum']:g} to {field['maximum']:g}): "
+        f"{field['description']}"
+        for name, field in type(now).model_json_schema()["properties"].items()
+        if field.get("type") == "number"
+    )
 
 
 def _words(words: Sequence[Word | CaptionWord], start: float, end: float) -> str:
@@ -119,10 +107,7 @@ class ScenesStep:
         self.plan = load(reel.scenes, Scenes)
         self.cut = with_own_shots(load(reel.cut, Cut), reel.shots)
         self.own = read(reel.shots, Shots)  # what the user changed
-        self.heard = [
-            Word.model_validate(w)
-            for w in json.loads(reel.transcript.read_text())["data"]["words"]
-        ]
+        self.heard = stage_result(reel.transcript, Transcript).words
         self.timeline = timeline(self.cut)
         self.color, self.sound = read(reel.color, Color), read(reel.sound, Sound)
         self.scenes = {s.id: s for s in self.plan.scenes}

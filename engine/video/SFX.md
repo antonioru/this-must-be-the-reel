@@ -4,45 +4,13 @@ Every sound effect is an entry in `output/edit/sfx.json`. The render plays what 
 sound or moment: a new effect is a new entry, never new code. The voice stays as it is: the effects are mixed on top.
 
 The file is separate from the overlays' (`overlays.json`, [OVERLAYS.md](OVERLAYS.md)), and an effect can follow an
-overlay. `reel analyze` starts it empty, `reel sfx` proposes effects into it, and you or an AI agent change them.
+overlay. `reel analyze` starts it empty, and you or an AI agent add the effects.
 
 With `--project`, for a reel with a folder of its own ([Projects](../README.md#projects)), read `projects/<slug>/edit/` for
 `output/edit/` and `projects/<slug>/analysis/sounds.json` for `output/sounds.json`. The library is the same one.
 
-**Contents**: [Proposing effects](#proposing-effects), [Adding an effect by hand](#adding-an-effect-by-hand),
-[How they are mixed](#how-they-are-mixed), [The library](#the-library), [What the reference reels do](#what-the-reference-reels-do)
-
-## Proposing effects
-
-Once the overlays are in the edit:
-
-```bash
-uv run reel sfx      # library/sfx/ -> output/sounds.json -> output/edit/sfx.json, and the sounds it uses -> output/edit/sfx/
-uv run reel render
-```
-
-It puts the sounds of `library/sfx/` on the moments they go with. `output/sounds.json`, which the analysis makes from the
-sounds ([The library](#the-library)), says which moments, with these cues:
-
-| cue | the moment | what it reads |
-|---|---|---|
-| `confetti` | an icon lands with its confetti | `overlays.json` |
-| `meme` | a meme, or a picture over the face (`overlapping`), lands while nothing is said: a joke or a reaction | `overlays.json`, the words' times |
-| `reveal` | any overlay that fades in: it shows, rather than lands | `overlays.json` |
-| `graphic` | any overlay that slides in lands | `overlays.json` |
-| an emoji: `💰` | a text that shows it lands | `overlays.json` |
-| words: `in the comments` | they have just been said, or an overlay that shows them lands (or an icon named so) | `cut.json`, `overlays.json` |
-| `beat` | the cut to a close-up on stressed words | `cut.json` |
-| `zoom` | a slow zoom starts | `cut.json` |
-| `scene` | the cut to another scene | `cut.json` |
-
-- **Few of them.** Two proposals are never within 4 s of each other (`APART_S` in `sfx.py`). The sounds that come first
-  in `sounds.json` go first: the most telling ones.
-- **Yours stay.** Running it again replaces the entries it proposed (`"by": "auto"`) and keeps yours (`"by": "user"`),
-  and proposes nothing within 4 s of them. To keep a proposal you changed, set its `by` to `user`.
-- **No sound goes with `beat`, `zoom` or `scene` so far**, to keep them few: the reference reels have no sound effects.
-
-It matches cues and does not judge the joke: read the list it prints, and delete what does not help.
+**Contents**: [Adding an effect by hand](#adding-an-effect-by-hand), [How they are mixed](#how-they-are-mixed),
+[The library](#the-library), [What the reference reels do](#what-the-reference-reels-do)
 
 ## Adding an effect by hand
 
@@ -78,7 +46,7 @@ It matches cues and does not judge the joke: read the list it prints, and delete
 | `volume` | `-14` | dB against the voice, up to 6: at `0` its loudest 0.4 s is as loud as the voice, whatever the level of its file. A click needs about 5 dB less than a bell to seem as loud, as it is over before that: the analysis allows for it in the volumes it gives |
 | `fade_in`, `fade_out` | `0` | seconds. Without them, 2.5 ms, which only keeps the ends from clicking |
 | `play` | `once` | `once`, or `loop`: the file over and over, for its `dur` |
-| `by` | `user` | whether anybody decided on it: `auto`, proposed, which the next `reel sfx` replaces; `user`, kept, or made by hand |
+| `by` | `user` | whether anybody decided on it: `auto`, proposed, which the next `reel creative run` replaces; `user`, kept, or made by hand |
 | `note` | `""` | for whoever reads the file: what it is on, whose sound it is |
 
 Effects may overlap, each other and the voice. The page plays them in its preview, with the overlays, once the
@@ -105,22 +73,26 @@ there, named for what it goes with:** `coin-drop.wav`. There is no list to fill 
 
 | a word of its name | what it goes with |
 |---|---|
-| `sparkle`, `confetti`, `celebration`, `party`, `tada` | `confetti`, 🎉 🎊 🥳 🏆 🥇 ✨ 🎁 🍾 |
+| `sparkle`, `confetti`, `celebration`, `party`, `tada` | `confetti`: an icon that lands with it; and 🎉 🎊 🥳 🏆 🥇 ✨ 🎁 🍾 |
 | `thumb`, `like`, `follow`, `subscribe` | 👍 ❤️, and the words `in the comments`, `leave a comment`, `leave a like`, `hit follow`, `follow me`, `follow for more`, `subscribe`, `link in bio` |
 | `cash`, `money`, `coin` | 💰 💵 💸 🤑 💶 💷 🪙 💳 🏦 |
-| `reveal`, `angel`, `choir` | `reveal` |
+| `reveal`, `angel`, `choir` | `reveal`: an overlay that fades in |
+| `meme` | `meme`: a meme, or a picture over the face while nothing is said |
+| `graphic` | `graphic`: an overlay that slides in |
 | `pop` | `meme`, `graphic` |
-| `meme`, `graphic`, `beat`, `zoom`, `scene` | the cue of that name |
+| `beat` | `beat`: a close-up on stressed words |
+| `zoom` | `zoom`: a slow zoom |
+| `scene` | `scene`: the cut to another scene |
 
-The first row that fits counts (`NAMES` in `sfx.py`). A sound whose name has none of these words is never proposed, only there
-to be used by hand, and the log says so. The analysis goes by the name: it does not recognise a sound by listening to it.
+The first row that fits counts (`NAMES` in `sfx.py`), and the log names each sound that fits none. Claude sees beside each sound what
+it goes with, and may use it elsewhere. The analysis goes by the name: it does not recognise a sound by listening to it.
 
-`reel analyze` and `reel sfx` both analyse the folder, in about a second, and write what they find into `output/sounds.json`:
+`reel analyze` looks through the folder, in about a second, and writes what it finds into `output/sounds.json`:
 
 | field | what | how it is known |
 |---|---|---|
 | `file` | the sound | |
-| `on` | the cues it goes with | by its name, as above |
+| `on` | what it goes with | by its name, as above |
 | `seconds` | how long it is heard | without the silence before and after it |
 | `volume` | what its effects start with (see the fields above) | measured, for all the sounds to seem about as loud: the loudest 1/8 s of each, in dB(A), is 13 dB under the voice's loudness. Never above -12 |
 | `credit` | where it is from, and its licence | from its tags and, on macOS, the address it was downloaded from. What the file does not say, `credit` says is missing |
@@ -141,12 +113,10 @@ The library is yours, so it is not in this repository. These six are a beginning
 | `pop.mp3` | a quicker, brighter pop | [VS Pop_5](https://freesound.org/s/463395/) by Vilkas_Sound | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 The licences are as the sounds' pages said on 22 December 2026. Cut off the silence that a file starts with. CC0 asks for nothing. **CC BY asks for a credit where the
-reel is posted.** `pop2.wav` always goes before `pop.mp3`, so that one is never proposed while both are there. If you use it
-by hand, credit its author.
+reel is posted.**
 
 ## What the reference reels do
 
 They have no sound effects at all ([OVERLAYS.md](OVERLAYS.md#the-logic)): nothing in their sound marks the 56 visual events.
 So when to use one, and how loud, are choices made here and not measured from the references: 12 to 18 dB under the voice,
-and of what `reel sfx` proposes, one every 4 s at most. The creative analysis goes by its own rule: a sound with every icon (`engine/creative/skill/SKILL.md`), and so
-does Claude with each icon that it adds for a wish ([`reel ask`](../README.md#asking-for-a-change)).
+and a sound with every icon (`engine/creative/skill/SKILL.md`), also with each one that Claude adds for a wish ([`reel ask`](../README.md#asking-for-a-change)).

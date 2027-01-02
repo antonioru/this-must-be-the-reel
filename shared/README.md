@@ -10,28 +10,29 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 
 | file | model | written by | read by |
 |---|---|---|---|
-| `output/analysis/analysis.json` | `Analysis` | engine | engine (reports, evaluate, scenes) |
+| `output/analysis/analysis.json` | `Analysis` | engine | engine (evaluate, scenes) |
 | `output/analysis/scenes.json` | `Scenes` | engine | server (the takes it offers) |
 | `output/edit/cut.json` | `Cut` | engine (automatic choices), server (yours) | `reel render`, server, engine (to keep your choices) |
-| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, `reel sfx`, server (for the preview) |
+| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges that no longer fit) | `reel render`, server (for the preview) |
 | `output/edit/color.json` | `Color` | engine (the house look, for a new edit), server (the colour you set) | `reel render`, server |
 | `output/edit/sound.json` | `Sound` | engine (the proposal), server (the sound you set) | `reel render`, server |
 | `output/edit/overlays.json` | `Overlays` | `reel creative run` (its proposals), server (what you keep, change and add), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, server |
 | `output/edit/faces.json` | `Faces` | engine | `reel render` (to place the overlays by the head) |
-| `output/edit/sfx.json` | `SoundEffects` | `reel sfx` and `reel creative run` (their proposals), server, you or an AI agent (engine: an empty one, for a new edit) | `reel render`, `reel sfx` (to keep yours), server |
+| `output/edit/sfx.json` | `SoundEffects` | `reel creative run` (its proposals), server (what you keep, change and add), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, server |
 | `projects/<slug>/project.json` | `Project` | `reel new`, then server | engine (`--project`), server |
-| `projects/<slug>/creative/check.json` | `Check` | `reel creative check` and `run` | server |
+| `projects/<slug>/cover/cover.json` | `Cover` | server (the cover you set, or Claude's) | `reel cover`, `reel render` (an export gets its picture), server |
+| `projects/<slug>/creative/check.json` | `Check` | `reel creative check` and `run`, server (for ideas that it had checked before it saved them) | server, `reel ask`, `reel creative check` (to draw only what changed) |
 | `projects/<slug>/creative/report.json` | `Report` | `reel creative run` | server |
-| `projects/<slug>/creative/removed.json` | `Removed` | server | server, `reel creative brief` |
+| `projects/<slug>/creative/removed.json` | `Removed` | server | server, `reel creative brief` and `run`, `reel ask` |
 | `projects/<slug>/creative/asks.json` | a list of `Ask` | Claude, in `reel creative run` | `reel creative run` (into the report) |
-| `projects/<slug>/creative/links.json` | `Links` | server (the news links that the user pasted, and why one is not shown) | `reel creative run`, `reel ask` |
+| `projects/<slug>/creative/links.json` | `Links` | server (the news links that the user pasted, and why one is not shown) | server, `reel creative run`, `reel ask` |
 | `shared/defaults/color.json` | `Color` | you, by hand | `house_look()`: the engine (a new edit), server ("default") |
 
 `output/edit/` is the edit: one description of the reel in six files, nothing in them repeated elsewhere. With
 what `overlays.json` needs (its pictures, in `overlays/`, and `faces.json`) and `sfx.json` needs (its sounds, in `sfx/`),
 they are all `reel render` reads. A project has the same two folders, `analysis/` and `edit/`, in its own.
 
-What the server writes and reads, it does for the page. `projects/credits.json`, the licences you set for the library's sounds, is the server's alone (`Licences` in `server/library.py`).
+What the server writes and reads, it does for the page. `projects/credits.json`, the licences you set for the library's sounds before version 0.2.0, is the server's alone (`Licences` in `server/library.py`).
 
 Conventions:
 - Times are seconds from the start of the source; frames are source frame indices.
@@ -111,7 +112,7 @@ its `start` and `end`, that the reel leaves out. `Shots.shots` is a list of shot
 `scenes.json`; each shows from its `start` to its `end` in place of what is planned there. `Shots.edges` says from where to where a
 take plays, `Shots.keeps` which parts of its shortened pauses play after all, `Shots.smoothness` how calm the whole reel is, and
 `Shots.spelled` how captions read that were heard wrong and that the script has no word for (`respelled`). The page
-writes them; a new analysis or another take never changes them. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
+writes them; another take never changes them, and a new analysis only the edges. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
 either through it to get what the reel plays. The rules, with examples, are in the engine README:
 [cuts](../engine/README.md#your-own-cuts), [shots](../engine/README.md#your-own-shots),
 [captions](../engine/README.md#captions).
@@ -140,7 +141,7 @@ The sound of the reel, in `output/edit/`: `highpass`, a low shelf
 (`low_freq`, `low_gain`), a peaking band (`mid_freq`, `mid_gain`, `mid_q`), a high shelf
 (`high_freq`, `high_gain`), a gate (`gate_threshold`, `gate_range`), a compressor (`threshold`,
 `ratio`, `attack`, `release`) and the reel's
-`loudness`. Each is within its range and has a unit (`Sound.model_json_schema()`). `by` says whose it is: `auto`, the analysis's proposal, or `user`, changed
+`loudness`. Each is within its range (`Sound.model_json_schema()`). `by` says whose it is: `auto`, the analysis's proposal, or `user`, changed
 in the page. The defaults change nothing but the level.
 
 `sound_filters(sound)` is the ffmpeg filter chain of the EQ, the gate (its slope and timing: `GATE`)
@@ -169,8 +170,8 @@ of the recording's frame. It is measured, not for editing.
 The sound effects over the voice, in `output/edit/`. `SoundEffects.effects` is a list of `SoundEffect`: the sound (`asset`),
 when it is heard, for how long (`dur`, `play`), how loud against the voice (`volume`) and its fades. When is said in one of
 four ways, `at` (a second of the recording), `overlay`, `words` or `scene`, and which moment of it (`nth`, `event`,
-`offset`): the model refuses none, two, or one that makes no sense. `by` says whether anybody decided on it: `auto`, proposed (`reel sfx`
-replaces those when it runs again), or `user`. Every field, with its default and examples, is in
+`offset`): the model refuses none, two, or one that makes no sense. `by` says whether anybody decided on it: `auto`, proposed (`reel creative
+run` replaces those when it runs again), or `user`. Every field, with its default and examples, is in
 [SFX.md](../engine/video/SFX.md#adding-an-effect-by-hand).
 
 ## project.json
@@ -190,7 +191,7 @@ other files. It holds nothing that has to stay.
 ## The system
 
 `shared.os_differences` has what macOS, Windows and Linux do each in their own way, and the server and the engine both need: a program that is started with all that it starts, and is
-ended with it (`start`, `end`, `stop`, `wait`); a lock that only one program can hold (`take`, `held`); a folder for work that is not done yet, which is held
+ended with it (`start`, `end`, `wait`); a lock that only one program can hold (`take`, `held`); a folder for work that is not done yet, which is held
 for as long as that lasts, and which the next one removes when it was left (`making`); and a path that a library written in C can open on Windows (`plain`). `put(part, to)` in `shared` moves a finished file
 or folder into place, and waits when Windows has the old file, or one in the folder, open.
 
@@ -223,6 +224,7 @@ save(edit / "cut.json", cut)
 
 `save(path, model)` writes a model as JSON through a temporary file, so a crash never leaves a
 half-written one. It makes the folder if needed. `exclude_none=True` leaves out the fields that say nothing.
+Several threads can save one file at once: the last one stays.
 `load(path, Model)` reads such a file again, and fails when there is none; `read(path, Model)` gives an empty model then.
 
 `save_text(path, text)` does the same with a text. For any other file, such as a picture or what ffmpeg makes,
@@ -234,13 +236,10 @@ goes when something in it fails.
 The server and the engine both read these models, so a change reaches both: update them together. They keep the
 code they started with, so restart them. If old files can no longer be read, bump `SCHEMA_VERSION`.
 
-A program in Node would get its types from the models' JSON Schema (`Scenes.model_json_schema()`). Only
-`Color`'s and `Sound`'s are served so far, by `reel-ui` (`/api/color/schema`, `/api/sound/schema`).
-
 ## Layout
 
 Each module of `shared/` has one format, or a few that belong together: the first lines of [`__init__.py`](__init__.py) list them.
-Every name can be imported from `shared` itself.
+The names that it imports can be imported from `shared` itself.
 
 ```
 tests/shared/
@@ -248,5 +247,6 @@ tests/shared/
   test_selection.py        what select() accepts and refuses, save(), the colour curves, the skin tables, the sound filters
   test_os_differences.py   a program's end with all that it started, the lock, making(), plain()
   test_start.py            the start script of the repository, with stand-ins for uv and curl
+tests/made_up.py           makes the files of a reel, for the tests of all packages
 tests/as_windows.py        runs a test of any package as if on Windows
 ```

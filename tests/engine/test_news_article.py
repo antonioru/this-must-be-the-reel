@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from engine.creative.news_article import YELLOW, Article, draw, source
 from engine.video import overlays
@@ -26,15 +27,6 @@ A = dict(
 )
 
 
-def refused(what, *words: str) -> None:
-    try:
-        what()
-    except ValueError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError("accepted")
-
-
 def test_word_for_word() -> None:
     pages = {"https://a.test/1": "Something else", "https://a.test/2": PAGE}
     assert source(Article(**A), pages) == "https://a.test/2", (
@@ -45,17 +37,16 @@ def test_word_for_word() -> None:
         == "https://a.test/2"
     )
     assert source(Article(**A), {}, PAGE) == "", "the user pasted it"
-    for wrong in (
-        {"excerpt": "nobody checks what the robots write"},
-        {"headline": "Robots' notes are unread"},
-        {"outlet": "The Weekly Acme"},
+    for field, wrong in (
+        ("excerpt", "nobody checks what the robots write"),
+        ("headline", "Robots' notes are unread"),
+        ("outlet", "The Weekly Acme"),
     ):
-        refused(lambda: source(Article(**A | wrong), pages), "word for word", *wrong.values())
+        with pytest.raises(ValueError, match=f"word for word.*{wrong}"):
+            source(Article(**A | {field: wrong}), pages)
     # the page did not open: no other spelling helps
-    refused(
-        lambda: source(Article(**A), {"https://a.test/3": ""}),
-        "no words to quote from https://a.test/3",
-    )
+    with pytest.raises(ValueError, match="no words to quote from https://a.test/3"):
+        source(Article(**A), {"https://a.test/3": ""})
 
 
 def test_page() -> None:
@@ -71,13 +62,9 @@ def test_page() -> None:
         )
         covered = [int(marked(img).any(0).sum()) for img in shown]
         assert covered == sorted(covered) and 100 < covered[-1] < 900, covered
-    refused(lambda: draw(Article(**A | {"highlight": "the bills"})), "highlight", "the bills")
-    refused(
-        lambda: draw(
-            Article(
-                **A | {"excerpt": "word " * 44, "headline": "word " * 36, "highlight": "word word"}
-            )
-        ),
-        "too long",
-    )
+    with pytest.raises(ValueError, match="highlight.*the bills"):
+        draw(Article(**A | {"highlight": "the bills"}))
+    long = {"excerpt": "word " * 44, "headline": "word " * 36, "highlight": "word word"}
+    with pytest.raises(ValueError, match="too long"):
+        draw(Article(**A | long))
     assert draw(Article(**A), Path("there-is-none.jpg")), "without a background it has a plain one"

@@ -14,10 +14,14 @@ pnpm install && pnpm build      # checks the types, and builds into server/dist/
 REEL_UI_PORT=8766 pnpm dev      # the page at http://127.0.0.1:5173/, redrawn as you change it, on the reel-ui running at that port (else 8765)
 pnpm mock                       # the page without a server, on the example answers of tests/server/fixtures/api/ (no video or sound);
                                 # /?job=running, failed or done, with &kind=analyze, creative…, sets how its last job stands
-pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent, the example answers against types.ts,
+pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent and when, the example answers against types.ts,
                                 # and of theme.ts and styles.css (look.test.ts) that the colours can be read on all they stand on, that
                                 # the page is written for a phone first, and that a finger can press what it draws
+pnpm lint                       # checks how the code is written (eslint.config.js). `pnpm lint:fix` corrects what it can by itself
 ```
+
+There are two TypeScripts in `package.json`: `tsc`, which checks the types, is version 7 (`@typescript/native`). `typescript` is version 6, because ESLint
+cannot read the code with 7 yet.
 
 The page is written for a phone first ([design.md](../docs/design.md), "In one hand"); narrow the window to see how it is laid out on one.
 A phone itself cannot open it yet: the server answers only on this computer ([Security](../server/README.md#security)).
@@ -25,7 +29,9 @@ A phone itself cannot open it yet: the server answers only on this computer ([Se
 ## The preview
 
 It plays each take as planned in `scenes.json`: its clips back to back (long pauses shortened), each
-shot with its own crop, zooms easing in as `shared.zoom_at` says. Changes of your own (`shots.json`) are in it as they are in the reel. The crop and the speed-up are done
+shot with its own crop, zooms easing in as `shared.zoom_at` says. Every clip starts on a frame of the recording and lasts whole frames of the video, as
+in the export (`onFrames` in `player.ts`, a port of `timeline.timeline`). So the captions, the ideas, the sounds and the times in the lists are the
+export's too. Changes of your own (`shots.json`) are in it as they are in the reel. The crop and the speed-up are done
 by the browser (CSS transform, `playbackRate` with pitch kept), so a cut in time can show a brief
 stall while the next clip seeks; `reel render` (engine) draws the same edit frame-accurately. Two players take turns, so that each
 cut in time lands within a frame of the clip's end.
@@ -44,14 +50,12 @@ decodes the video itself, so the picture underneath can still differ slightly: j
 on an export.
 
 The captions are SVG text over the video. The page makes their pages from each take's words in
-`scenes.json`, over the clips it plays, with a port of the render's rules (`render.placed` and
+`scenes.json`, over the clips it plays, with a port of the render's rules (`timeline.placed` and
 `captions.pages`, in the engine). It draws them as `captions.Painter` does: the same font (Geist
 ExtraBold, the engine's, at `/api/caption-font`), white with a black outline, sized, placed and faded
 in the same way. The test runs the port in node against the engine's code on synthetic words and
-compares the numbers. On the current edit, the page's 80 pages had the render's text, and started and
-ended within 0.1 s of the render's (median 18 ms). The render puts every clip on the frame grid and
-the preview doesn't, and each times its captions on its own clock, in step with its own picture. The
-browser draws the text itself, so its edges and width can differ by a pixel.
+compares the texts, the times and the numbers. The browser draws the text itself, so its edges and
+width can differ by a pixel.
 
 The sound goes through the renderer's own filters, rebuilt in the browser at 48 kHz. The EQ is Web
 Audio's biquad filters, which use ffmpeg's formulas. The gate and the compressor are ports of ffmpeg's
@@ -77,9 +81,11 @@ ui/
     App.tsx, route.ts, api.ts, jobs.ts    which step, the addresses, the server's routes, the running job
     types.ts       what the server answers
     claude.ts      what Claude has the page do: say what is open, make changes, open a step
-    steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its changes and
-                   their saving are in the .ts files, without React
-    components/    what they share: the frame of a step (Wizard), the player (Viewer), a choice of cards, a fold, keys, what to write to Claude
+    saving.ts      what the user changes in a step: as it is now, what can be taken back, and how it is saved by itself
+    steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its
+                   changes, and what is saved of them, are in the .ts files, without React
+    components/    what they share: the frame of a step (Wizard), the player (Viewer), a job step by step (Working), a choice of cards,
+                   a fold, keys, what to write to Claude
     preview/       what has to match the render or run on time, without React: captions, zooms, overlays, gate, compressor, colour, the players
     theme.ts       the look: colours, type, corners, and what each component of the library does unless it is told otherwise
     styles.css     what stands where, the preview, and the sizes for a finger

@@ -23,7 +23,7 @@ from pydantic import Field
 
 from engine.video import captions
 from engine.video.overlays import cover_area, draw_svg, span
-from engine.video.render import Timeline
+from engine.video.timeline import Timeline
 from shared import Link, Links, Meme, Model, Overlay, Reel, os_differences, read
 
 # the name of every article's file begins so: is_article goes by it, and the page (doc.ts)
@@ -144,6 +144,11 @@ def source(a: Article, pages: dict[str, str], own: str = "") -> str:
             "stands, with … where words are left out"
         )
     return url
+
+
+def note(a: Article, url: str) -> str:
+    """What its entry says of it: who published it, when, and where it is read."""
+    return f"From {a.outlet}{f', {a.date}' * bool(a.date)}. {url}".rstrip()
 
 
 @cache

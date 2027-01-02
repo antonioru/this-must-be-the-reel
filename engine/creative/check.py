@@ -24,9 +24,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from engine.ffmpeg import RATE
 from engine.video.overlays import Drawer, NotInReelError, Shown, file_of
-from engine.video.render import RATE, Timeline
 from engine.video.sfx import Heard, Mixer
+from engine.video.timeline import Timeline
 from shared import (
     Amount,
     Check,
@@ -126,7 +127,7 @@ def _from_library(e: Icon | Meme | SoundEffect, library: Path, to: Path) -> bool
     to.parent.mkdir(parents=True, exist_ok=True)
     try:
         copy_as(src, to)
-    except subprocess.CalledProcessError:
+    except subprocess.SubprocessError:  # it failed, or took too long
         raise ValueError(
             f"the library has it as {src.name}, which cannot be made a {to.suffix.lower()}: name "
             "that file"

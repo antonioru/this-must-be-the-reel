@@ -22,7 +22,6 @@ From the repository root:
 ```bash
 ./start.sh                                     # every reel of projects/, at http://127.0.0.1:8765/; the first time it sets up .venv
 uv run reel-ui --port 8766 --no-browser        # the same without the set-up; both take these options
-uv run reel-ui --analysis output/analysis --edit output/edit    # one edit in folders of your own: its scenes and its 4K export
 uv run pytest tests/server                     # the server's tests, with stand-ins for the engine and for Claude
 ```
 
@@ -109,7 +108,7 @@ half-written file. What happens to the choices when the analysis runs again is i
 
 ## Jobs
 
-`models`, `analyze`, `creative`, `check`, `sfx`, `render` (the preview) and `export` run as processes of their own
+`models`, `analyze`, `creative`, `check` and `export` run as processes of their own
 (`python -m engine …`), **one at a time on a computer**: a job holds a lock on `projects/.lock` as long as it lives, so that a
 second server, or the next one after a crash, never runs two. Another start is refused, with what is running.
 - What a job says goes to `<reel>/jobs/<kind>.log`, how it stands to `<kind>.json`. The page asks once a second; the step, the
@@ -117,7 +116,8 @@ second server, or the next one after a crash, never runs two. Another start is r
 - Stop ends it with everything it started: it is told to (SIGTERM, so that it cleans up), and killed after 10 s if it does not. Windows cannot tell
   a program: there it is ended at once, and what it leaves is removed when the next one starts.
 - If the server ends, so does its job ("interrupted"). If the server is killed outright, the job goes on, and the next server
-  shows it and can stop it; if it ends in between, it counts as interrupted, as nobody saw how it ended.
+  shows it and can stop it. If it ends in between, nobody saw how, but its log tells: `done` is the last line of every command that ended well. Without
+  that line, the job counts as interrupted.
 
 ## Security
 
@@ -128,36 +128,40 @@ second server, or the next one after a crash, never runs two. Another start is r
 - What it is sent is limited to 1 MB (a file for the library: 50 MB) and must pass the checks above. A video may be as large as the disk has
   room for, with 2 GB to spare; it is written as it comes, under a name made of plain characters, in a new folder of `input/`, and never over
   another file. One that is no video is not kept.
-- A picture or sound is served, and a video served, shown in the Finder or deleted, only by its plain name in its own folder, never
+- A picture or sound is served, and a video served or shown in the Finder, only by its plain name in its own folder, never
   through a link. Pictures and sounds go out with headers that let an SVG opened by itself run nothing.
 - A file for the library must be what its name says, by its content; it never replaces one that is there.
 - A reel's name in an address is checked (small letters, digits, single dashes) before it becomes a path.
-- It runs nothing but the engine's commands. Of what the page sends, only the reel's slug, options from fixed lists
-  (`OPTIONS` in `jobs.py`) and the path of an existing video file reach a command line, never through a shell.
+- It runs the engine's commands, ffmpeg and ffprobe, curl to fetch these two when they are missing, on a Mac `open -R`, which shows a file in the
+  Finder, and on Windows `taskkill`, which stops a job. Of what the page sends, only the reel's slug, options from fixed lists (`KINDS` in `jobs.py`),
+  numbers that were checked and the path of a file that is there reach a command line, never through a shell.
 - What Claude asks for (`tell`) is data in a fixed form, checked like what the page sends: it reaches `reel ask` on its standard input, a drawing in it may hold
   shapes and nothing else, and no address in it is opened but those of the user's own news links. Every request under `/api/claude/` is a POST, which another site
   cannot send.
-- It writes in `projects/` only, or for one edit in its folder and beside it; the uploads into `input/`, and the files you add into `library/`.
+- It writes in `projects/` only; the uploads into `input/`, the files you add into `library/`, and what
+  it and Claude hand each other into `~/.this-must-be-the-reel/`. Its port, and an ffmpeg that it fetched, are in the folder `REEL_DATA`.
 
 ## Layout
 
 ```
 server/
   __main__.py        command line (`reel-ui`)
-  routes.py          HTTP: who may ask, the routes, the page's files, the scenes and the edit, video with byte ranges
+  routes.py          HTTP: who may ask, the routes, the page's files, video with byte ranges
   errors.py          what it says when something cannot be done: `RequestError`, and its sentences
   reel_folder.py     a reel as the server knows it (`Place`)
   projects.py        the reels: the list, how each step stands, uploads, the script, a new reel
+  edit.py            the edit: the takes, what the user cut and framed, the colour and the sound, checked and saved
   jobs.py            the engine's commands in the background
   claude.py          between the page and the Claude of the conversation: what each wants of the other
   tell.py            `start.sh … tell WORD`, Claude's command: it asks the running server
   ideas.py           the ideas: what Claude proposed, and what the user decided on it
   library.py         the logos, memes and sounds that the user keeps, and the sounds' licences
-  exports.py         the exported videos, what stands open before the next one, and whom to credit
+  exports.py         the exported videos, what the next one cannot show, and whom to credit
   cover.py           the cover: its settings, its picture, the one Claude proposes
   files.py           files by a name that the page sent, and files that a command made: they are looked at before they are used
   install_ffmpeg.py  finds an ffmpeg on this computer that can do what the app asks, or fetches one
   dist/              the built page: `pnpm build` makes it, git does not have it
+  LICENSE-LGPL-2.1.txt   of two files in the built page (NOTICE.md)
 ```
 
 `tests/server/` has a file for each part, and `fixtures/`: an example of each answer.

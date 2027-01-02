@@ -99,40 +99,6 @@ def wait(proc: subprocess.Popen) -> int:
     return proc.wait()
 
 
-def stop(proc: subprocess.Popen, seconds: float = 5) -> None:
-    """End a program that `start` started, and all that it started.
-
-    It is asked first, and `seconds` later not asked.
-    """
-    # they may be in groups of their own, which `end` does not reach
-    others = _family(proc.pid) if proc.poll() is None else []
-    end(proc.pid, hard=False)
-    with suppress(subprocess.TimeoutExpired):
-        proc.wait(seconds)
-    end(proc.pid, hard=True)
-    for pid in others:
-        with suppress(ProcessLookupError, PermissionError):
-            os.kill(pid, signal.SIGKILL)
-    with suppress(subprocess.TimeoutExpired):
-        proc.wait(seconds)
-
-
-def _family(pid: int) -> list[int]:
-    """The programs that this one started, and those that they did.
-
-    On Windows none: there `end` reaches them all.
-    """
-    if WINDOWS:
-        return []
-    rows = subprocess.run(
-        ["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True
-    ).stdout.splitlines()
-    pairs, found = [tuple(map(int, r.split())) for r in rows], [pid]
-    for parent in found:
-        found += [child for child, of in pairs if of == parent and child not in found]
-    return found[1:]
-
-
 IN_USE = "in-use"  # the file by which whoever makes something in a folder holds it
 
 

@@ -197,6 +197,8 @@ Sources: [pathlib](https://docs.python.org/3/library/pathlib.html), [subprocess]
 - Use pytest. Write plain functions with the name `test_…`, and plain `assert` statements.
 - Test one behavior in each function. The docstring says which.
 - Write the test first when you correct an error. It must fail before the correction.
+- Use `pytest.raises` for an error that must come: `with pytest.raises(ValueError, match="no such file"):`. Pydantic's `ValidationError` is a
+  `ValueError` too. Do not write `try`, `except` and `raise AssertionError` for this.
 - Put back all that a test changes: environment variables, settings, files. Use `monkeypatch` and `tmp_path` for this in new tests:
 
 ```python
@@ -207,9 +209,17 @@ def test_library_dir(monkeypatch, tmp_path):
 ```
 
 - Do not use the network, a real recording or Claude. Make a small video with FFmpeg, and use a stand-in program for the rest.
+- [`tests/made_up.py`](../tests/made_up.py) makes the files of a reel: its recording and what is measured in it, its scenes, its cut and its edit.
+  Say only what your test is about:
+
+```python
+film(scene("G1", [shot(10, 11), shot(12, 13, zoom=2)], [("Hello", 10.2, 10.6)]))
+```
+
 - Give each test file a different name in the full project. The test files import helpers from each other, and pytest needs different names for
   that.
 
 Sources: [pytest good practices](https://docs.pytest.org/en/stable/explanation/goodpractices.html),
+[pytest.raises](https://docs.pytest.org/en/stable/how-to/assert.html#assertions-about-expected-exceptions),
 [monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html),
 [tmp_path](https://docs.pytest.org/en/stable/how-to/tmp_path.html).

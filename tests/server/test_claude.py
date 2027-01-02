@@ -10,13 +10,14 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import StringIO
 from pathlib import Path
 from unittest import mock
 
-from test_ideas import API, SUN, contents, put, studio
+from made_up import put
+from test_ideas import API, SUN, contents, studio
 from test_jobs import ended, stand_in, until
 from test_projects import NEW
 from test_routes import like, refused, running
@@ -32,7 +33,7 @@ NEWS = [f"https://news.test/{x}" for x in "abc"]
 @contextmanager
 def empty():
     """No reel yet, and an engine that makes one."""
-    with stand_in() as d, running(None) as call:
+    with stand_in() as d, running() as call:
         (d / "stand.py").write_text(NEW)
         yield d, None, call
 
@@ -279,6 +280,10 @@ def test_wish() -> None:
             "5. That did not work: "
         ), text
         assert "\n\n6. This is article." in text, text
+        with mock.patch.object(claude, "ASK_S", 0.01):  # no program starts so fast
+            assert tell(call, "wish", [{"do": "find", "words": "a"}, {"do": "leave"}]).startswith(
+                f"1. {TEXT['too_slow']}\n\n2. That did not work: it needs 'link'."
+            )
         assert like("links", call(f"{API}/links"))["links"] == [{"url": NEWS[0], "why": None}], (
             "a link that they gave Claude is on their list"
         )
@@ -304,6 +309,9 @@ def test_wish() -> None:
         )
         assert "The analysis is at work for it" in tell(call, "look")
         call(f"{API}/jobs/analyze", "DELETE")
+        old = {"project": "a-reel", "kind": "sfx"}  # of an earlier version
+        with mock.patch.object(claude.jobs, "running", return_value=old):
+            assert "A job is at work for it" in tell(call, "look")
 
 
 def test_video() -> None:
@@ -369,6 +377,9 @@ def test_video_unseen() -> None:
 def test_start() -> None:
     """What the page's own buttons begin, Claude can too, when the user asks for it here."""
     with desk() as (_, _, call), Tab(call, stage="scenes") as tab:
+        os.environ["STAND"] = "long"
+        call(f"{API}/jobs/check", "POST")  # the page's own, for its preview: nobody waits for it
+        os.environ["STAND"] = "ok"
         assert "has begun" in tell(call, "wish", {"do": "start", "job": "export"}) and (
             tab.told[-1]["do"],
             tab.told[-1]["stage"],
@@ -406,9 +417,8 @@ def test_wait() -> None:
         ), text
         with Tab(call) as tab, mock.patch.object(claude, "AGAIN_S", 1):
             older, newer = ear(call, 1), ear(call, 2)
-            assert json.loads(call(f"{API}/jobs")[1])["claude"] and "Nobody hears" not in tell(
-                call, "look"
-            )
+            until(lambda: json.loads(call(f"{API}/jobs")[1])["claude"])
+            until(lambda: "Nobody hears" not in tell(call, "look"))
             claude._spoke = float("-inf")
             # the ideas
             os.environ["STAND"] = "ideas"
@@ -523,6 +533,31 @@ def test_wait() -> None:
             [{"url": f"https://x.test/{i}"} for i in range(13)],
         ):
             refused(call(f"{API}/links", "PUT", {"links": wrong}), 400, "invalid")
+
+
+def test_news_links_at_once() -> None:
+    """The user and Claude change the list in the same moment, and nothing of either is lost."""
+    with desk() as (_, _, call), Tab(call):
+        one, two = [{"url": x} for x in NEWS[:2]]
+        call(f"{API}/links", "PUT", {"links": [one]})
+        now, both = claude.links, threading.Barrier(2)
+
+        def slowly(place):
+            found = now(place)
+            with suppress(threading.BrokenBarrierError):
+                both.wait(0.5)  # for the other to read it too, before this one saves
+            return found
+
+        with mock.patch.object(claude, "links", slowly):
+            leaves = {"do": "leave", "link": NEWS[0], "why": "No."}
+            said = beside(lambda: tell(call, "wish", leaves))
+            until(lambda: both.n_waiting)
+            call(f"{API}/links", "PUT", {"links": [one, two]})
+            said()
+        assert like("links", call(f"{API}/links"))["links"] == [
+            one | {"why": "No."},
+            two | {"why": None},
+        ]
 
 
 def test_ideas() -> None:

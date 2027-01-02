@@ -17,8 +17,8 @@ for _ in range(1200):  # a minute, unless it is ended
     open({!r}, "a").write(".")
     time.sleep(0.05)"""
 CHILD = """import subprocess, sys, time
-subprocess.Popen([sys.executable, "-c", sys.argv[1]], **({"start_new_session": True} if sys.argv[2] else {}))
-time.sleep(60)"""  # noqa: E501
+subprocess.Popen([sys.executable, "-c", sys.argv[1]])
+time.sleep(60)"""
 
 
 def until(true, seconds: float = 10) -> None:
@@ -29,29 +29,20 @@ def until(true, seconds: float = 10) -> None:
 
 
 def test_end() -> None:
-    """The end reaches a program's own programs, and `stop` also those that have a group of their
-    own.
-    """
+    """The end reaches a program's own programs."""
     with tempfile.TemporaryDirectory() as d:
-        for i, (how, apart) in enumerate(
-            (
-                (lambda p: os_differences.end(p.pid, hard=False), ""),
-                (lambda p: os_differences.end(p.pid, hard=True), ""),
-                (os_differences.stop, ""),
-                (os_differences.stop, "" if os_differences.WINDOWS else "a group of its own"),
-            )
-        ):
-            f = Path(d) / str(i)
+        for hard in (False, True):
+            f = Path(d) / str(hard)
             p = os_differences.start(
-                [sys.executable, "-c", CHILD, KID.format(str(f)), apart], stdin=subprocess.DEVNULL
+                [sys.executable, "-c", CHILD, KID.format(str(f))], stdin=subprocess.DEVNULL
             )
             until(f.exists)
-            how(p)
+            os_differences.end(p.pid, hard)
             assert os_differences.wait(p) != 0
             time.sleep(0.3)
             was = f.stat().st_size
             time.sleep(0.3)
-            assert f.stat().st_size == was, f"way {i}: its own program lives on"
+            assert f.stat().st_size == was, f"hard={hard}: its own program lives on"
             os_differences.end(p.pid, hard=True)  # gone already: no error
 
 

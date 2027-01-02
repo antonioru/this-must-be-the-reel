@@ -42,7 +42,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from engine.video.overlays import span
-from engine.video.render import Timeline
+from engine.video.timeline import Timeline
 from shared import (
     ROOT,
     Added,
@@ -73,7 +73,7 @@ from shared import (
 )
 from shared.library import SOUND_TYPES
 
-from . import brief, check, news_article, web_search
+from . import brief, check, make_assets, news_article, web_search
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ SKILL, DOCS = "engine/creative/skill", "engine/video"
 SETTLED = tuple(f"{n}.json" for n in ("cut", "shots", "color", "sound", "faces"))
 PICTURE_ENDINGS = (".svg", ".png", ".gif")
 MAKE = (".py", ".svg", ".png", ".json")
-MOST, MOST_ALL = 50 * 10**6, 500 * 10**6  # bytes: of one file that comes back, and of all
+MOST_BYTES, MOST_BYTES_IN_ALL = 50 * 10**6, 500 * 10**6  # of one file that comes back, and of all
 
 BEGIN = """Do the creative analysis of the reel in {at}/output/edit. How is in \
 {at}/skill/SKILL.md: read all of it first. It names its files from {at}/, and "this folder", \
@@ -102,7 +102,10 @@ tool but Read, Write and Edit unless an answer names it: the owner would be aske
 may, about something that they cannot judge. You need none: the brief has the second of every \
 word and the room above the head, and what does not fit, the check at the end tells you. The \
 owner waits at the page, so go straight on. The requests are:
-{making}
+{search}
+{draw}
+{scene}
+{sound}
 - {{"do": "done", "summary": "…"}} when all is written: it is checked then, and comes into the \
 reel. summary: what the skill's section "When you are done" asks for.
 {news}
@@ -213,7 +216,9 @@ def _handed_in(s: Path, n: int) -> dict | None:
 
     Waits for it.
     """
-    f, last, quiet, told = s / paths.HANDED_IN.format(n), _signs(s), 0.0, False
+    f, quiet, told = s / paths.HANDED_IN.format(n), 0.0, False
+    # Claude's first sign can be there before this begins. The next time, the one there is old
+    last = _signs(s) if n else (0.0, "")
     if not last[0]:
         log.info("now waiting for Claude")
     while not f.exists():
@@ -244,7 +249,7 @@ def _plain(s: Path, f: Path) -> Path | None:
         st = f.lstat()
     except OSError:
         return None
-    return f if stat.S_ISREG(st.st_mode) and st.st_size <= MOST else None
+    return f if stat.S_ISREG(st.st_mode) and st.st_size <= MOST_BYTES else None
 
 
 def _only_plain(s: Path) -> None:
@@ -273,7 +278,7 @@ class Proposal:
         self.s, self.at, self.edit = s, _staged(s), reel.edit
         self.refused: list[Refused] = []
         self.warnings: list[str] = []
-        self.room = MOST_ALL
+        self.room = MOST_BYTES_IN_ALL
         self.pictures = {
             f"{home}/{f.name}": f
             for home, types in (("overlays", PICTURE_ENDINGS), ("sfx", SOUND_TYPES))
@@ -561,7 +566,10 @@ def _begin(s: Path, reel: Reel, icons: IconStyle) -> str:
         at=s,
         desk=s.parent,
         run=s.name,
-        making=web_search.MAKING,
+        search=web_search.SEARCH_REQUESTS,
+        draw=make_assets.DRAW_REQUEST,
+        scene=make_assets.SCENE_REQUEST,
+        sound=make_assets.SOUND_REQUEST,
         news=news,
         style=STYLE.format(icons=icons) if icons != "hand" else "",
     )
@@ -599,6 +607,34 @@ def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
             )
         )
     return out
+
+
+def _into_edit(got: Proposal, pictures: Path, reel: Reel) -> list[Path]:
+    """Put what the check let through into the edit. Returns what Claude made its files with.
+
+    What was there before goes into the history first, so the user loses nothing.
+    """
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    history = next(
+        h
+        for n in count(1)
+        if not (h := reel.creative / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
+    )
+    history.mkdir(parents=True)
+    for f in (reel.overlays, reel.sfx, reel.report):
+        if f.exists():
+            shutil.copy2(f, history)
+    # the files first: the edit never names one that is not there
+    for e in (*got.overlays, *got.sounds):
+        if not isinstance(e, Text):
+            _put(pictures / e.asset, reel.edit / e.asset, history)
+    made = [reel.creative / "make" / f.name for f in got.make]
+    for f, to in zip(got.make, made):
+        _put(f, to, history)
+    ovl, sfx = got.both()
+    save(reel.overlays, ovl, exclude_none=True)
+    save(reel.sfx, sfx, exclude_none=True)
+    return made
 
 
 def run(reel: Reel, icons: IconStyle = "hand") -> Report:
@@ -698,26 +734,7 @@ def _run(s: Path, reel: Reel, icons: IconStyle) -> Report:
             *read(reel.overlays, Overlays).overlays,
             *read(reel.sfx, SoundEffects).effects,
         ]
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        history = next(
-            h
-            for n in count(1)
-            if not (h := reel.creative / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
-        )
-        history.mkdir(parents=True)
-        for f in (reel.overlays, reel.sfx, reel.report):
-            if f.exists():
-                shutil.copy2(f, history)
-        # the files first: the edit never names one that is not there
-        for e in (*got.overlays, *got.sounds):
-            if not isinstance(e, Text):
-                _put(pictures / e.asset, reel.edit / e.asset, history)
-        made = [reel.creative / "make" / f.name for f in got.make]
-        for f, to in zip(got.make, made):
-            _put(f, to, history)
-        ovl, sfx = got.both()
-        save(reel.overlays, ovl, exclude_none=True)
-        save(reel.sfx, sfx, exclude_none=True)
+        made = _into_edit(got, pictures, reel)
         web_search.keep(
             s / "library", library, [e.asset for e in got.overlays if not isinstance(e, Text)]
         )

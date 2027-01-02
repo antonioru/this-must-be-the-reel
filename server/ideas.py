@@ -63,9 +63,9 @@ class Edited(Model):
 
 def require_open(place: Place) -> None:
     """Fail while Creative and Export are blocked (C11)."""
-    if place.root and not place.cut.exists():
+    if not place.cut.exists():
         raise RequestError(409, "not_analysed")
-    if place.root and not Project.load(place.root).scenes_saved_at:
+    if not Project.load(place.root).scenes_saved_at:
         raise RequestError(409, "scenes_first")
 
 
@@ -132,7 +132,6 @@ def creative(place: Place) -> dict:
         "check": check and check.model_dump(mode="json"),
         "check_stale": stale,
         "report": report and report.model_dump(mode="json"),
-        "seconds": check.amount.seconds if check else 0,
     }
 
 
@@ -188,7 +187,7 @@ def _sent(body: bytes) -> Edited:
 def _free(place: Place) -> None:
     r = jobs.running()
     # what else writes these files
-    if r and r["project"] == place.slug and r["kind"] in ("creative", "sfx", "analyze"):
+    if r and r["project"] == place.slug and r["kind"] in ("creative", "analyze"):
         raise BusyError(r)
 
 

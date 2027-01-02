@@ -1,7 +1,8 @@
 """The passages of a recording: the parts of the script that the presenter tried, often repeatedly.
 
 They come from the recording, not from the Markdown. `find_passages` clusters the attempts by what
-they say of the script. `compare` makes a passage's group: all takes of it, side by side.
+they say of the script, and divides what no attempt says whole. `compare` makes a passage's group:
+all takes of it, side by side.
 """
 
 from __future__ import annotations
@@ -9,7 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import groupby
 
-from shared import Candidate, Take, TakeGroup
+from engine.language import NOT, minor
+from shared import Candidate, Script, Take, TakeGroup
 
 from .attempts import LEAD_IN_MAX_WORDS
 from .recording import Recording
@@ -23,7 +25,7 @@ def find_passages(
 ) -> tuple[dict[str, tuple[int, int]], dict[str, list[int]]]:
     """Find each passage by its name: its first and last place in the script, and its attempts."""
     said = [recording.places(attempt) for attempt in attempts]
-    passages, members = _cluster(recording, said)
+    passages, members = _divide(recording, said, *_cluster(recording, said))
     # A passage ends at the last script word that a take says. Where a take goes on in one breath
     # for the rest of that sentence (attempts.py) and nobody says the rest, those words are it,
     # heard otherwise: a name, in every take or in the only one. The scene would end before them.
@@ -64,11 +66,7 @@ def _cluster(
     ):
         for i in some:
             a, b = ranges[i]
-            hits = []
-            for g, (first, last) in enumerate(passages):
-                shared = min(b, last) - max(a, first) + 1
-                if shared > 0 and shared / min(b - a + 1, last - first + 1) >= OVERLAP:
-                    hits.append(g)
+            hits = [g for g, its in enumerate(passages) if _share(ranges[i], its) >= OVERLAP]
             if not hits:
                 members.append({i})
                 passages.append((a, b))
@@ -86,6 +84,12 @@ def _cluster(
         if passages[g][1] >= passages[g + 1][0]:
             passages[g] = (passages[g][0], passages[g + 1][0] - 1)
     return passages, [sorted(members[g]) for g in order]
+
+
+def _share(a: tuple[int, int], b: tuple[int, int]) -> float:
+    """How much of the shorter one of two ranges is in the other. Below 0 when they are apart."""
+    shared = min(a[1], b[1]) - max(a[0], b[0]) + 1
+    return shared / min(a[1] - a[0] + 1, b[1] - b[0] + 1)
 
 
 def _keep_rest(
@@ -127,6 +131,64 @@ def _keep_rest(
         passages[fits[0]] = min(first, place), max(last, place)
         if fits[0] >= new:
             members[fits[0]] |= takes
+
+
+def skipped(script: Script, spoken: set[int], said: set[int]) -> set[int]:
+    """The words that an attempt leaves out though another one says them, by their places.
+
+    spoken: what is said in any of them. said: what this one says. A small word by itself does not
+    count: the recognition drops a "the" now and then. What a speaker leaves out is a word that
+    says something, a "not", or several in a row.
+    """
+    gone = spoken - said
+    return {
+        place
+        for place in gone
+        if not minor(word := script.tokens[place]) or word in NOT or {place - 1, place + 1} & gone
+    }
+
+
+def _divide(
+    recording: Recording,
+    said: list[set[int]],
+    passages: list[tuple[int, int]],
+    members: list[list[int]],
+) -> tuple[list[tuple[int, int]], list[list[int]]]:
+    """Divide each passage that no attempt says whole, between its sentences.
+
+    One attempt plays for a passage. Somebody who says sentences 1 and 2, goes back, and says 2 and
+    3, has said all of 1 to 3, and one of them would be lost. So, from the passage's end back, a
+    piece goes on for as long as one attempt skips as little of each sentence as any other does:
+    these are the fewest pieces, and a passage that somebody says whole stays one. What two
+    attempts say goes to the later piece, as people go back to say it better.
+    """
+    spoken = set().union(*said)
+    skips = [skipped(recording.script, spoken, places) for places in said]
+    divided: list[tuple[tuple[int, int], list[int]]] = []
+    for (first, last), attempts in zip(passages, members):
+        # the last one first: its first and last place, and who skips the least of its sentences
+        pieces: list[tuple[int, int, set[int]]] = []
+        for s in reversed(recording.script.sentences):
+            start, end = max(first, s.tokens[0]), min(last, s.tokens[1])
+            if start > end:
+                continue
+            left_out = [len(gone.intersection(range(start, end + 1))) for gone in skips]
+            best = {i for i, n in enumerate(left_out) if n == min(left_out)}
+            if pieces and best & pieces[-1][2]:
+                _, end, others = pieces.pop()
+                best &= others
+            pieces.append((start, end, best))
+        if len(pieces) == 1:
+            divided.append(((first, last), attempts))
+            continue
+        for i in attempts:  # at the pieces that it has a good part of, or the most of
+            its = min(said[i]), max(said[i])
+            shares = [_share(its, (start, end)) for start, end, _ in pieces]
+            for (_, _, those), share in zip(pieces, shares):
+                if share >= OVERLAP or share == max(shares):
+                    those.add(i)
+        divided += [((start, end), sorted(those)) for start, end, those in reversed(pieces)]
+    return [passage for passage, _ in divided], [those for _, those in divided]
 
 
 # ---- the attempts at one passage ----
@@ -231,21 +293,15 @@ def _once(recording: Recording, said: list[int], first: int, last: int) -> list[
     """The tokens of a take that say words of the passage. said: all that say a word.
 
     A take that goes back over the edge of a passage says words of it twice, with words of the next
-    passage between ("…the lazy dog. Pack my… lazy dog. Pack my box"). The time that adds nothing
-    is left out: with both, the video would say the words between twice as well.
+    passage between ("…the lazy dog. Pack my… lazy dog. Pack my box"). The time that says the most
+    counts, or the later one: with both, the video would say the words between twice as well.
     """
     times = [
         list(tokens)
         for here, tokens in groupby(said, key=lambda k: first <= recording.place(k) <= last)
         if here
     ]
-    words = [recording.places(tokens) for tokens in times]
-    start, end = 0, len(times)
-    while end - start > 1 and words[start] <= set().union(*words[start + 1 : end]):
-        start += 1
-    while end - start > 1 and words[end - 1] <= set().union(*words[start : end - 1]):
-        end -= 1
-    return [k for tokens in times[start:end] for k in tokens]
+    return max(reversed(times), key=lambda time: len(recording.places(time)), default=[])
 
 
 def _candidate(

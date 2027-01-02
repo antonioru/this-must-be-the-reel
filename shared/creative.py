@@ -14,14 +14,14 @@ from pydantic import Field
 from . import paths
 from .base import Model
 from .library import comes_from
-from .overlays import Icon, Meme, Overlay, Text
+from .overlays import Overlay, Text
 from .project import SLUG, Project
 from .sfx import SoundEffect
 
 log = logging.getLogger(__name__)
 
 
-def entry_key(e: Icon | Text | Meme | SoundEffect) -> str:
+def entry_key(e: Overlay | SoundEffect) -> str:
     """What an entry of overlays.json or sfx.json is called in every file and route.
 
     And its frames. It follows what the entry shows or plays, not who decided on it (by) nor its
@@ -32,7 +32,7 @@ def entry_key(e: Icon | Text | Meme | SoundEffect) -> str:
     ).hexdigest()[:12]
 
 
-def name_of(e: Icon | Text | Meme | SoundEffect) -> str:
+def name_of(e: Overlay | SoundEffect) -> str:
     """What an entry is called in what we say of it: a text's words, or its file.
 
     A sound names its overlay so too (SoundEffect.overlay).
@@ -195,7 +195,7 @@ class Removed(Model):
     effects: list[SoundEffect] = []
 
 
-def memes_used(but: Path | None = None) -> dict[str, list[str]]:
+def memes_used(but: Path) -> dict[str, list[str]]:
     """The memes of the library that a reel already uses: {file name: the reels}.
 
     Leaves out the reel in the folder `but` (a project, or an edit). Looks in every project and in
@@ -214,7 +214,7 @@ def memes_used(but: Path | None = None) -> dict[str, list[str]]:
     )
     for f in sorted(edits) + sorted(paths.ROOT.glob("output/edit*/overlays.json")):
         edit = f.parent
-        if but and but.resolve() in (edit.resolve(), edit.parent.resolve()):
+        if but.resolve() in (edit.resolve(), edit.parent.resolve()):
             continue
         try:
             named = {

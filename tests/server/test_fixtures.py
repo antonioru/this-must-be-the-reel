@@ -4,11 +4,11 @@ compare what it really answers with them (same_shape).
 """
 
 import json
-import tempfile
+import re
 from pathlib import Path
 
-from server.projects import undecided
-from server.reel_folder import Place
+import pytest
+
 from shared import (
     Check,
     Color,
@@ -50,15 +50,12 @@ ROUTES = {
     "sound": f"GET {P}/sound",
     "sound-level": f"GET {P}/sound-level",
     "color-default": "GET /api/color/default",
-    "color-schema": "GET /api/color/schema",
     "color-tables": "GET /api/color/tables",
-    "sound-schema": "GET /api/sound/schema",
     "creative": f"GET {P}/creative",  # and PUT
-    "library": "GET /api/library",
     "library-file": "POST /api/library/logos",
     "exports": f"GET {P}/exports",
     "cover": f"GET {P}/cover",  # and PUT, and POST …/cover/auto
-    "error": f"POST {P}/jobs/render",  # any route's error: here 409
+    "error": f"POST {P}/jobs/creative",  # any route's error: here 409
     "error-refused": f"PUT {P}/creative",  # 400, with the entries
 }
 MAPS = ("options", "criteria", "languages")  # objects whose keys are data, not a format
@@ -136,12 +133,8 @@ def test_same_shape() -> None:
         (a | {"list": [{"type": "b", "y": ["1"]}]}, "answer.list[0].y[0]"),
         ([a], "answer"),
     ):
-        try:
+        with pytest.raises(AssertionError, match=re.escape(where)):
             same_shape(bad, a)
-        except AssertionError as e:
-            assert where in str(e), e
-        else:
-            raise AssertionError(f"accepted {bad}")
 
 
 def test_models() -> None:
@@ -159,10 +152,6 @@ def test_models() -> None:
     whole(Cover, fixture("cover")["cover"])
     for name, model in (("color", Color), ("color-default", Color), ("sound", Sound)):
         whole(model, fixture(name))
-    for name, model in (("color-schema", Color), ("sound-schema", Sound)):
-        assert fixture(name) == model.model_json_schema(), (
-            f"{name}.json is not what the model says now"
-        )
     whole(Refused, fixture("error-refused")["entries"][0])
     c = fixture("creative")
     whole(Check, c["check"])
@@ -195,15 +184,13 @@ def test_one_story() -> None:
         k == j["kind"] for k, j in jobs["jobs"].items()
     )
     assert {j["state"] for j in [*jobs["jobs"].values(), fixture("job-stop")]} == {
-        "idle",
         "running",
         "done",
-        "failed",
         "stopped",
         "interrupted",
     }
-    states = {s["state"] for x in cards["projects"] for s in x["stages"].values()}
-    assert states == {"blocked", "ready", "running", "attention", "done"} and any(
+    states = {s for x in cards["projects"] for s in x["stages"].values()}
+    assert states == {"blocked", "ready", "running", "done"} and any(
         x["problem"] for x in cards["projects"]
     )
     takes = {s["id"]: [t["take"] for t in s["takes"] + s["excluded"]] for s in scenes["scenes"]}
@@ -238,27 +225,16 @@ def test_one_story() -> None:
     )
     for kind in ("overlays", "effects"):
         assert {x["entry"]["by"] for x in c[kind]} == {"auto", "user"}
-    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"} and c[
-        "seconds"
-    ] == check["amount"]["seconds"]
-    # counted as the server counts them: a picture and its sounds are one
-    with tempfile.TemporaryDirectory() as d:
-        for name, part in (("overlays", "overlays"), ("sfx", "effects")):
-            (Path(d) / f"{name}.json").write_text(
-                json.dumps({part: [x["entry"] for x in c[part]]})
-            )
-        _, todo = undecided(Place(slug, "", Path(d), None, Path(d), Path(d)))
-    assert (
-        next(o["text"] for o in exports["open"] if o["code"] == "not_reviewed")
-        == f"{todo} proposals not reviewed"
-    )
-    assert one["stages"]["creative"]["note"] == f"{todo} to review"
+    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"}
     assert {x["licence"] for x in exports["credits"]} == {
         "none",
         "credit",
         "own",
         "unknown",
-    } and exports["exports"][0]["captions"]["to_check"]
+    } and exports["exports"][0]["to_check"]
+    assert [exports[k] for k in ("refused", "left_out")] == [
+        len(check[k]) for k in ("refused", "left_out")
+    ]
     assert {f"sfx/{x['file']}" for x in exports["credits"]} == {
         x["entry"]["asset"] for x in c["effects"]
     }

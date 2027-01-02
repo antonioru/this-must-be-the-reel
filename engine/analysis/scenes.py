@@ -4,7 +4,7 @@ scenes.json (output/analysis)
     Every scene (a passage of the script, as attempted in the recording) with its usable takes;
     false starts and incomplete attempts are listed apart under `excluded`. Each take carries its
     own cut and framing: clips (long pauses shortened), shots (where the picture cuts and how each
-    is framed), its automatic speed and its words for the captions (captions.py). With them, the
+    is framed), its automatic speed and its captions' words (caption_words.py). With them, the
     sound the analysis proposes (voice_sound.py), which the edit starts with.
 cut.json (output/edit)
     The take and speed of each scene, with the take's shots and words: what the render plays.
@@ -15,37 +15,48 @@ picks plays exactly as planned. Speed: each take's pace is measured in syllables
 clips, and every scene is sped up (1x to 1.2x) towards language.pace(), the reference reels'.
 
 Re-running the analysis rewrites scenes.json and the automatic choices (with the shots as now
-planned), but keeps every pick and speed the user saved that still matches a take; if one no longer
-does, the old cut is kept as a backup.
+planned), but what the user chose for a scene holds: a pick, a speed, and the take that they
+changed in shots.json. If one no longer does, the old cut is kept as a backup. Of shots.json it
+takes out the edges that no longer fit, and keeps a backup too.
 """
 
 from __future__ import annotations
 
 import logging
+import shutil
+from collections.abc import Sequence
+from contextlib import suppress
+from pathlib import Path
 
 import numpy as np
 
 from engine import language
 from engine.config import FramingSettings
-from engine.video import captions
 from shared import (
     Analysis,
     Cut,
     CutScene,
     FaceSample,
+    Played,
     Reel,
     Scene,
     Scenes,
     SceneTake,
+    Shots,
     Sound,
+    Stretch,
+    TakeGroup,
     load,
     now,
-    put,
+    read,
     save,
     select,
+    take_of,
 )
 
-from . import cuts, framing
+from . import caption_words, cuts, framing
+from .match_script import SAID
+from .passages import skipped
 from .takes import COMPLETE
 
 log = logging.getLogger(__name__)
@@ -105,7 +116,7 @@ def build(
                     speed=speed,
                     clips=clips,
                     shots=framing.frame(plan, seen, fs, w, h, speed, flags),
-                    words=captions.words(a, c.words[0], c.words[1], env),
+                    words=caption_words.words(a, c.words[0], c.words[1], env),
                     flags=flags,
                 )
             )
@@ -128,7 +139,7 @@ def build(
                 paragraphs=g.paragraphs,
                 sentences=g.sentences,
                 script_text=g.script_text,
-                auto=min(usable, key=lambda r: r.rank).take,
+                auto=_pick(a, g, usable),
                 takes=usable,
                 excluded=excluded,
                 flags=flags,
@@ -147,9 +158,111 @@ def build(
     )
 
 
+def _pick(a: Analysis, g: TakeGroup, usable: list[SceneTake]) -> str:
+    """The automatic pick: the best-ranked of the takes that leave out the least.
+
+    What was said goes before a better picture or sound. What a take says twice, as it goes back in
+    itself, counts as left out too, but for as much as the best-ranked take says twice. And one
+    word is not worth a slip: more words that are in no script ("sorry, let me see") count as one.
+    """
+    heard = {
+        c.take: [
+            t.script_token if t.op in SAID else None
+            for t in a.alignment
+            if c.words[0] <= t.word <= c.words[1]
+        ]
+        for c in g.candidates
+    }
+    said = {take: [place for place in its if place is not None] for take, its in heard.items()}
+    spoken = set().union(*said.values())
+    lost = {take: len(skipped(a.script, spoken, set(its))) for take, its in said.items()}
+    twice = {take: len(its) - len(set(its)) for take, its in said.items()}
+    slips = {take: its.count(None) for take, its in heard.items()}
+    best = min(usable, key=lambda r: r.rank).take
+
+    def cost(take: str) -> int:
+        return lost[take] + max(0, twice[take] - twice[best]) + (slips[take] > slips[best])
+
+    return min(usable, key=lambda r: (cost(r.take), r.rank)).take
+
+
 def _key(x: CutScene | SceneTake) -> tuple[float, ...]:
-    # a choice is matched to a take by timing, which survives renumbering
+    # the same take, whatever its number is now
     return round(x.start, 2), round(x.end, 2)
+
+
+def _over(changes: Sequence[Stretch], c: CutScene) -> bool:
+    """Whether the user changed something in this scene."""
+    return any(x.start < c.end and c.start < x.end for x in changes)
+
+
+def _keep(path: Path) -> Path:
+    """Copy a file of the edit beside it, before a new analysis changes it.
+
+    It stays where it is: when the new one cannot be written, the next analysis finds it.
+    """
+    backup = path.with_name(f"{path.stem}.{now().replace(':', '-')}.json")
+    shutil.copyfile(path, backup)
+    return backup
+
+
+def _held(sc: Scenes, old: list[CutScene], yours: Shots) -> tuple[Cut, int]:
+    """The new cut with what the user chose in the last one, and how many choices no longer fit.
+
+    A choice is about the take that has most of its time, or a part of it: another sentence put
+    back in the script makes the take longer, or divides it. But a take that says all of a scene
+    goes before one that says a part, also where the user did not touch it: a choice for a scene
+    that left the script would land on another one, as its take says some words of that too.
+    """
+    changes = [*yours.cuts, *yours.edges, *yours.keeps, *yours.shots]
+    mine = [c for c in old if "user" in (c.by, c.speed_by) or _over(changes, c)]
+    others = [c for c in old if c not in mine]
+    # with another take, what you cut out would be back: it stays as if you had picked it
+    firm = [c for c in mine if c.by == "user" or _over(yours.cuts, c)]
+    picks = {s.id: s.auto for s in sc.scenes}
+    speeds: dict[str, float] = {}
+    kept = set()
+    for scene in sc.scenes:
+        fits = [(c, t) for c in mine if (t := take_of(scene.takes, c))]
+        if not fits and not any(take_of(scene.takes, c) for c in others):
+            fits = [(c, t) for c in firm if (t := take_of(scene.excluded, c))]
+        if not fits:
+            continue
+        choice, take = fits[0]
+        picks[scene.id] = take.take
+        if choice.speed_by == "user":
+            if not 1.0 <= choice.speed <= sc.max_speed:
+                continue  # over today's limit: the automatic speed
+            speeds[scene.id] = choice.speed
+        kept.add(choice.scene)
+    return select(sc, picks, speeds), len(mine) - len(kept)
+
+
+def _fitting(edges: list[Played], old: list[CutScene], new: Cut) -> list[Played]:
+    """The edges without those that reach into a take that did not play before.
+
+    Over a part of the take that the user made longer or shorter, an edge would play the sentences
+    beside it as well. Over a longer one, it would cut off what was put back in the script. And
+    over another scene, the sentence that the user made theirs longer for would play twice.
+    """
+    was = {_key(c) for c in old}
+    others = [c for c in new.scenes if _key(c) not in was]
+    fit = []
+    for edge in edges:
+        its = take_of(old, edge)
+        other = next((c for c in others if _over([edge], c)), None)
+        if its and other:
+            log.warning(
+                "scene %s of the last cut plays as planned again, not %.2f-%.2f s of the "
+                "recording: scene %s plays another take there now",
+                its.scene,
+                edge.start,
+                edge.end,
+                other.scene,
+            )
+        else:
+            fit.append(edge)
+    return fit
 
 
 def write(
@@ -160,54 +273,43 @@ def write(
     reel: Reel,
     sound: Sound | None = None,
 ) -> Scenes:
-    """Write scenes.json, and the edit's cut.json.
-
-    The user's own picks stay in it where they still fit.
-    """
+    """Write scenes.json, and the edit's cut.json: what the user chose holds where it fits."""
     sc = build(a, faces, env, fs, sound)
     save(reel.scenes, sc)
-    path = reel.cut
-    picks = {s.id: s.auto for s in sc.scenes}
-    speeds: dict[str, float] = {}
-    if path.exists():
-        mine: dict[tuple, CutScene | None]
+    old: list[CutScene] = []
+    yours = Shots()
+    unreadable = 0
+    if reel.cut.exists():
+        with suppress(ValueError):  # what is wrong in it is said where it is applied
+            yours = read(reel.shots, Shots)
         try:
-            old = load(path, Cut)
-            mine = {_key(c): c for c in old.scenes if c.by == "user" or c.speed_by == "user"}
+            old = load(reel.cut, Cut).scenes
         except ValueError:
-            mine = {("unreadable",): None}  # nothing can be kept: back it up below
-        kept = 0
-        for s in sc.scenes:
-            ts = s.takes + s.excluded
-            t = next((t for t in ts if (c := mine.get(_key(t))) and c.by == "user"), None) or next(
-                t for t in ts if t.take == s.auto
-            )
-            if c := mine.get(_key(t)):
-                picks[s.id] = t.take
-                if c.speed_by == "user" and not 1.0 <= c.speed <= sc.max_speed:
-                    continue  # over today's limit: the automatic speed instead, and a backup below
-                kept += 1
-                if c.speed_by == "user":
-                    speeds[s.id] = c.speed
-        if kept < len(mine):
-            backup = path.with_name(f"cut.{now().replace(':', '-')}.json")
-            put(path, backup)
-            log.warning(
-                "%d of your %d saved choices no longer fit (the take changed, or the speed is "
-                "over %sx); the old cut is in %s",
-                len(mine) - kept,
-                len(mine),
-                sc.max_speed,
-                backup,
-            )
-        elif kept:
-            log.info("kept your %d saved choice(s)", kept)
-    save(path, select(sc, picks, speeds))
+            unreadable = 1  # nothing can be kept
+    cut, lost = _held(sc, old, yours)
+    edges = _fitting(yours.edges, old, cut)
+    # the cut goes last, as it says what the choices are about: whatever stops this before, the
+    # next analysis finds all of them
+    if lost + unreadable:
+        backup = _keep(reel.cut)
+        log.warning(
+            "%d of your saved choices no longer fit (the take is no more, or the speed is over "
+            "%sx); the old cut is in %s",
+            lost + unreadable,
+            sc.max_speed,
+            backup,
+        )
+    if edges != yours.edges:
+        backup = _keep(reel.shots)
+        log.warning("shots.json as it was is in %s", backup)
+        yours.edges = edges
+        save(reel.shots, yours)
+    save(reel.cut, cut)
     log.info(
         "%d scenes written to %s and %s (pace target %.1f syllables/s)",
         len(sc.scenes),
         reel.scenes,
-        path,
+        reel.cut,
         sc.pace_target,
     )
     return sc

@@ -44,7 +44,7 @@ Sources: [create a plugin](https://code.claude.com/docs/en/plugins/create),
 {
   "name": "this-must-be-the-reel",
   "displayName": "This Must Be The Reel",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Turns a raw video into a finished vertical reel."
 }
 ```
@@ -162,16 +162,18 @@ Do these steps after each change of the plugin part.
 
    ```bash
    (cd ui && pnpm install && pnpm build)
-   mkdir -p /tmp/try/plugin && git archive HEAD | tar -x -C /tmp/try/plugin
+   mkdir -p /tmp/try/plugin /tmp/try/.claude-plugin && git archive HEAD | tar -x -C /tmp/try/plugin
    cp -R server/dist /tmp/try/plugin/server/
-   CLAUDE_CONFIG_DIR=/tmp/try/claude claude plugin install this-must-be-the-reel --marketplace /tmp/try/plugin
+   jq '.plugins[0].source = "./plugin"' .claude-plugin/marketplace.json > /tmp/try/.claude-plugin/marketplace.json
+   CLAUDE_CONFIG_DIR=/tmp/try/claude claude plugin install this-must-be-the-reel --marketplace /tmp/try
    REEL_HOME=/tmp/try/reels CLAUDE_CONFIG_DIR=/tmp/try/claude claude
    ```
 
 3. Ask Claude to open the reel editor. Make sure that the page opens.
 4. Delete `/tmp/try`.
 
-`git archive HEAD` contains only what you committed. The built page is not in git, thus you must copy it.
+`git archive HEAD` contains only what you committed. The built page is not in git, thus you must copy it. The catalog in git points to the newest
+release, thus the line with `jq` makes one that points to your copy.
 
 Sources: [plugin commands](https://code.claude.com/docs/en/plugins/cli-reference),
 [create a plugin](https://code.claude.com/docs/en/plugins/create).
@@ -186,11 +188,11 @@ The user uploads one zip file in the Claude app. The app accepts 5,000 files and
    makes the release and its zip file.
 
 Do not make the zip file by hand. The built page is not in git, and the workflow adds it. [`.gitattributes`](../.gitattributes) lists the files that
-stay out: tests, documents, and the source of the page. When you add a file that only developers need, add it to that list.
+stay out: tests, documents, the source of the page, and the catalog. When you add a file that only developers need, add it to that list.
 
-A user can also install the plugin in a terminal. [`marketplace.json`](marketplace.json) is for this method, and GitHub Pages serves it from this
-folder. Do not move it. It always points to the newest release. Do not give users its address on github.com: Claude Code reads such an address as a
-git repository, and the installation fails. Do not tell users to add this repository as a marketplace: they get the files of git, without the page.
+A user can also install the plugin in a terminal. [`marketplace.json`](../.claude-plugin/marketplace.json) is for this method. It always points to the
+newest release. [README.md](../README.md) gives its address on raw.githubusercontent.com, thus do not move it. Do not give users its address on
+github.com: Claude Code reads such an address as a git repository, and the installation fails.
 
 Sources: [publish a plugin](https://code.claude.com/docs/en/plugins/publish),
 [host a marketplace](https://code.claude.com/docs/en/plugins/host-marketplace),

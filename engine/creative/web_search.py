@@ -43,7 +43,6 @@ from urllib.parse import urlencode
 
 import cv2
 import numpy as np
-from pydantic import ValidationError
 
 from engine.ffmpeg import decoded
 from engine.video.overlays import draw_svg, quick_edges
@@ -61,7 +60,7 @@ HOSTS = re.compile(
     r"(commons|upload|thumb)\.wikimedia\.org)/[!-~]*"
 )
 CURL = ["curl"]  # tests replace it with a stand-in
-MOST = 20 * 10**6  # bytes of one picture
+MOST_BYTES = 20 * 10**6  # of one picture
 EACH = 6  # how many pictures of each site a sheet has
 # a stranger's SVG is drawn by a program of its own, which ends by itself: a short one can keep
 # resvg busy for hours, or bring it down
@@ -104,7 +103,7 @@ def _curl(url: str, *how: str) -> bytes:
             "-m",
             "20",
             "--max-filesize",
-            str(MOST),
+            str(MOST_BYTES),
             "-A",
             "reel-pipeline",
             *how,
@@ -407,9 +406,9 @@ class Web:
         if file:
             if kind not in SITES:
                 raise ValueError("a picture of the user's own needs its kind: logo or meme")
-            if not (f := Path(file).expanduser()).is_file() or f.stat().st_size > MOST:
+            if not (f := Path(file).expanduser()).is_file() or f.stat().st_size > MOST_BYTES:
                 raise ValueError(
-                    f"there is no picture at {file}, or it is larger than {MOST // 10**6} MB"
+                    f"there is no picture at {file}, or it is larger than {MOST_BYTES // 10**6} MB"
                 )
             url, data = str(f), f.read_bytes()
         else:
@@ -529,8 +528,7 @@ class Maker:
         self._keep(to, link=url, **page)
         return (
             f"overlays/{to.name} is made, a meme for the layout top-half. Its entry's note is: "
-            f'"From {a.outlet}{f", {a.date}" * bool(a.date)}. {url}". '
-            "Its last picture:"
+            f'"{news.note(a, url)}". Its last picture:'
         ), _frames(data)[0][-1]
 
 
@@ -553,51 +551,12 @@ def keep(folder: Path, library: Path, assets: Iterable[str]) -> None:
                 out.write(f.read_bytes())
 
 
-# ---------- what Claude is told of it ----------
-
-SHAPES = """A list of shapes, from the back to the front, on a page of any place and about as \
-many units wide as the icon shows in pixels of a frame 720 wide, x to the right and y down. A \
-shape is one of: {"circle": [x, y, rx, ry]}, its middle and its radii; {"box": [x, y, width, \
-height, r]}, with corners as round as r; {"blob": [[x, y], …]}, round and lumpy through the \
-points; {"poly": [[x, y], …]}, with corners and straight sides; {"line": [[x, y], …], "wide": 8}, \
-a stroke: for one wider than 30, take a band, a box or a blob; {"band": [[x, y], …], "wide": 24}, \
-a fat line with a line along its sides; {"dash": [x, y, angle, length], "wide": 4}, a tick; \
-{"heart": [x, y, width]}; {"dot": [x, y, r]}, with no line round it, as an eye or a cheek; \
-{"write": ["GO", x, y, height]}, capitals and digits, from their upper left; {"group": {"x", "y", \
-"turn", "size", "shapes"}}, shapes drawn about 0, 0 and put at x, y, turned by so many degrees \
-and so many times as large. Each has a "color": ink, cream, amber, orange, purple, brown, pink or \
-red, and none for a circle, a box, a blob or a poly that is only gone round. "pen" is how wide \
-the line round a shape is: 7 when left out, 5 for a small shape, 4 for a tiny one."""
-MAKING = f"""- {{"do": "find", "kind": "logo", "words": "Volkswagen"}} looks on the web for real \
-logos (Iconify, Wikimedia Commons), or with "meme" for memes (Giphy, Tenor, Imgflip), and shows \
-what there is, numbered, on one sheet. Words for a logo: the name of the company or product, \
-alone. For a meme: its name, or what is seen in it ("homer backs into bushes", "confused math \
-lady").
-- {{"do": "take", "number": 3, "name": "homer-bushes"}} gets the picture of a number that find \
+# what Claude is told of `find` and `take`
+SEARCH_REQUESTS = """- {"do": "find", "kind": "logo", "words": "Volkswagen"} looks on the web for \
+real logos (Iconify, Wikimedia Commons), or with "meme" for memes (Giphy, Tenor, Imgflip), and \
+shows what there is, numbered, on one sheet. Words for a logo: the name of the company or \
+product, alone. For a meme: its name, or what is seen in it ("homer backs into bushes", "confused \
+math lady").
+- {"do": "take", "number": 3, "name": "homer-bushes"} gets the picture of a number that find \
 gave, whole, into library/, and shows it: a GIF as eight of its frames. name: what it shows, in a \
-few words.
-- {{"do": "draw", "name": "coffee mug", "shapes": […]}} draws an icon in the reel's style, and \
-shows it. The same name again draws it anew. shapes: {SHAPES}
-- {{"do": "scene", "name": "loading", "layout": "top-half", "seconds": 2.4, "page": "#f1e6d2", \
-"parts": […]}} makes an animated scene in the reel's style, a GIF that shows as a meme, and shows \
-eight of its frames. layout: top-half, a page 720 wide and 640 high, or full-screen, 720 and \
-1280. seconds: 0.4 to 6. page: its colour. parts: from the back to the front, each {{"steps": \
-[{{"at": 0, "x": 360, "y": 300, "turn": 0, "size": 1, "draw": [shapes, as above, about 0, 0]}}, \
-…], "until": 2}}. A part comes at its first step's second and stays, or is gone at its until. A \
-step says only what is new from the step before, and between two steps all numbers move: x, y, \
-turn and size, and those of the shapes too when both steps draw the same kinds of shapes in the \
-same order (a bar that grows is a box with another width). Words and colours change at their \
-step. To hold still, leave out further steps.
-- {{"do": "sound", "name": "mug", "tones": […]}} makes a short sound, a WAV. tones: one or a few \
-together, each {{"wave": "sine", "hz": [660, 990], "at": 0, "dur": 0.15, "loud": 1, "attack": \
-0.003, "fade": 2}}. wave: sine, triangle, square, saw or noise. hz: from and to, or of noise its \
-lowest and its highest. at and dur: seconds, 1.5 in all at most. loud: 0 to 1, beside the others. \
-attack: seconds until it is at its loudest; from there it fades to nothing, sooner with a higher \
-fade (0.5 to 8)."""
-
-
-def why(e: Exception) -> str:
-    """What went wrong, for Claude to read."""
-    if isinstance(e, ValidationError):
-        return "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:6])
-    return str(e) or type(e).__name__
+few words."""

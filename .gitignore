@@ -8,7 +8,7 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
-# everything a run writes: output/analysis/ (what the analysis found, reports, caches), output/edit/ (the edit), the final videos
+# everything a run writes: output/analysis/ (what the analysis found, caches), output/edit/ (the edit), the final videos
 output/
 # what is uploaded in the page: videos, and the texts they were read from
 input/

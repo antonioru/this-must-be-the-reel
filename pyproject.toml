@@ -35,6 +35,8 @@ no-build-package = ["numpy", "opencv-python", "pydantic-core", "resvg-py", "sher
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"] # where made_up.py is, which the tests of all three packages import
+addopts = "--showlocals" # when a check in a loop fails, the variables say in which round
 
 [tool.ruff]
 line-length = 99

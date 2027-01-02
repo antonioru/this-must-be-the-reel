@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pytest
 
 from engine.creative import make_assets, web_search
 from shared import ROOT
@@ -67,14 +68,6 @@ TICK = [
 ]
 
 
-def refused(what, *args) -> str:
-    try:
-        what(*args)
-    except ValueError as e:  # pydantic's is one too
-        return str(e)
-    raise AssertionError(f"not refused: {args}")
-
-
 def test_icon() -> None:
     skill = (ROOT / "engine/creative/skill/SKILL.md").read_text(encoding="utf-8")
     mug = json.loads(re.search(r'\{"name": "mug".*?\]\}\n', skill, re.S)[0])
@@ -126,7 +119,8 @@ def test_icon() -> None:
         ([{"line": [[500 * (i % 2), 9 * i] for i in range(12)]}] * 20, "more than 100000"),
     ):
         for style in make_assets.load_pens().STYLES:
-            assert why in (said := refused(make_assets.drawing, style, "x", shapes)), said
+            with pytest.raises(ValueError, match=why):
+                make_assets.drawing(style, "x", shapes)
 
 
 def test_small_and_wide() -> None:
@@ -145,18 +139,12 @@ def test_small_and_wide() -> None:
             if style != "hand":
                 road = [{"line": [[0, 0], [400, 0]], "wide": 200}]
                 ring = [{"circle": [0, 0, 280, 280], "pen": 40}]
-                assert all(
-                    "at most 600" in refused(make_assets.drawing, style, "x", big)
-                    for big in (road, ring)
-                )
-                assert "off the page" in refused(
-                    make_assets._page,
-                    style,
-                    "x",
-                    (720, 640),
-                    "#f1e6d2",
-                    [{"x": -700, "y": 0, "turn": 0, "size": 1, "draw": road}],
-                )
+                for big in (road, ring):
+                    with pytest.raises(ValueError, match="at most 600"):
+                        make_assets.drawing(style, "x", big)
+                off = [{"x": -700, "y": 0, "turn": 0, "size": 1, "draw": road}]
+                with pytest.raises(ValueError, match="off the page"):
+                    make_assets._page(style, "x", (720, 640), "#f1e6d2", off)
 
 
 def test_scene() -> None:
@@ -227,14 +215,13 @@ def test_scene() -> None:
                 "off the page",
             ),
         ):
-            assert why in (
-                said := refused(
-                    make_assets.scene, "hand", "bar", Path(d) / "bar.gif", BAR | change
-                )
-            ), said
-        make_assets.LONG, long = -1, make_assets.LONG
-        assert "minutes" in refused(make_assets.scene, "hand", "bar", Path(d) / "bar.gif", BAR)
-        make_assets.LONG = long
+            with pytest.raises(ValueError, match=why):
+                make_assets.scene("hand", "bar", Path(d) / "bar.gif", BAR | change)
+        with (
+            mock.patch.object(make_assets, "LONG", -1),
+            pytest.raises(ValueError, match="minutes"),
+        ):
+            make_assets.scene("hand", "bar", Path(d) / "bar.gif", BAR)
         assert [f.name for f in Path(d).iterdir()] == ["bar.gif"] and (
             Path(d) / "bar.gif"
         ).read_bytes() == was, "a refused one took its place"
@@ -261,7 +248,8 @@ def test_sound() -> None:
             ([TICK[0] | {"hz": [1, 2]}], "greater than"),
             ([TICK[1] | {"hz": [8001, 8009]}], "nothing is heard"),
         ):
-            assert why in (said := refused(make_assets.sound, Path(d) / "y.wav", tones)), said
+            with pytest.raises(ValueError, match=why):
+                make_assets.sound(Path(d) / "y.wav", tones)
         assert not (Path(d) / "y.wav").exists()
 
 
@@ -282,7 +270,8 @@ def test_maker() -> None:
             (make.draw, "Aux", {"shapes": MUG}),
             (make.scene, "y", {"to": "/x", **BAR}),
         ):
-            refused(lambda: how(name, **more))
+            with pytest.raises(ValueError):
+                how(name, **more)
         assert {f.relative_to(out).as_posix() for f in Path(d).rglob("*.*")} == {
             "edit/overlays/coffee-mug.svg",
             "edit/overlays/bar.gif",

@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pytest
 
 from engine import ffmpeg
 from engine.analysis import phone_video
@@ -159,15 +160,9 @@ def test_copy() -> None:
         # the user's file, with the name of the copy, in the folder of the analysis
         for own in (plain, phone):
             shutil.copyfile(own, d / "analysis/recording.mp4")
-            try:
+            with pytest.raises(ValueError, match="rename the recording"):
                 project(d / "analysis/recording.mp4").look()
-            except ValueError as e:
-                assert (
-                    "rename the recording" in str(e)
-                    and (d / "analysis/recording.mp4").read_bytes() == own.read_bytes()
-                )
-            else:
-                raise AssertionError("the user's recording would be deleted")
+            assert (d / "analysis/recording.mp4").read_bytes() == own.read_bytes()
             (d / "analysis/recording.mp4").unlink()
         src, why = project(phone).look()
         assert why == ["turned", "hdr", "rate"] and src.path == str(phone)
@@ -181,7 +176,7 @@ def test_copy() -> None:
             phone
         ).look() == (src, []), "made once"
         assert project(phone, real).look() == (src, []), "and also found without the link"
-        assert project(phone).path("report") == real / "report", (
+        assert project(phone).path("voice.json") == real / "voice.json", (
             "the whole analysis is in the real folder"
         )
         # with another ffmpeg, the next copy has another size: the edit would go aside
@@ -206,40 +201,30 @@ def test_copy() -> None:
         start_edit(again.copy(src, why), here)
         assert [f.name for f in d.glob("edit*")] == ["edit"]
 
-        table, phone_video.table = phone_video.table, lambda transfer: "no table"
-        try:
+        with (
+            mock.patch.object(phone_video, "table", lambda transfer: "no table"),
+            pytest.raises(RuntimeError) as e,
+        ):
             phone_video.make(phone, d / "never.mp4")
-        except RuntimeError as e:
-            first, _, rest = str(e).partition("\n")  # the page shows the first line
-            assert rest.endswith(
-                first.removeprefix("this video could not be prepared: ")
-            ) and not list(d.glob("*never*")), e
-        else:
-            raise AssertionError("no table, and no error")
-        finally:
-            phone_video.table = table
+        first, _, rest = str(e.value).partition("\n")  # the page shows the first line
+        assert rest.endswith(
+            first.removeprefix("this video could not be prepared: ")
+        ) and not list(d.glob("*never*")), e.value
         # stopped in the middle: a part is there
-        count, phone_video.counter = phone_video.counter, lambda *_: lambda _: 1 / 0
-        try:
+        with (
+            mock.patch.object(phone_video, "counter", lambda *_: lambda _: 1 / 0),
+            pytest.raises(ZeroDivisionError),
+        ):
             phone_video.make(phone, d / "never.mp4")
-        except ZeroDivisionError:
-            assert not list(d.glob("*never*")), "gigabytes that nobody sees"
-        else:
-            raise AssertionError("it was not stopped")
-        finally:
-            phone_video.counter = count
+        assert not list(d.glob("*never*")), "gigabytes that nobody sees"
 
-        room, phone_video.ROOM = phone_video.ROOM, 1e12
         (d / ".never.mp4").write_text("the part of a run that was ended hard")
-        try:
+        with (
+            mock.patch.object(phone_video, "ROOM", 1e12),
+            pytest.raises(ValueError, match="not enough room.*GB needed"),
+        ):
             phone_video.make(phone, d / "never.mp4")
-        except ValueError as e:
-            assert "not enough room" in str(e) and "GB needed" in str(e)
-            assert not (d / ".never.mp4").exists(), "it would take room for ever"
-        else:
-            raise AssertionError("it began without room")
-        finally:
-            phone_video.ROOM = room
+        assert not (d / ".never.mp4").exists(), "it would take room for ever"
         for number, kind, words in (
             (32, RuntimeError, "an earlier try still prepares"),
             (5, PermissionError, "denied"),
@@ -248,10 +233,8 @@ def test_copy() -> None:
             # Windows deletes no file that a program has open (32), nor one where we may not write
             # (5)
             kept.winerror = number
-            with mock.patch.object(Path, "unlink", side_effect=kept):
-                try:
-                    phone_video.make(phone, d / "never.mp4")
-                except (RuntimeError, PermissionError) as e:
-                    assert type(e) is kind and words in str(e), e
-                else:
-                    raise AssertionError("it began beside the part that stayed")
+            with (
+                mock.patch.object(Path, "unlink", side_effect=kept),
+                pytest.raises(kind, match=words),
+            ):
+                phone_video.make(phone, d / "never.mp4")

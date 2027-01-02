@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import base64
 import json
-import logging
 import re
 import secrets
 import select
@@ -64,23 +63,21 @@ from shared import (
 )
 
 from . import cover, jobs, projects
-from .errors import RequestError
+from .errors import TEXT, RequestError
 from .reel_folder import Place
 from .tell import opened
 
 if TYPE_CHECKING:
     from .routes import Handler
 
-log = logging.getLogger(__name__)
-
 HOLD_S = 25  # how long a request is held, before who asks begins anew
 AWAY_S = 3  # between two requests, somebody who waits is not there for a moment
 # how long the page may take: to save what is open, and to make changes (a corrected word is a
 # short analysis)
 LOOK_S, MAKE_S = 20, 150
-# how long the engine may take for requests, and the check of ideas. Claude's commands end after
-# 10 minutes
-ASK_S, CHECK_S = 540, 560
+# how long the engine may take for requests, and handing in the ideas, which waits for their check.
+# Claude's commands end after 10 minutes
+ASK_S, HAND_IN_S = 540, 560
 # until we say that no page has come; that something is still wanted; and that a helper seems to be
 # gone
 READY_S, AGAIN_S, QUIET_S = 15, 150, 300
@@ -215,8 +212,6 @@ class Asks(Model):
 
 def page(request: Handler) -> None:
     """POST /api/page: what the page is to do next, or nothing, and then it asks again."""
-    if request.single:
-        raise RequestError(409, "invalid", projects.SINGLE)
     q = request.model(Asks)
     with _turn:
         if q.said and q.said.id in _answers:
@@ -376,15 +371,9 @@ def _wait(request: Handler, since: float, early: bool) -> str:
 # ---------- the news links ----------
 
 
-def _links_file(place: Place) -> Path:
-    if place.root is None:
-        raise RequestError(409, "invalid", projects.SINGLE)
-    return place.links
-
-
 def links(place: Place) -> Links:
     """The news articles that the user linked for a reel."""
-    return read(_links_file(place), Links)
+    return read(place.links, Links)
 
 
 def open_links(place: Place) -> list[Link]:
@@ -420,9 +409,11 @@ def get_links(request: Handler) -> None:
 
 def put_links(request: Handler) -> None:
     """The user's list. A reason of Claude's stays with its link."""
-    new, why = request.model(Links), {x.url: x.why for x in links(request.place).links}
-    new.links = [Link(url=u, why=why.get(u)) for u in dict.fromkeys(x.url for x in new.links)]
-    save(_links_file(request.place), new)
+    new = request.model(Links)
+    with _turn:
+        why = {x.url: x.why for x in links(request.place).links}
+        new.links = [Link(url=u, why=why.get(u)) for u in dict.fromkeys(x.url for x in new.links)]
+        save(request.place.links, new)
     get_links(request)
 
 
@@ -431,7 +422,7 @@ def show_links(request: Handler) -> None:
     request.body()
     with _turn:
         was, place = news(request.place), request.place
-        save(_links_file(place), Links(links=[Link(url=x.url) for x in links(place).links]))
+        save(place.links, Links(links=[Link(url=x.url) for x in links(place).links]))
         # pressed twice, it is one wish
         if {*(now := [x.url for x in open_links(place)])} - {*was}:
             _news[place.slug] = time.time(), now
@@ -441,20 +432,22 @@ def show_links(request: Handler) -> None:
 
 def _leave(place: Place, link: str, why: str | None = None) -> None:
     """Keeps a link that the user gave Claude, or the reason why it is not shown."""
-    now = links(place)
-    if all(x.url != link for x in now.links):
-        if len(now.links) == MOST_LINKS:
-            raise ValueError(
-                f"their list has {MOST_LINKS} links already, the most that go in. Ask them to "
-                "take one out in the page."
-            )
-        now.links.append(Link(url=link))
-    now = Links(
-        links=[
-            Link(url=x.url, why=why[:300] if why and x.url == link else x.why) for x in now.links
-        ]
-    )
-    save(_links_file(place), now)
+    with _turn:
+        now = links(place)
+        if all(x.url != link for x in now.links):
+            if len(now.links) == MOST_LINKS:
+                raise ValueError(
+                    f"their list has {MOST_LINKS} links already, the most that go in. Ask them to "
+                    "take one out in the page."
+                )
+            now.links.append(Link(url=link))
+        now = Links(
+            links=[
+                Link(url=x.url, why=why[:300] if why and x.url == link else x.why)
+                for x in now.links
+            ]
+        )
+        save(place.links, now)
 
 
 # ---------- Claude ----------
@@ -465,8 +458,6 @@ def tell(request: Handler, word: str) -> None:
 
     Its answer has the words for Claude in "text".
     """
-    if request.single:
-        raise RequestError(409, "invalid", projects.SINGLE)
     global _spoke
     sent = json.loads(request.body() or b"{}")
     since, asked = float(sent.get("since") or 0), sent.get("asked")
@@ -475,9 +466,7 @@ def tell(request: Handler, word: str) -> None:
     if word == "ideas":
         return request.json({"text": _ideas(asked)})
     _spoke = time.monotonic()
-    text = _wish(
-        [{"do": "look"}] if word == "look" else asked if isinstance(asked, list) else [asked]
-    )
+    text = _wish({"do": "look"} if word == "look" else asked)
     with _turn:
         # also what nobody heard: the page has the user ask for it here then
         for name, words in _wants() if word == "look" else ():
@@ -490,10 +479,7 @@ def tell(request: Handler, word: str) -> None:
 def _ask(place: Place, asked: list[dict], work: Path | None = None) -> list[dict]:
     """The engine's answers (engine/creative/claude_requests.py)."""
     of = ("--project", str(place.root), *(("--work", str(work)) if work else ()))
-    try:
-        return json.loads(jobs.ask("ask", *of, seconds=ASK_S, sent=json.dumps(asked)))
-    except subprocess.TimeoutExpired:
-        raise RequestError(504, "invalid", "That took too long, and was ended.") from None
+    return json.loads(jobs.ask("ask", *of, seconds=ASK_S, sent=json.dumps(asked)))
 
 
 def _where(at: dict) -> tuple[Place | None, str]:
@@ -513,7 +499,7 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
     if held and held["project"] == place.slug:
         begin, _ = _work()
         said.append(
-            f"{jobs.NAMES[held['kind']]} is at work for it, and the page shows how far it is."
+            f"{jobs.called(held['kind'])} is at work for it, and the page shows how far it is."
             if not begin or not QUIET_S < _quiet(begin) < float("inf")
             else (
                 f"The helper that makes its ideas has given no sign for {_quiet(begin) / 60:.0f} "
@@ -556,12 +542,19 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
     return "\n".join(said)
 
 
-def _wish(asked: list) -> str:
-    """The answers to Claude's requests, in their order."""
+def _requests(sent: dict | list) -> list[dict]:
+    """What Claude asks for: one request or a list of them, each with a "do"."""
+    asked = sent if isinstance(sent, list) else [sent]
     if not all(isinstance(q, dict) and isinstance(q.get("do"), str) for q in asked) or not asked:
         raise RequestError(
             400, "invalid", 'A request is an object with a "do", or a list of them.'
         )
+    return asked
+
+
+def _wish(sent: dict | list) -> str:
+    """The answers to Claude's requests, in their order."""
+    asked = _requests(sent)
     # the page saves what is open: what is read then is what the user sees
     said, at = [], tell_page("look", LOOK_S)
     place, where = _where(at)
@@ -581,6 +574,8 @@ def _tried(what: Callable[[], list[str]]) -> list[str]:
         return what()
     except RequestError as e:
         return [e.error]
+    except subprocess.TimeoutExpired:
+        return [TEXT["too_slow"]]
     except KeyError as e:
         return [f"That did not work: it needs {e}."]
     except (ValueError, TypeError, OSError) as e:
@@ -624,8 +619,8 @@ def _one(place: Place | None, where: str, at: dict, asked: list[dict]) -> list[s
         and (held["project"], held["kind"]) == (place.slug, MADE_BY.get(q.get("step", "")))
     ):
         return [
-            f"{jobs.NAMES[held['kind']]} is at work for that step, which takes no changes until "
-            "it is done. Tell the user, and that you can do it then."
+            f"{jobs.KINDS[held['kind']].name} is at work for that step, which takes no changes "
+            "until it is done. Tell the user, and that you can do it then."
         ]
     if do == "start":
         if q["job"] not in START:
@@ -735,12 +730,7 @@ def _ideas(sent: dict | list) -> str:
 
     They are {"run": …, "ask": one or a list}, and at first {"do": "begin"}.
     """
-    asked = sent.get("ask", sent) if isinstance(sent, dict) else sent
-    asked = asked if isinstance(asked, list) else [asked]
-    if not all(isinstance(q, dict) and isinstance(q.get("do"), str) for q in asked) or not asked:
-        raise RequestError(
-            400, "invalid", 'A request is an object with a "do", or a list of them.'
-        )
+    asked = _requests(sent.get("ask", sent) if isinstance(sent, dict) else sent)
     begin, job = _work()
     run = sent.get("run") if isinstance(sent, dict) else None
     if not begin or asked[0]["do"] != "begin" and run != begin.parent.name:
@@ -780,7 +770,7 @@ def _done(work: Path, place: Place, summary: str) -> str:
     """Hands in, and waits for what the check says of it."""
     n = len(list(work.glob(paths.HANDED_IN.format("*"))))
     save_text(work / paths.HANDED_IN.format(n), json.dumps({"summary": summary}))
-    back, until = work / paths.ANSWER.format(n), time.monotonic() + CHECK_S
+    back, until = work / paths.ANSWER.format(n), time.monotonic() + HAND_IN_S
     while time.monotonic() < until:
         with suppress(OSError, ValueError):
             return json.loads(back.read_text())["text"]

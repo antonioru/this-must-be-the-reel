@@ -5,7 +5,7 @@ Each module has one file format, or a few that belong together:
 base            what all formats share: the strict model, and how a file is read and written
 paths           where the user's folders, the files of a reel (Reel) and the models are
 project         projects/<slug>/project.json: a reel made in the page
-analysis        analysis/analysis.json: what the analysis found
+analysis        analysis/analysis.json: what the analysis found, and its stages (stage_result)
 scenes          analysis/scenes.json: the takes that the page offers
 cut             edit/cut.json, edit/shots.json: the cut, and what the user changed over it (select)
 user_changes    how those changes go over the planned shots (with_own_shots)
@@ -49,6 +49,7 @@ from .analysis import (
     Transcript,
     VisualAnalysis,
     Word,
+    stage_result,
 )
 from .base import Model, iso, load, now, put, read, save, save_text, set_aside, writing
 from .color import LUMA, SKIN_BLUR, Color, color_tables, house_look, skin_tables
@@ -97,9 +98,10 @@ from .scenes import (
     Scene,
     Scenes,
     SceneTake,
+    Stretch,
     runs,
     zoom_at,
 )
 from .sfx import SoundEffect, SoundEffects
 from .sound import Sound, sound_filters
-from .user_changes import respelled, with_own_shots
+from .user_changes import NothingLeftError, respelled, take_of, with_own_shots

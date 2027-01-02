@@ -3,8 +3,7 @@
  "state": "done",
  "step": {
   "name": "face",
-  "i": 2,
-  "n": 2
+  "i": 2
  },
  "progress": 1.0,
  "detail": null,
@@ -13,6 +12,5 @@
  "error": null,
  "options": {
   "language": "en"
- },
- "log": "17:38:40 INFO    download_models: step face 2/2\n17:38:43 INFO    download_models: downloaded 1 of 1 MB"
+ }
 }

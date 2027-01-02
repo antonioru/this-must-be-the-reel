@@ -133,9 +133,11 @@ protection off is for them alone to decide: never do it for them, nor advise it.
   download of 0.7 GB, which is for all 24. If they forgot, it asks. With their text added, the captions are much better in those: names, numbers and
   punctuation come from it.
 - A video from a phone is fine: it is prepared first, which takes longer.
-- The reel has each part of what they said once, or of their text if they added one, in its best take and without the pauses and the stumbles. So a
-  recording with many tries gets short by itself, and a long talk without repeats stays long. For a shorter reel, they open a scene in Scenes and
-  press "Leave this scene out", or tell you which parts to keep.
+- The reel has each part of what they said once, or of their text if they added one, in its best take and without the pauses, the stumbles and the
+  remarks between two tries. So a recording with many tries gets short by itself, and a long talk without repeats stays long. For a shorter reel,
+  they open a scene in Scenes and press "Leave this scene out", or tell you which parts to keep. Without their text, a short sentence that they said
+  only once can pass for a remark: when they miss one, they open "I left out…" above the scenes and press "Put it back", and only where the page says
+  that it could not fit it into a scene, make the scene next to it longer.
 - How long it takes: Analyze scenes about a quarter of the recording's length, the ideas of the Creative step 10 to 15 minutes, the 4K export about
   6 minutes for each minute of the finished video.
 - All that Claude does for a reel, you do here, or a helper that you start: with the user's own plan, and without another sign-in. Claude sees the
@@ -156,10 +158,10 @@ download https://github.com/antonioru/this-must-be-the-reel/releases/latest/down
 click **Plugins** at the side (or **Customize**, then **Plugins**), **Add**, **Upload plugin**, and choose that file. If the app asks, they choose
 **Replace**. The new version is there in the next chat.
 
-Only if `${CLAUDE_PLUGIN_DATA}` ends in `-effortless`, a command installed it, and you update it: run `claude plugin marketplace update effortless`,
-then `claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that runs this conversation, as another one on this
-computer can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell `& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about each of the two:
-tell them before that they can allow it. An editor that is open stays as it was, until it gets a new start.
+Only if `${CLAUDE_PLUGIN_DATA}` ends in `-effortless`, a command installed it, and you update it with
+`claude plugin update this-must-be-the-reel@effortless`. For `claude`, take the program that runs this conversation, as another one on this computer
+can be too old: `"$CLAUDE_CODE_EXECPATH"`, and in PowerShell `& (Get-Process -Id $env:CLAUDE_PID).Path`. They are asked about it: tell them before
+that they can allow it. An editor that is open stays as it was, until it gets a new start.
 
 ## A new start
 

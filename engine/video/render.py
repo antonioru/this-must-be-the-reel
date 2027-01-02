@@ -1,10 +1,10 @@
 """From the edit to a video.
 
 Reads output/edit only: cut.json (which take of each scene plays, how fast, each shot's framing and
-the words for the captions), color.json, sound.json and, when there is one, overlays.json, with the
-pictures it names and the faces it is placed by (faces.json), and sfx.json, with the sounds it
-names. The timeline (what to draw, frame by frame) is worked out from them on the way and not kept:
-the edit is the one description of the reel.
+the words for the captions), shots.json (what you changed over that), color.json, sound.json and,
+when there is one, overlays.json, with the pictures it names and the faces it is placed by
+(faces.json), and sfx.json, with the sounds it names. What plays on which frame is worked out in
+timeline.py.
 
 reel.mp4
     The edit in the reference reels' format: 720x1280, 25 fps, H.264 + AAC 48 kHz, the voice on
@@ -26,12 +26,12 @@ reel-1080.mp4 (--1080)
 reel.srt
     The same captions, to upload as the platform's own captions too.
 reel.captions.md
-    The captions checked against a fresh transcription of the finished reel.
+    The captions checked against a fresh transcription of the finished reel (check_captions.py).
 
-Every shot is cut on the output's frame grid, so picture and sound stay in sync across any number
-of cuts. A static shot is cropped to whole pixels and scaled with an area filter; a digital zoom is
-warped with sub-pixel precision so it moves smoothly instead of a pixel at a time. Sound is cut on
-the same grid, sped up without changing pitch (atempo) and faded over FADE_S at every cut in time.
+A static shot is cropped to whole pixels and scaled with an area filter; a digital zoom is warped
+with sub-pixel precision so it moves smoothly instead of a pixel at a time. Sound is cut on the
+timeline's frame grid, sped up without changing pitch (atempo) and faded over FADE_S at every cut
+in time.
 """
 
 from __future__ import annotations
@@ -40,229 +40,36 @@ import logging
 import re
 import subprocess
 from collections.abc import Callable, Generator, Iterator
-from contextlib import ExitStack, contextmanager, suppress
-from itertools import groupby
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 
 import cv2
 import numpy as np
-from pydantic import Field
 
 from engine import ffmpeg
 from engine.analysis.framing import base_window
-from engine.script import normalize
+from engine.ffmpeg import RATE, STEREO
 from shared import (
     SKIN_BLUR,
     Color,
     Crop,
-    Cut,
-    CutKind,
-    Level,
-    Model,
     Sound,
     Source,
     color_tables,
     os_differences,
     put,
-    runs,
     skin_tables,
     sound_filters,
-    zoom_at,
 )
 
-from . import captions
+from . import captions, check_captions
+from .timeline import Timeline, TimelineShot, clips, crop_at
 
 log = logging.getLogger(__name__)
 
-FPS = 25.0  # the references' frame rate
-RATE = 48000
-STEREO = ("-f", "f32le", "-ar", str(RATE), "-ac", "2")  # its sound, as ffmpeg and numpy swap it
 FADE_S = 0.005
 LIMIT_DB = -1.5  # dBFS the limiter keeps the peaks under
 MIX = "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"  # the voice on both channels
-
-
-class TimelineShot(Model):
-    """A shot of the cut on the output's frame grid."""
-
-    scene: str
-    take: str
-    start: float  # source seconds, on the source's frame grid
-    end: float  # start + frames * speed / fps
-    speed: float
-    frames: int  # output frames
-    cut: CutKind
-    level: Level
-    crop: Crop
-    crop_end: Crop | None = None
-    zoom_from: float | None = None
-
-
-class Timeline(Model):
-    """What the renderer draws, shot after shot, worked out from the edit (never saved).
-
-    A shot whose start is the previous one's end continues it (one clip, sound unbroken); any other
-    start is a cut in time.
-    """
-
-    source: Source
-    width: int
-    height: int
-    fps: float
-    color: Color = Field(default_factory=Color)  # applied to every frame
-    sound: Sound = Field(default_factory=Sound)  # applied to the whole reel's sound
-    shots: list[TimelineShot]
-    # each caption word, when it starts and ends in the reel (s), its scene
-    words: list[captions.Placed] = []
-    pages: list[captions.Page] = []  # the captions on screen, in order
-
-
-def timeline(cut: Cut, color: Color | None = None, sound: Sound | None = None) -> Timeline:
-    """The edit on the output's frame grid.
-
-    Every shot of cut.json at its scene's speed, in output frames.
-    """
-    sfps = cut.source.fps
-    out: list[TimelineShot] = []
-    for s in cut.scenes:
-        for a, b in runs(s.shots):
-            # on the source's frame grid (every clip starts >= 0.05 s before its sound)
-            a = round(a * sfps) / sfps
-            frames = max(1, round((b - a) * FPS / s.speed))
-            inner = [p for p in s.shots if p.end > a + 1e-3 and p.start < b - 1e-3]
-            f0 = 0
-            for j, p in enumerate(inner):
-                f1 = (
-                    frames
-                    if j == len(inner) - 1
-                    else min(frames, max(f0 + 1, round((p.end - a) * FPS / s.speed)))
-                )
-                out.append(
-                    TimelineShot(
-                        scene=s.scene,
-                        take=s.take,
-                        start=round(a + f0 * s.speed / FPS, 4),
-                        end=round(a + f1 * s.speed / FPS, 4),
-                        speed=s.speed,
-                        frames=f1 - f0,
-                        cut=p.cut,
-                        level=p.level,
-                        crop=p.crop,
-                        crop_end=p.crop_end,
-                        zoom_from=p.zoom_from,
-                    )
-                )
-                f0 = f1
-    tl = Timeline(
-        source=cut.source,
-        width=cut.output[0],
-        height=cut.output[1],
-        fps=FPS,
-        color=color or Color(),
-        sound=sound or Sound(),
-        shots=out,
-    )
-    tl.words = placed(cut, tl)
-    tl.pages = captions.pages(tl.words)
-    return tl
-
-
-def placed(cut: Cut, tl: Timeline) -> list[captions.Placed]:
-    """Each caption word of the cut at the time it plays in the reel.
-
-    Through the clip of its scene that plays its start, at that clip's speed. A start up to 0.4 s
-    before a clip, in a pause the cut shortened, shows when the clip starts (the previous
-    engine's rule); an end past the clip's, when the clip ends.
-    """
-    # scene: [(source start, end, reel start, speed)]
-    spans: dict[str, list[tuple[float, float, float, float]]] = {}
-    t = 0.0
-    for clip in clips(tl):
-        # a take that plays on from one scene into the next is one clip of both
-        for scene, part in groupby(clip, key=lambda s: s.scene):
-            shots = list(part)
-            n, v, a = sum(s.frames for s in shots), shots[0].speed, shots[0].start
-            spans.setdefault(scene, []).append((a, a + n * v / tl.fps, t, v))
-            t += n / tl.fps
-    out: list[captions.Placed] = []
-    for s in cut.scenes:
-        if s.shots and not s.words:
-            log.warning(
-                "scene %s has no words for the captions (a cut.json made before them): run `reel "
-                "analyze`",
-                s.scene,
-            )
-        sp = spans.get(s.scene, [])
-        for w in s.words:
-            c = next((c for c in sp if c[0] - 0.02 <= w.start < c[1]), None) or next(
-                (c for c in sp if 0 < c[0] - w.start <= 0.4), None
-            )
-            if c is None:
-                log.warning(
-                    "caption %r (%.2f s of the recording) is outside the cut of scene %s: left "
-                    "out",
-                    w.text,
-                    w.start,
-                    s.scene,
-                )
-                continue
-            a, b, o, v = c
-            st, en = (o + (min(max(x, a), b) - a) / v for x in (w.start, w.end))
-            out.append((w, round(st, 3), round(max(en, st + 0.05), 3), s.scene))
-    return out
-
-
-def reel_time(tl: Timeline, at: float) -> float | None:
-    """When the reel plays the recording's second `at`; None when the cut leaves it out.
-
-    Like a caption (placed), a moment up to 0.4 s before a shot, in a pause the cut shortened,
-    plays as the shot starts.
-    """
-    n, soon = 0, None
-    for s in tl.shots:
-        if s.start - 0.02 <= at < s.end:
-            return n / tl.fps + max(0, at - s.start) / s.speed
-        if soon is None and 0 < s.start - at <= 0.4:
-            soon = n / tl.fps
-        n += s.frames
-    return soon
-
-
-def spoken(tl: Timeline, words: str) -> list[tuple[float, float]]:
-    """Every time the reel says these words one after the other (reel seconds).
-
-    From when the first one starts to when the last one ends. Capitals and punctuation do not
-    count.
-    """
-    want = normalize(words)
-    said = [(tok, start, end) for w, start, end, _ in tl.words for tok in normalize(w.text)]
-    return [
-        (said[i][1], said[i + len(want) - 1][2])
-        for i in range(len(said) - len(want) + 1)
-        if want and [tok for tok, _, _ in said[i : i + len(want)]] == want
-    ]
-
-
-def clips(tl: Timeline) -> list[list[TimelineShot]]:
-    """The shots grouped into clips, which play without a cut in time.
-
-    A clip is a run of shots whose source spans touch.
-    """
-    runs: list[list[TimelineShot]] = []
-    for s in tl.shots:
-        if runs and abs(runs[-1][-1].end - s.start) < 1e-3 and runs[-1][-1].speed == s.speed:
-            runs[-1].append(s)
-        else:
-            runs.append([s])
-    return runs
-
-
-def crop_at(s: TimelineShot, t: float) -> Crop:
-    """The framing of a shot at a second of the recording: on its way, where the shot zooms."""
-    if s.crop_end is None:
-        return s.crop
-    z0 = s.zoom_from if s.zoom_from is not None else s.start
-    return zoom_at(s.crop, s.crop_end, (t - z0) / max(1e-6, s.end - z0))
 
 
 def draw(frame: np.ndarray, c: Crop, w: int, h: int, smooth: bool) -> np.ndarray:
@@ -350,6 +157,29 @@ def read_frames(path: str, start: float, count: int, w: int, h: int) -> Generato
         proc.wait()
 
 
+def _pictures(
+    src: Source, clip: list[TimelineShot], fps: float
+) -> Generator[tuple[TimelineShot, float, np.ndarray]]:
+    """What each frame of a clip shows: its shot, the recording's second and its picture there.
+
+    Where the recording ends, its last picture stays.
+    """
+    start, total = clip[0].start, sum(s.frames for s in clip)
+    count = int(np.ceil(total * clip[0].speed * src.fps / fps)) + 2
+    with closing(read_frames(src.path, start, count, src.width, src.height)) as recorded:
+        picture: np.ndarray | None = None
+        have = -1  # its number among the recorded ones
+        for shot in clip:
+            for frame in range(shot.frames):
+                second = shot.start + frame * shot.speed / fps
+                want = int(round((second - start) * src.fps))
+                while have < want and (following := next(recorded, None)) is not None:
+                    picture, have = following, have + 1
+                if picture is None:
+                    raise ValueError(f"there is no picture at {start:.2f} s of the recording")
+                yield shot, second, picture
+
+
 @contextmanager
 def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Popen[bytes]]:
     """An ffmpeg that makes `video` of the frames written to its stdin.
@@ -377,10 +207,13 @@ def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Pope
         enc.wait()
 
 
-def _sound(path: str, start: float, dur: float, speed: float, samples: int) -> np.ndarray:
+def _sound(path: str, clip: list[TimelineShot], fps: float) -> np.ndarray:
+    """What is heard in a clip: as long as its pictures, and faded at both ends."""
+    start, speed, frames = clip[0].start, clip[0].speed, sum(s.frames for s in clip)
+    seconds, samples = frames * speed / fps, int(round(frames * (RATE / fps)))
     data = ffmpeg.run(
-        *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path, "-t", f"{dur + 0.2:.4f}"),
-        *("-map", "0:a:0", "-af", f"atempo={speed}", *STEREO, "-"),
+        *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path),
+        *("-t", f"{seconds + 0.2:.4f}", "-map", "0:a:0", "-af", f"atempo={speed}", *STEREO, "-"),
     ).stdout
     x = np.frombuffer(data, np.float32).reshape(-1, 2)[:samples]
     x = np.pad(x, ((0, samples - len(x)), (0, 0)))
@@ -404,6 +237,34 @@ def loudness(raw: Path, af: str) -> float:
     if not found:
         raise RuntimeError("ffmpeg measured no loudness")
     return float(found[-1])
+
+
+def _finish_sound(
+    sound: Path, settings: Sound, effects: Callable[[np.ndarray], np.ndarray] | None
+) -> str:
+    """The filters that make the reel's sound of its voice, at its loudness.
+
+    Effects go over the finished voice, which stays what it is without them. `sound` has both then,
+    and nothing is left to filter.
+    """
+    filters = f"{MIX},{sound_filters(settings)}"
+    level = loudness(sound, filters)
+    gain = settings.loudness - level
+    log.info(
+        "sound: %.1f LUFS after the EQ, gate and compressor, %+.1f dB to %.1f LUFS",
+        level,
+        gain,
+        settings.loudness,
+    )
+    filters += f",volume={gain:.2f}dB,alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:latency=1"
+    if not effects:
+        return filters
+    voice = ffmpeg.run(
+        *("ffmpeg", "-v", "error", *STEREO, "-i", str(sound)),
+        *("-af", filters, "-f", "f32le", "-"),
+    ).stdout
+    sound.write_bytes(effects(np.frombuffer(voice, np.float32).reshape(-1, 2)).tobytes())
+    return "anull"
 
 
 def render(
@@ -432,11 +293,9 @@ def render(
     with (
         os_differences.making(out.parent) as d,
         _encoder(video := Path(d) / "video.mp4", tl, preset) as enc,
-        ExitStack() as stopped,
     ):
         assert enc.stdin  # it is a pipe
         sound = Path(d) / "sound.f32"
-        per_frame = RATE / tl.fps
         grade, skin = grader(tl.color), skinner(tl.color)
         count = sum(s.frames for s in tl.shots)
         # n: frames written
@@ -444,42 +303,19 @@ def render(
         page = next(pages, None)
         with sound.open("wb") as snd:
             for clip in clips(tl):
-                a, speed = clip[0].start, clip[0].speed
-                total = sum(s.frames for s in clip)
-                frames = read_frames(
-                    src.path,
-                    a,
-                    int(np.ceil(total * speed * src.fps / tl.fps)) + 2,
-                    src.width,
-                    src.height,
-                )
-                stopped.callback(frames.close)  # its ffmpeg too, when the render is stopped midway
-                have, shown = -1, -1
-                cur: np.ndarray | None = None  # the source's frame `have`
-                pic: np.ndarray | None = None  # what is drawn of frame `shown`
-                for s in clip:
-                    smooth = s.crop_end is not None
-                    for k in range(s.frames):
-                        t = s.start + k * s.speed / tl.fps
-                        want = int(round((t - a) * src.fps))
-                        while have < want:
-                            nxt = next(frames, None)
-                            if nxt is None:
-                                break  # past the end of the source: hold the last frame
-                            cur, have = nxt, have + 1
-                        if cur is None:
-                            raise ValueError(f"there is no picture at {a:.2f} s of the recording")
-                        if pic is None or shown != have:
-                            pic, shown = cur, have
-                            if up:  # this source frame smoothed and graded, once
-                                pic = grade(skin(cur, SKIN_BLUR * src.width) if skin else cur)
-                        c = crop_at(s, t)
-                        img = draw(pic, c, tl.width, tl.height, smooth)
+                last: np.ndarray | None = None  # the recording's picture on the frame before
+                # the ffmpeg that reads them ends with this block, also when the render is stopped
+                with closing(_pictures(src, clip, tl.fps)) as pictures:
+                    for shot, second, picture in pictures:
+                        if up and picture is not last:  # once, however many frames show it
+                            last = picture
+                            graded = grade(skin(last, SKIN_BLUR * src.width) if skin else last)
+                        crop, zooms = crop_at(shot, second), shot.crop_end is not None
+                        img = draw(graded if up else picture, crop, tl.width, tl.height, zooms)
                         if not up:
                             # its blur is a share of the source's width, zoomed with the picture
-                            if skin:
-                                img = skin(img, SKIN_BLUR * tl.width * c.zoom / bw)
-                            img = grade(img)
+                            blur = SKIN_BLUR * tl.width * crop.zoom / bw
+                            img = grade(skin(img, blur) if skin else img)
                         # the caption, by a meme up there
                         higher = overlays(img, n / tl.fps) if overlays else 0
                         # the page on screen mid-frame
@@ -498,39 +334,16 @@ def render(
                         # every 5% (the page's export shows it)
                         if n % max(1, count // 20) == 0 or n == count:
                             log.info("drawn %d of %d frames", n, count)
-                frames.close()
-                snd.write(
-                    _sound(
-                        src.path, a, total * speed / tl.fps, speed, int(round(total * per_frame))
-                    ).tobytes()
-                )
+                snd.write(_sound(src.path, clip, tl.fps).tobytes())
         enc.stdin.close()
         if enc.wait():
             raise subprocess.CalledProcessError(enc.returncode, enc.args)
         log.info("step sound 2/3")
-        af = f"{MIX},{sound_filters(tl.sound)}"
-        level = loudness(sound, af)
-        log.info(
-            "sound: %.1f LUFS after the EQ, gate and compressor, %+.1f dB to %.1f LUFS",
-            level,
-            tl.sound.loudness - level,
-            tl.sound.loudness,
-        )
-        af += (
-            f",volume={tl.sound.loudness - level:.2f}dB,"
-            f"alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:latency=1"
-        )
-        if effects:  # over the finished voice, which stays what it is without them
-            voice = ffmpeg.run(
-                *("ffmpeg", "-v", "error", *STEREO, "-i", str(sound)),
-                *("-af", af, "-f", "f32le", "-"),
-            ).stdout
-            sound.write_bytes(effects(np.frombuffer(voice, np.float32).reshape(-1, 2)).tobytes())
-            af = "anull"
+        filters = _finish_sound(sound, tl.sound, effects)
         tmp = Path(d) / "whole.mp4"
         ffmpeg.run(
             *("ffmpeg", "-v", "error", "-y", "-i", str(video), *STEREO, "-i", str(sound)),
-            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af),
+            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", filters),
             *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(tmp)),
         )
         put(tmp, out)
@@ -547,7 +360,7 @@ def render(
     # the video is made and good: whatever is wrong with this check, its export does not fail for
     # that
     try:
-        captions.check(out, tl.pages, tl.words)
+        check_captions.check(out, tl.pages, tl.words)
     except Exception as e:
         # no speech model, no memory for it, an ffmpeg that ended, or no word was heard
         log.warning("captions not checked: %r", e)

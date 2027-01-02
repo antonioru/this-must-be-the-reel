@@ -6,6 +6,7 @@
 .github export-ignore
 .gitignore export-ignore
 .claude export-ignore
+.claude-plugin/marketplace.json export-ignore
 AGENTS.md export-ignore
 docs export-ignore
 server/README.md export-ignore

@@ -3,9 +3,9 @@
 How its words are compared, which of them say little, and how fast people talk.
 
 English has rules of its own, tuned on real recordings: here, in script.normalize and in
-captions.words. All the other languages share one set, made for no one of them, and Italian has a
-few more: its numbers, which people write in words and the recognition in digits, its everyday
-words and its pace.
+caption_words.words. All the other languages share one set, made for no one of them, and Italian
+has a few more: its numbers, which people write in words and the recognition in digits, its
+everyday words and its pace.
 """
 
 from __future__ import annotations
@@ -78,6 +78,8 @@ _EVERYDAY = {
         "comunque magari oppure mentre".split()
     ),
 }
+# The words for "not" that are as short as "the" (minor): without one, a sentence says the opposite
+NOT = frozenset("not no non ne ni pas nao nem nie nu ei nav не ни нет ні δεν μην".split())
 # Sounds of somebody who thinks. For the other languages only those that are a word in none of
 # them: "um" is Portuguese for "a", "er" is German for "he"
 _FILLERS = {

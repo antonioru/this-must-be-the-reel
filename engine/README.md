@@ -3,7 +3,7 @@
 Analyses a raw talking-head recording against its script, or against one it makes from the recording. It finds every take of every
 scene, ranks them, picks one per scene, plans every take's cuts, framing and playback speed,
 proposes the voice's EQ, gate and compression, takes the overlays and sounds that Claude proposes for it, and renders the edit into a reel.
-- What the analysis finds, the takes the [page](../server/README.md) offers and the reports go into
+- What the analysis finds, and the takes the [page](../server/README.md) offers, go into
   `output/analysis/`.
 - The edit it starts (the cut, the colour and the sound) goes into `output/edit/`, which is all
   `reel render` reads.
@@ -57,17 +57,16 @@ uv run reel analyze                       # input/ must hold one video and one .
 uv run reel analyze --video REC.mov --script SCRIPT.md   # or name them
 uv run reel analyze --script SCRIPT.srt   # also .txt, .srt and .vtt (see The script)
 uv run reel analyze --no-script           # no script: made from the recording (see The script)
-uv run reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect report
+uv run reel analyze --until asr           # stop after a stage: probe audio sound asr visual detect
 uv run reel analyze --force asr,visual    # recompute cached stages
 uv run reel analyze --config my.toml      # override settings (see Configuration)
 uv run reel analyze --analysis A --edit E # write somewhere other than output/analysis and output/edit
 uv run reel evaluate --truth TRUTH.json                      # see Accuracy
-uv run reel sfx                           # propose sound effects for the edit, from library/sfx/ (see Sound effects)
 uv run reel render                        # the edit in output/edit/ -> output/reel.mp4
 uv run reel render --edit E --out my.mp4  # another edit, another video
 uv run reel render --4k                   # the same at 2160x3840 -> output/reel-4k.mp4, to post
 uv run reel render --1080                 # the same at 1080x1920 -> output/reel-1080.mp4
-uv run reel analyze --project rec         # analyze, sfx, render and evaluate, for a project (see Projects)
+uv run reel analyze --project rec         # analyze, render and evaluate, for a project (see Projects)
 uv run reel ask --project rec             # what Claude asks for, from the conversation (see Asking for a change)
 uv run python tests/check_render.py       # measure the reel against the references
 uv run pytest tests/engine                # the tests: no media needed, and no Claude
@@ -79,9 +78,8 @@ the previous run's files. It starts the edit in `output/edit/` and keeps what yo
 - Audio extraction, the sound proposal, ASR and visual analysis are cached there and reused until the source file
   (its path, size or modification time) or their settings change. A new recording is analysed
   from scratch, even under the same file name.
-- Detection and reports are cheap and always rerun.
-- An 8–9 minute recording takes about 1.5 minutes on an M2: ASR ≈ 45 s, visual ≈ 35 s, reports ≈ 25 s,
-  sound ≈ 7 s.
+- Detection is cheap and always rerun.
+- An 8–9 minute recording takes about 1.5 minutes on an M2: ASR ≈ 45 s, visual ≈ 35 s, sound ≈ 7 s.
 - The input video is only ever read.
 
 ## Projects
@@ -91,7 +89,6 @@ A project is one reel with a folder of its own, so that several can go on side b
 ```bash
 uv run reel new --video ~/Movies/REC.mov --script SCRIPT.md --name "First bread"   # makes projects/rec/
 uv run reel analyze --project rec     # rec, or the folder's path
-uv run reel sfx --project rec
 uv run reel render --project rec      # also with --4k or --1080
 ```
 
@@ -110,8 +107,9 @@ uv run reel render --project rec      # also with --4k or --1080
 - Projects live in `projects/` at the root of the repository, or in `$REEL_HOME/projects/` when that is set, as the plugin does.
   `REEL_PROJECTS_DIR` puts them elsewhere.
 
-Every command, with a project or without, logs its steps (`step asr 4/7`) and counts (`heard 40 of 512 seconds`), and
-cleans up when it is stopped with SIGTERM: no ffmpeg and no temporary folder stays, and it exits with 143.
+Every command, with a project or without, logs its steps (`step asr 4/6`) and counts (`heard 40 of 512 seconds`), and at
+its end `done`, if it ended well. It cleans up when it is stopped with SIGTERM: no ffmpeg and no temporary folder stays,
+and it exits with 143.
 
 ## The creative analysis
 
@@ -232,17 +230,27 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
 
 **Without a script** (`--no-script`, or a project that has none), the `detect` stage makes one from the transcript
 (`write_script.py`), writes it to `script.generated.md` in the analysis folder, and goes on as with a given one:
-1. The transcript is cut into sentences, and sentences near each other that share 70% of their words are one line, said
-   again.
+1. The transcript is cut into pieces: at its full stops, at pauses of `take_gap_fallback_s`, and wherever the first three words of
+   another piece come again, as somebody who breaks off and begins again makes no full stop. Pieces that share 70% of their words
+   are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
+   second says all of the first. Two words by themselves ("And then") belong to one line only, as they are in many sentences.
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
-3. Each line is taken from the last attempt that says it in full, with the lines that follow it there: a paragraph.
+3. Each line is taken from the last attempt that says it in full, with the next ones that are taken from there too: a paragraph.
+   They stand in the order in which they were first said. In full is with 85% of the different words that any other attempt has, in
+   a line of up to 7 words with all but one (not the one at the end), and with few of them twice.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
-   that mostly repeats itself, or beside lines that two other attempts say without them. Each is listed at the end of the file,
-   in a comment with its time.
+   that mostly repeats itself, or beside a longer line that two other attempts say without them. So are words that come back between
+   other lines than before ("This one was pretty good."), all of them longer, when another line has come and gone in the meantime:
+   who says the video or a part of it once more may come to a line after another one, but goes on as before.
+5. Each line stands in the script or in the list of what was left out, with each of its words. So the list has the remarks, and
+   each attempt with a word that the one in the script lacks: a slip, a word heard wrongly, or another sentence that is much like
+   it. They are directions in the file, the same words once however often they were said:
+   `[Left out at 0:56: That was the easy part.]`. A remark stands where it was made, and an attempt beside the passage that says
+   the same: before it, if it was said before it.
 
-Correct it before you trust the captions: they are the script's words. Names and punctuation are as heard, and there are no
-[directions]. To use your correction, give the file with `--script`. How good it comes out is under
-[Accuracy](#without-a-script).
+Correct it before you trust the captions: they are the script's words. Names and punctuation are as heard. Its only [directions] are
+the sentences that were left out: take away `[Left out at 0:56:` and the `]`, and the sentence is in the reel. To use your
+correction, give the file with `--script`. How good it comes out is under [Accuracy](#without-a-script).
 
 ## Languages
 
@@ -287,15 +295,15 @@ repeated elsewhere.
 | `sound.json` | the sound of the reel (EQ, gate, compressor, loudness): the analysis's proposal, until you save your own in the page (see [Sound](#sound)) |
 | `overlays.json`, `overlays/` | the icons, texts and memes over the talking head, and the icons' and memes' pictures: empty until you or an AI agent add some (see [Overlays](#overlays)) |
 | `faces.json` | where the presenter's face is in the recording, to place the overlays by. Measured, not for editing |
-| `sfx.json`, `sfx/` | the sound effects over the voice, and their sounds: empty until `reel sfx` proposes some, or you or an AI agent add them (see [Sound effects](#sound-effects)) |
+| `sfx.json`, `sfx/` | the sound effects over the voice, and their sounds: empty until you or an AI agent add some (see [Sound effects](#sound-effects)) |
 
 Each scene in `cut.json` holds the picked take's shots and words, copied from `scenes.json` when it
 is picked. That copy is the only one: the render reads them from `cut.json`, and `scenes.json` is
 the menu of takes the page offers.
 
-**`output/sounds.json`**: what each sound of `library/sfx/` goes with, how loud to play it and where it is from. `reel sfx`
-chooses from it (see [Sound effects](#sound-effects)). `reel analyze` and `reel sfx` both write it again each time, in about
-a second, and keep the entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds.unreadable.json`.
+**`output/sounds.json`**: what each sound of `library/sfx/` goes with, how loud to play it and where it is from (see
+[Sound effects](#sound-effects)). Claude reads it. `reel analyze` writes it again each time, in about a second, and keeps the
+entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds.unreadable.json`.
 
 **`output/analysis/`**: what the analysis found. The page reads it; the render never does.
 
@@ -305,15 +313,9 @@ a second, and keep the entries you changed (`"by": "user"`). An unreadable file 
 | `scenes.json` | every scene with its usable takes and the left-out ones apart; each take with its clips, shots (cuts and framing), speed (see [Scenes](#scenes-takes-cuts-framing-and-speed)) and words for the [captions](#captions); and the sound the analysis proposes |
 | `script.generated.md` | the script made from the recording, when none was given (see [The script](#the-script)) |
 | `voice.wav` | up to 90 s of the recording's speech, in one-second pieces: what the compressor is fitted on, and what the page measures its preview's loudness on |
-| `report/takes.csv` | one row per take: times, frames, passage, kind, rank, all metrics, flags, text |
-| `report/boundaries.csv` | every boundary of all four kinds with its confidence and evidence |
-| `report/timeline.md` | chronological: takes, take boundaries with their reasons, repairs, off-script speech |
-| `report/passages.md` | script paragraph → passages → ranked takes, plus the review list |
-| `report/sheets/passage_G*.jpg` | each take of a passage at start / 25 / 50 / 75 % / end |
-| `report/sheets/boundaries_*.jpg` | each take boundary: last frame before, middle of the gap, first frame after |
-| `report/review.html` | the video with a button per take and per boundary: play a take, hear a cut |
 | `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots). One that cannot be read, such as one of another version of the app, is made again |
-| `audio16k.wav`, `audio_envelope.npy`, `scenedetect_stats.csv` | intermediate data kept for inspection |
+| `recording.mp4`, `recording.json` | the ordinary copy of a phone's recording, and what it was made from. Only when one is needed (see [copy](#how-detection-works)) |
+| `audio16k.wav`, `audio_envelope.npy` | the recording's sound and its level, as the stages read them |
 
 What `analysis.json` holds, with times in seconds of the source and frames at the source frame rate:
 
@@ -351,7 +353,11 @@ paragraphs, or half a sentence recorded on its own (a take group in `analysis.js
   ones are usable, and the scene is flagged.
 - False starts and attempts abandoned partway are **left out**, each with its reason. They are
   kept, so they can still be picked.
-- The **automatic pick** is the top-ranked usable take.
+- The **automatic pick** is the usable take that leaves out the fewest words that another take says, and of several such
+  takes the top-ranked: what was said goes before a better picture or sound. A small word by itself ("the", but not "not") does
+  not count, as the recognition drops one now and then. What a take says twice, as it goes back in itself, counts as left out
+  too, but for as much as the top-ranked take says twice. More words that are in no script ("sorry, let me see") than in the
+  top-ranked take count as one word left out.
 
 Every take is cut and framed on its own, so whichever take is picked plays exactly as planned. The
 targets come from three finished reels, the references, which were measured frame by frame and are not in
@@ -414,12 +420,20 @@ against them.
 
 **Re-running the analysis** rewrites `scenes.json` and the automatic choices in `cut.json`:
 - `auto` choices follow the new automatic pick and speed.
-- The user's picks and speeds are kept as long as a take with the same timing still exists and
-  the speed is within the limit.
+- What the user chose for a scene holds, also where its take is longer, shorter or divided now, for example because a sentence was
+  put back in the script. It is the same take when the two share at least half of the shorter one.
+- A take that they picked stays, and so does one that they cut something out of, or left out altogether: with another take, that
+  would be back. A take that they only made faster or slower, longer or shorter, or framed themselves stays as long as it says all
+  of its scene. A speed stays while it is within the limit.
+- A take that says all of a scene goes before one that says a part of it, also where the user did not touch it. So a choice for a
+  scene that is no longer in the script is not taken for another one. Where a scene that they left out and another one become one,
+  both play.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
-  `shots.json`, which it leaves alone.
-- If a pick or speed no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
+  `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again where a take that
+  did not play before has a part of it, its own or that of the scene beside it. Otherwise, a sentence that was put back in the script
+  would be cut off, or play twice. The log says which scene, and the file as it was is kept as `shots.<time>.json`.
+- If one of these choices no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
   back to automatic.
 - A new recording starts a new edit: the previous recording's whole edit is set aside as
   `output/edit.<time>/`.
@@ -427,8 +441,8 @@ against them.
 ### Your own cuts
 
 The pauses are shortened for you. To leave out anything else (a sentence, an aside, a pause you find too long), add its
-stretch of the recording to `cuts` in `output/edit/shots.json`. The page's Scenes step writes that file, or you do, or an AI agent;
-a new analysis and another take never change it.
+stretch of the recording to `cuts` in `output/edit/shots.json`. The page's Scenes step writes that file, or you do, or an AI agent.
+Another take never changes it, and a new analysis only its `edges` (above).
 
 ```json
 {
@@ -488,8 +502,7 @@ in the same file. This one holds a close-up for 1.2 s of the recording, where th
 - A mistake stops the render, which says where it is. A shot for a moment that the reel doesn't play (its scene plays
   another take) is left out, with a warning, and is back as soon as that take is.
 
-The render, the sound effects' proposals and the page's preview all play your cuts and shots this way
-(`shared.with_own_shots`).
+The render and the page's preview both play your cuts and shots this way (`shared.with_own_shots`).
 
 ## Render
 
@@ -764,8 +777,6 @@ them. [SFX.md](video/SFX.md) says how to add one, field by field, how they are m
 
 - **From your library.** Put a sound in `library/sfx/`, named for what it goes with (`coin-drop.wav`), and that is all: the
   analysis works out the rest into `output/sounds.json`. It goes by the name, and does not recognise a sound by listening.
-- **Proposed, then yours.** `reel sfx` puts those sounds on the moments they go with: an icon's confetti, a
-  meme in a pause, an emoji, a call to action. Never two within 4 s, and running it again keeps what is yours.
 - **Checked first.** A wrong field, a missing file or one that is no sound stops the render before its first frame,
   naming the entry. An effect whose moment the cut leaves out is left out, and the log says so.
 - **The voice stays as it is.** The effects are added to the finished voice. Where the two would pass -1 dBFS, the effects
@@ -775,8 +786,9 @@ them. [SFX.md](video/SFX.md) says how to add one, field by field, how they are m
 
 ### Captions
 
-The captions are the script's words, timed on the voice and drawn like the reference reels' captions.
-`engine/video/captions.py` says how each step works.
+The captions are the script's words, timed on the voice and drawn like the reference reels' captions. How each step works is in
+`engine/analysis/caption_words.py` (the words), `engine/video/captions.py` (the pages and the look) and
+`engine/video/check_captions.py` (the check).
 
 - **The words**, worked out by `reel analyze` for every take of every scene (`scenes.json`) and copied
   into `cut.json` with the picked take:
@@ -855,7 +867,7 @@ with the script's word, so that it is captioned as the transcription heard it. G
   and the punctuation around them, which stays ("eyes lop," becomes "AI slop,"). So give enough words that only what you
   mean reads so.
 - As many words as before keep their times; more or fewer share the time of all, by their length.
-- Like the rest of `shots.json`, a new analysis and another take never change it, and everything that reads the edit reads it
+- A new analysis and another take never change it, and everything that reads the edit reads it
   through it (`with_own_shots`). Where a later analysis pairs the words by itself, the entry finds nothing and does nothing.
 - Told in the conversation, Claude does whichever of the two fits: "the caption says eyes lop, it should say AI slop".
 
@@ -937,6 +949,9 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
      passage of their own.
    - Each of those passages has only its own part of the take. Off-script words that open the take are in
      its first passage. Words that the take goes back for over the edge of a passage count once.
+   - One take plays for a passage. So what no take says whole, though several together do (sentences 1 and 2, then
+     2 and 3), is divided between its sentences: into as few passages as can be, each with a take that leaves out no
+     more of it than any other. A small word by itself ("the", but not "not") does not count: the recognition drops one now and then.
 9. **boundary confidence** (`boundaries.py`): a noisy-OR of the evidence: pause vs the take gap, restart distance,
    isolated remark, camera cut in the gap, and face shift. A decision below `review_below` (0.6)
    is flagged for review.
@@ -1030,7 +1045,7 @@ The frames confirm the detected cut is real: the recording was paused between tw
 To measure it on a recording of yours, write its takes down first (`evaluate.py` says how):
 
 ```bash
-uv run reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit --until detect
+uv run reel analyze --video REC.mov --script SCRIPT.md --analysis output/heldout --edit output/heldout-edit
 uv run reel evaluate --truth TRUTH.json --analysis output/heldout
 ```
 
@@ -1087,6 +1102,7 @@ The same recording analysed with its script and without one, measured on two rec
 these notes had been).
 ² There is no ground truth for this recording: the figures say how alike two runs are, not how right either is.
 
+- **"Now" is up to version 0.1.2.** The rules that make the script have changed since, so these figures have to be measured again.
 - **Tuned on these two, one presenter, one room.** Only the "first run" column is out of sample. The ground truth was made by an AI
   and not verified by a person, and the held-out script was itself reconstructed from the recording.
 - **The takes come out almost the same; the text does not.** 13 of 260 and 15 of 357 words of the scripts are missing or heard as
@@ -1095,7 +1111,7 @@ these notes had been).
 - A word cut in two by a pause can stay as a passage's stray opening ("budget. No surprise.").
 
 ```bash
-uv run reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit --until detect
+uv run reel analyze --video REC.mov --no-script --analysis output/heldout-none --edit output/heldout-none-edit
 uv run reel evaluate --truth TRUTH.json --analysis output/heldout-none
 uv run reel evaluate --truth output/heldout/analysis.json --analysis output/heldout-none   # one run against another
 ```
@@ -1151,8 +1167,15 @@ transcription. The figures of the three reference reels were measured the same w
 - **ASR mishears names**: "Entrophic" for Anthropic, "Chloe" for Claude. Asides in another language
   come out as English-looking nonsense. They are still kept out of takes, but their text is wrong.
 - **A script made from the recording can lose or invent a line.** In a recording that mostly repeats itself, a passage of up to 15 words
-  said once, by itself, reads as a remark and is left out (and listed). Two sentences a pause apart that share 70% of their
-  words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages).
+  said once, by itself, reads as a remark and is left out (and stands there in brackets). Two sentences a pause apart that share 70% of their
+  words count as one said twice, and only the last is there, also where both were meant ("You don't need a camera. You don't need a studio.").
+  The other one stands in brackets too, unless all its words are in the one that is there ("You need a studio. You don't need a studio.").
+  In the same breath (less than 0.5 s apart) both are there, and both play, unless the second says all of the first ("You can do it. You can
+  do it today."). The same sentence at the beginning and at the end, on purpose, is there once, at the beginning, however far apart. A remark
+  longer than 15 words becomes a passage (10 in the other languages).
+- **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
+  of a sentence each lack another word, one of the two words is gone. So is a word that only a take has that goes back in itself, and
+  says more words twice than it saves.
 - **The captions trust the script.** A word said a little differently from the script is captioned
   as the script writes it, but for the few cases in [Captions](#captions), and a typo in the script is a
   typo in the captions. The check's own transcription mishears names ("cloth" for "Claude"), so it
@@ -1220,8 +1243,8 @@ engine/
     scenes.py          scenes.json and the automatic cut.json: usable takes, their cuts, framing and speeds
     cuts.py            clips (pauses shortened) and shots (beats, splits) of a take
     framing.py         static crops at framing levels, holds, push-in zooms
+    caption_words.py   the words of the captions: which ones, how they are spelled, and when they are heard
     voice_sound.py     the sound proposal: EQ and compressor fitted to the references, the gate; voice.wav
-    report.py          CSV / Markdown / contact sheets / review.html
     evaluate.py        comparison with a ground truth, or with another analysis
   creative/            the ideas, and the cover
     brief.py           the creative analysis: the brief Claude starts from (`reel creative brief`)
@@ -1236,12 +1259,14 @@ engine/
     cover.py           the cover: the photo, the cut-out (on macOS with assets/person_mask.js), the headline, the stickers
     skill/             what Claude works by when it makes the ideas: the instructions (SKILL.md), and the pens (hand.py, styles.py)
   video/               what an edit looks and sounds like, and the final video
-    render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the timeline (in memory), the skin smoothing, the colour, the sound, the overlays, the captions
-    captions.py        the captions: their words and times, pages, drawing, .srt and the check
+    timeline.py        what plays on which frame of the reel, and when each word is heard: worked out from the edit, and never saved
+    render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the skin smoothing, the colour, the sound, the overlays, the captions
+    captions.py        the captions: their pages, the drawing and the .srt
+    check_captions.py  the check of the captions: a fresh transcription of the finished reel
     overlays.py        the overlays: their pictures and GIFs, places by the head, entrances and confetti, as overlays.json says
-    sfx.py             the sound effects: what the library's sounds go with, proposing them (`reel sfx`), and mixing them over the voice, as sfx.json says
+    sfx.py             the sound effects: what the library's sounds go with, and mixing them over the voice, as sfx.json says
     OVERLAYS.md        how to write an overlay, how they are drawn, and what the reference reels do
-    SFX.md             how to propose and write sound effects, how they are mixed, and the library's sounds and licences
+    SFX.md             how to write sound effects, how they are mixed, and the library's sounds and licences
 ```
 
 `tests/engine/` has a file for each part. `test_takes.py` there makes a recording and goes the whole way with it: takes, cuts, framing, colour, sound.

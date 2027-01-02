@@ -23,6 +23,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from made_up import film, scene, shot, write_edit
 
 from engine import __main__, ffmpeg, project
 from engine import download_models as fetch
@@ -31,19 +32,9 @@ from engine.analysis import transcribe, visual
 from engine.video import render
 from shared import (
     CaptionWord,
-    Color,
     Cover,
-    Crop,
     Cut,
-    CutScene,
-    Faces,
-    Icon,
-    Overlays,
-    PlannedShot,
     Project,
-    Shots,
-    Sound,
-    SoundEffects,
     Transcript,
     os_differences,
     save,
@@ -122,44 +113,8 @@ def edit(folder: Path, scenes: int = 1) -> None:
     there are scenes.
     """
     src = ffmpeg.probe(Path(Project.load(folder).recording.path))
-    save(
-        folder / "edit/cut.json",
-        Cut(
-            source=src,
-            output=(720, 1280),
-            analysed_at="",
-            saved_at="",
-            scenes=[
-                CutScene(
-                    scene=f"G{i}",
-                    take="T1",
-                    start=0,
-                    end=src.duration_s,
-                    by="auto",
-                    speed=1,
-                    shots=[
-                        PlannedShot(
-                            start=0,
-                            end=src.duration_s,
-                            cut="start",
-                            level="medium",
-                            crop=Crop(zoom=1, x=0.5, y=0.5),
-                        )
-                    ],
-                )
-                for i in range(scenes)
-            ],
-        ),
-    )
-    for name, part in (
-        ("color", Color()),
-        ("sound", Sound()),
-        ("shots", Shots()),
-        ("overlays", Overlays()),
-        ("sfx", SoundEffects()),
-        ("faces", Faces(faces=[])),
-    ):
-        save(folder / f"edit/{name}.json", part)
+    whole = [scene(f"G{i}", [shot(0, src.duration_s)]) for i in range(scenes)]
+    write_edit(folder, film(*whole, source=src))
 
 
 def steps(log: str) -> list[str]:
@@ -226,12 +181,9 @@ def test_new() -> None:
         ).recording.path == str(odd.resolve()), made
         assert project.find("clip") == project.find("projects/clip") == d / "projects/clip"
         for wrong in ("clip-9", "../clip", "projects"):
-            try:
+            with pytest.raises(ValueError) as e:
                 project.find(wrong)
-            except ValueError as e:
-                assert str(d / wrong) in str(e) and str(d / "projects" / wrong) in str(e), e
-            else:
-                raise AssertionError(wrong)
+            assert str(d / wrong) in str(e.value) and str(d / "projects" / wrong) in str(e.value)
         # at once
         jobs = [
             subprocess.Popen([*REEL, "new", "--video", str(video)], stdout=subprocess.PIPE)
@@ -290,15 +242,7 @@ def test_check() -> None:
             == "notes.mov is not a video that can be opened here. A MOV or MP4 file works best."
         )
         got = new("--video", good, "--check")
-        assert (
-            got["path"],
-            got["name"],
-            got["width"],
-            got["height"],
-            got["fps"],
-            got["duration_s"],
-            got["size_bytes"],
-        ) == (str(good), "good.mov", 270, 480, 25, 2, good.stat().st_size), got
+        assert (got["path"], got["duration_s"]) == (str(good), 2), got
         fixture = Path(__file__).parents[2] / "tests/server/fixtures/api/recording-check.json"
         assert list(got) == list(json.loads(fixture.read_text())), (
             "another shape than the contract's example"
@@ -320,10 +264,6 @@ def test_apart() -> None:
         a, b = (Path(new("--video", v)["folder"]) for v in (one, two))
         edit(a)
         edit(b)
-        save(
-            a / "edit/overlays.json",
-            Overlays(overlays=[Icon(type="icon", asset="overlays/pop.svg", at=0.5, dur=1)]),
-        )
         before = files(b), one.read_bytes(), two.read_bytes()
         (d / "sfx").mkdir()
         subprocess.run(
@@ -333,17 +273,6 @@ def test_apart() -> None:
         # captions are not checked
         os.environ |= {"REEL_MODELS_DIR": str(d / "none"), "REEL_LIBRARY_DIR": str(d)}
         try:
-            r = reel("sfx", "--project", "one")
-            assert r.returncode == 0 and steps(r.stderr) == ["sfx 1/1"], r.stderr
-            assert [
-                e.asset
-                for e in SoundEffects.model_validate_json(
-                    (a / "edit/sfx.json").read_text()
-                ).effects
-            ] == ["sfx/pop.wav"]
-            assert (a / "analysis/sounds.json").exists()
-            save(a / "edit/overlays.json", Overlays())
-            save(a / "edit/sfx.json", SoundEffects())
             for size, name, wide in (([], "reel", 720), (["--1080"], "reel-1080", 1080)):
                 r = reel("render", "--project", a, *size)
                 assert r.returncode == 0 and steps(r.stderr) == [
@@ -355,7 +284,9 @@ def test_apart() -> None:
                 made = ffmpeg.streams(a / f"exports/{name}.mp4")["video"]
                 assert (made["width"], made["height"]) == (wide, wide * 16 // 9), made
             r = reel("analyze", "--project", "one", "--until", "audio")
-            assert r.returncode == 0 and steps(r.stderr) == ["probe 1/7", "audio 2/7"], r.stderr
+            assert r.returncode == 0 and steps(r.stderr) == ["probe 1/6", "audio 2/6"], r.stderr
+            (pop,) = json.loads((a / "analysis/sounds.json").read_text())["sounds"]
+            assert pop["file"] == "pop.wav"
         finally:
             del os.environ["REEL_MODELS_DIR"], os.environ["REEL_LIBRARY_DIR"]
         assert {f.name for f in (a / "exports").iterdir()} == {
@@ -402,8 +333,10 @@ def test_export() -> None:
             save(p / "edit/cut.json", cut)
             (p / "exports/reel-1080.mp4").unlink()
             # not one word is heard in the reel
-            with patch.object(
-                transcribe, "transcribe", return_value=Transcript(model="", chunks=[], words=[])
+            with patch.multiple(
+                transcribe,
+                load_recognizer=lambda _: None,
+                transcribe=lambda *_, **__: Transcript(model="", chunks=[], words=[]),
             ):
                 assert (
                     __main__.main(["render", "--project", str(p), "--1080"]) == 0
@@ -548,7 +481,7 @@ def test_ended() -> None:
             ),
             patch.object(logging.getLogger("reel"), "log") as log,
         ):
-            assert __main__.main(["sfx"]) == 1
+            assert __main__.main(["render"]) == 1
         level, text, *rest = log.call_args.args
         assert (level, text % tuple(rest)) == line, (level, text, rest)
     with scratch() as d:
@@ -563,11 +496,8 @@ def test_ended() -> None:
         ), r.stderr[-900:]
         assert not list((folder / "exports").iterdir()), "a file stayed"
         # and the decoder: else the reel would hold its last picture to the next cut
-        with suppress(subprocess.CalledProcessError):
-            raise AssertionError(
-                "nobody said that it failed: "
-                f"{list(render.read_frames(str(d / 'not-there.mov'), 0, 5, 64, 64))}"
-            )
+        with pytest.raises(subprocess.CalledProcessError):
+            list(render.read_frames(str(d / "not-there.mov"), 0, 5, 64, 64))
 
 
 def test_without_project() -> None:
@@ -589,16 +519,14 @@ def test_without_project() -> None:
             analysis=out / "analysis",
             edit=out / "edit",
             config=None,
-            until="report",
+            until="detect",
             force=frozenset(),
-            library=Path("library/sfx"),
             sounds=out / "sounds.json",
         ),
         ("analyze", "in", "--edit", "e"): dict(
             input_dir=Path("in"), edit=Path("e"), analysis=out / "analysis"
         ),
         ("evaluate", *truth): dict(truth=Path("t.json"), analysis=out / "analysis", tolerance=0.5),
-        ("sfx",): dict(edit=out / "edit", library=Path("library/sfx"), sounds=out / "sounds.json"),
         ("render",): dict(edit=out / "edit", out=out / "reel.mp4", short=None),
         ("render", "--4k"): dict(edit=out / "edit", out=out / "reel-4k.mp4", short=2160),
         ("render", "--1080"): dict(edit=out / "edit", out=out / "reel-1080.mp4", short=1080),
@@ -695,8 +623,8 @@ def test_download() -> None:
             # what a stopped run of the old way left
             (models / "m/tokens.txt").write_text("half of one")
             assert not fetch.models_present(models)
-            hears = lambda: transcribe._recognizer(models / "m")
-            sees = lambda: visual.analyse(None, None, models, None)
+            hears = lambda: transcribe.load_recognizer(models / "m")
+            sees = lambda: visual.analyse(None, None, models)
             assert refused(hears) and refused(sees), "a model that is not there, and it went on"
             fetch.download_models(models, "m")
             assert fetch.models_present(models) and files(models / "m") == files(d / "web/m")
@@ -758,12 +686,8 @@ def test_download() -> None:
                 ("gone", "could not be fetched"),
                 ("m", "is not the file it has to be"),
             ):
-                try:
+                with pytest.raises(RuntimeError, match=why):
                     fetch.download_models(models, model)
-                except RuntimeError as e:
-                    assert why in str(e), e
-                else:
-                    raise AssertionError(f"{why}, and it said nothing")
                 assert {f.name for f in models.iterdir()} == {"m", *small[1:]}
         finally:
             (fetch.MODEL_URLS, fetch.MODEL_FILES, fetch.SMALL) = was

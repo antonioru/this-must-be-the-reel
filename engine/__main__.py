@@ -2,28 +2,29 @@
 
   reel download-models             fetch the ASR + face models (once per machine)
   reel new --video REC.mov         make a reel of its own for a recording: its folder in projects/
-  reel analyze [INPUT_DIR]         the stages probe, audio, sound, asr, visual, detect and report
+  reel analyze [INPUT_DIR]         the stages probe, audio, sound, asr, visual and detect
   reel analyze --until asr         stop after a stage (cached stages are reused)
   reel analyze --force asr,visual  recompute cached stages
   reel evaluate --truth FILE       compare detected takes with a ground truth
-  reel sfx                         propose sound effects for the edit, from library/sfx/
   reel render                      the edit as a video: output/reel.mp4
   reel render --4k                 the same at 2160x3840, to post: output/reel-4k.mp4
   reel render --1080               the same at 1080x1920: output/reel-1080.mp4
   reel cover                       the still for its post, as output/cover/cover.json has it
+  reel creative brief              write what a creative analysis starts from
+  reel creative check              check the overlays and sounds, and draw how they look
+  reel creative run --project rec  wait for the overlays and sounds that Claude proposes
   reel ask --project rec           what Claude asks for beside the page: JSON in, JSON out
   reel analyze --project rec       any of these for one project, in its own folder
 
 `reel analyze` writes what it finds into output/analysis/, replacing the previous run's files, and
 starts the edit in output/edit/: cut.json (the take, speed and framing of each scene), color.json
 (the house look), sound.json (the proposed sound) and three empty files that you or an agent fill
-in: shots.json (shots to frame another way than planned, see README.md), overlays.json (the icons,
-texts and memes to show, see OVERLAYS.md) and sfx.json (once the overlays are there, `reel sfx`
-proposes sounds to go with them, see SFX.md). The page (`reel-ui`, server) changes the edit; `reel
-render` reads output/edit/ and nothing else. `reel analyze` and `reel sfx` both write
-output/sounds.json, which says what each sound of library/sfx/ goes with. A new analysis of the
-same recording keeps what you saved there; for another recording, the old edit is moved aside
-(output/edit.<time>/) and a new one starts.
+in: shots.json (what you change over the plan: cuts, framing, captions, see README.md),
+overlays.json (the icons, texts and memes to show, see OVERLAYS.md) and sfx.json (the sounds over
+the voice, see SFX.md). The page (`reel-ui`, server) changes the edit; `reel render` reads
+output/edit/ and nothing else. `reel analyze` also writes output/sounds.json, which says what each
+sound of library/sfx/ goes with. A new analysis of the same recording keeps what you saved there;
+for another recording, the old edit is moved aside (output/edit.<time>/) and a new one starts.
 
 With --project, a folder or its name in projects/, a command takes the project's recording and
 script, reads and writes the project's analysis/, edit/ and exports/ in place of output/, and keeps
@@ -162,7 +163,7 @@ def parser() -> argparse.ArgumentParser:
     )
     an.add_argument("--edit", type=Path, help="the edit it starts (default: output/edit)")
     an.add_argument("--config", type=Path, help="TOML settings file (see README)")
-    an.add_argument("--until", choices=STAGES, default="report", help="last stage to run")
+    an.add_argument("--until", choices=STAGES, default="detect", help="last stage to run")
     an.add_argument(
         "--force",
         type=_stages,
@@ -180,20 +181,6 @@ def parser() -> argparse.ArgumentParser:
     )
     ev.add_argument(
         "--tolerance", type=float, default=0.5, help="boundary match tolerance in seconds"
-    )
-
-    fx = sub.add_parser(
-        "sfx", parents=[of], help="propose sound effects for the edit, into its sfx.json"
-    )
-    fx.set_defaults(run=_sfx)
-    fx.add_argument("--edit", type=Path, help="the edit (default: output/edit)")
-    fx.add_argument(
-        "--library",
-        type=Path,
-        help=(
-            "folder with the sounds, each named for what it goes with, see SFX.md (default: "
-            "library/sfx)"
-        ),
     )
 
     rd = sub.add_parser("render", parents=[of], help="render the edit to a video")
@@ -231,14 +218,17 @@ def parser() -> argparse.ArgumentParser:
     )
 
     cv = sub.add_parser(
-        "cover", parents=[of], help="draw the reel's cover, the still for its post; prints JSON"
+        "cover", parents=[of], help="draw the reel's cover, the still for its post"
     )
     cv.set_defaults(run=_cover)
     cv.add_argument("--edit", type=Path, help="the edit (default: output/edit)")
     cv.add_argument(
         "--auto",
         action="store_true",
-        help="only propose plain covers for a --project: prints their settings, writes nothing",
+        help=(
+            "only propose plain covers for a --project: prints their settings as JSON, writes "
+            "nothing"
+        ),
     )
     cv.add_argument(
         "--from",
@@ -312,7 +302,7 @@ def parser() -> argparse.ArgumentParser:
 def fill_in(args: argparse.Namespace) -> None:
     """Fill in the files and folders that no option named.
 
-    They are the project's or, without --project, those in input/, output/ and library/.
+    They are the project's or, without --project, those in input/ and output/.
     """
     from .project import find
 
@@ -320,12 +310,9 @@ def fill_in(args: argparse.Namespace) -> None:
     at = p or Path("output")
     size = {None: "", 2160: "-4k", 1080: "-1080"}[getattr(args, "short", None)]
     defaults: dict[str, Path | None] = {
-        "library": Path("library/sfx"),
         "input_dir": Path("input"),
         "out": (p / "exports" if p else at) / f"reel{size}.mp4",
     }
-    if args.cmd == "analyze":
-        args.library = None
     if p:
         project = Project.load(p)
         language.of(project)
@@ -333,7 +320,7 @@ def fill_in(args: argparse.Namespace) -> None:
             raise ValueError(wrong[1])
         if getattr(args, "input_dir", None):
             raise ValueError("give a folder with a recording, or --project, not both")
-        defaults |= {"library": library_dir() / "sfx", "video": Path(project.recording.path)}
+        defaults["video"] = Path(project.recording.path)
         if args.cmd == "analyze" and not args.script:
             script = None if args.no_script else project.script
             args.no_script = not script
@@ -362,7 +349,7 @@ def _part[M: Model](f: Path, model: type[M]) -> M:
     return load(f, model)
 
 
-def _draw_cover(reel: Reel, settings: Path) -> tuple[np.ndarray, list[float]]:
+def _draw_cover(reel: Reel, settings: Path) -> np.ndarray:
     from .creative import cover
 
     cut = _part(reel.cut, Cut)
@@ -417,7 +404,7 @@ def _analyze(args: argparse.Namespace) -> int:
         find_inputs(args.input_dir, args.video, args.script, args.no_script),
         args.reel,
         load_settings(args.config),
-        args.library,
+        _library(args) / "sfx",
         args.until,
         args.force,
         _same_recording if args.project else same_file,
@@ -432,18 +419,12 @@ def _evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _sfx(args: argparse.Namespace) -> int:
-    from .video.sfx import write
-
-    write(args.reel, args.library)
-    return 0
-
-
 def _render(args: argparse.Namespace) -> int:
     from .creative import cover
     from .video.overlays import Drawer
-    from .video.render import render, timeline
+    from .video.render import render
     from .video.sfx import Mixer
+    from .video.timeline import timeline
 
     reel: Reel = args.reel
     ovl, sfx = read(reel.overlays, Overlays), read(reel.sfx, SoundEffects)
@@ -461,7 +442,7 @@ def _render(args: argparse.Namespace) -> int:
     try:  # its cover comes last: whatever is wrong with that, the video is there
         # not beside a preview
         if args.short and own.exists() and load(own, Cover).with_video:
-            cover.write(_draw_cover(reel, own)[0], args.out.with_suffix(".jpg"))
+            cover.write(_draw_cover(reel, own), args.out.with_suffix(".jpg"))
             log.info("its cover is in %s", args.out.with_suffix(".jpg"))
     except Exception as e:
         log.warning("%s. The video is made without its cover", e)
@@ -476,9 +457,7 @@ def _cover(args: argparse.Namespace) -> int:
             raise ValueError("say which project: --project")
         print(json.dumps({"covers": [c.model_dump(mode="json") for c in cover.plain(args.reel)]}))
         return 0
-    img, heights = _draw_cover(args.reel, args.settings or args.reel.cover_settings)
-    cover.write(img, args.out)
-    print(json.dumps({"heights": heights}))
+    cover.write(_draw_cover(args.reel, args.settings or args.reel.cover_settings), args.out)
     return 0
 
 
@@ -498,7 +477,7 @@ def _ask(args: argparse.Namespace) -> int:
 
 
 def _library(args: argparse.Namespace) -> Path:
-    """The library that the creative analysis takes from."""
+    """The library that the command takes from."""
     return library_dir() if args.project else Path("library")
 
 
@@ -557,7 +536,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         fill_in(args)
-        return args.run(args)
+        code = args.run(args)
+        if not code:  # C5: of a job whose server was killed, nothing else tells how it ended
+            log.info("done")
+        return code
     except subprocess.CalledProcessError as e:
         # ffmpeg. "exit status N." is what jobs.py looks for
         why = " ".join(

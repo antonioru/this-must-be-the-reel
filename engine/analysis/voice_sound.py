@@ -192,10 +192,10 @@ def biquad(
     return np.array(b) / a[0], np.array(a) / a[0]
 
 
-def eq_power(e: dict[str, float], f: np.ndarray = _F) -> np.ndarray:
-    """|H|^2 of the EQ settings `e` (the EQ fields of Sound) at the frequencies f."""
-    z = np.exp(-2j * np.pi * f / SR)
-    out = np.ones(len(f))
+def eq_power(e: dict[str, float]) -> np.ndarray:
+    """|H|^2 of the EQ settings `e` (the EQ fields of Sound) at the frequencies _F."""
+    z = np.exp(-2j * np.pi * _F / SR)
+    out = np.ones(len(_F))
     for b, a in (
         biquad("highpass", e["highpass"]),
         biquad("low", e["low_freq"], e["low_gain"]),

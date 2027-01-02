@@ -48,7 +48,7 @@ from engine.analysis.transcribe import plan_chunks, transcribe
 from engine.config import Settings, load_settings
 from engine.download_models import YUNET_FILE
 from engine.script import normalize
-from engine.video.render import Timeline, TimelineShot, timeline
+from engine.video.timeline import Timeline, TimelineShot, timeline
 from shared import Analysis, Cut, Reel, Scenes, load, models_dir, speech_model, with_own_shots
 
 LEVELS = [
@@ -145,7 +145,7 @@ def zoom_drawn(tl: Timeline, s: TimelineShot, frames: list[np.ndarray]) -> np.nd
 
 def crop_track(tl: Timeline) -> np.ndarray:
     """The crop window's centre and width per output frame, in output pixels of a zoom-1 frame."""
-    from engine.video.render import crop_at
+    from engine.video.timeline import crop_at
 
     out = []
     for s in tl.shots:

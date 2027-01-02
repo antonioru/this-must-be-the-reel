@@ -1,6 +1,6 @@
 """The cut of the reel, edit/cut.json, and what the user changed over it, edit/shots.json.
 
-The engine writes the automatic choices, the ui the user's.
+The engine writes the automatic choices, the server the user's.
 """
 
 from __future__ import annotations
@@ -70,11 +70,19 @@ class Smoothness(Model):
     1, 1 and 0 are as planned.
     """
 
-    # how much closer the closer shots come; 0: all of a take as wide as its widest
-    closeups: float = Field(1, ge=0, le=1.5)
-    zooms: float = Field(1, ge=0, le=2)  # how far the slow zooms go; 0: none
-    # seconds more (or less) that each shortened pause keeps
-    pauses: float = Field(0, ge=-0.1, le=0.5)
+    closeups: float = Field(
+        1,
+        ge=0,
+        le=1.5,
+        description="how much closer the closer shots come: 1 as planned, 0 all as wide as the "
+        "widest",
+    )
+    zooms: float = Field(
+        1, ge=0, le=2, description="how far the slow zooms go: 1 as planned, 0 none"
+    )
+    pauses: float = Field(
+        0, ge=-0.1, le=0.5, description="seconds more (below 0: less) that each pause keeps"
+    )
 
 
 class Spelled(Model):
@@ -87,9 +95,9 @@ class Spelled(Model):
 class Shots(Model):
     """What you cut out and framed yourself (output/edit/shots.json), over what is planned.
 
-    It is yours or an agent's to write (engine/README.md shows how), or the page's. The
-    analysis and the choice of the takes never change this file, so it outlasts both, and another
-    take in between. with_own_shots applies it.
+    It is yours or an agent's to write (engine/README.md shows how), or the page's. Another take
+    never changes this file, and a new analysis only its edges, where they no longer fit: all else
+    outlasts both. with_own_shots applies it.
     """
 
     schema_version: str = SCHEMA_VERSION
@@ -97,7 +105,7 @@ class Shots(Model):
     # each shows in place of what is planned there; where two overlap, the later one
     shots: list[PlannedShot] = []
     # from where to where a take plays: a scene made longer or shorter at its ends. An edge is the
-    # take's whose planned time it is about (_whose), so it holds when another take was picked in
+    # take's whose planned time it is about (take_of), so it holds when another take was picked in
     # between
     edges: list[Played] = []
     keeps: list[Played] = []  # what plays of the pauses that the plan shortens inside a take

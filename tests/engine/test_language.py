@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from test_captions import caption
+from test_captions import shown
 
 from engine import download_models, language, script
 from engine.analysis import cuts, scenes, stages
@@ -95,20 +95,20 @@ def test_words() -> None:
 def test_captions() -> None:
     """The script's spelling, but for a word that is quite another one: "allora", for "quindi"."""
     with spoken("it"):
-        assert " ".join(
-            w.text
-            for w in caption(
-                "# T\n"
-                "\n"
-                "Quindi l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone "
-                "lo usano perché è facile.\n",
-                "Allora l'anno scorso vi ha detto, KPT non e così bravo, ma duecento persone "
-                "lo usano perche e facile.",
-            )
-        ) == (
-            "Allora l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
-            "usano perché è facile."
-        )
+        for written, said, reads in (
+            (
+                "Quindi l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
+                "usano perché è facile.",
+                "Allora l'anno scorso vi ha detto, KPT non e così bravo, ma duecento persone lo "
+                "usano perche e facile.",
+                "Allora l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
+                "usano perché è facile.",
+            ),
+            ("Poi torno a casa.", "Già torno a casa.", "Già torno a casa."),  # with its accent
+            ("Ho due figli.", "Ho 3 figli.", "Ho tre figli."),  # a digit has no letters
+            ("Un'ora dopo.", "Un ora dopo.", "Un'ora dopo."),
+        ):
+            assert shown(written, said) == reads
 
 
 voiced = [Span(start=0, end=20)]

@@ -27,7 +27,7 @@ def _place(name: str) -> Path:
 
 
 def projects_dir() -> Path:
-    """The folder of the projects. It is made when something is first written there."""
+    """The folder of the projects. The server makes it when it starts, and so does `reel new`."""
     return _place("projects")
 
 
@@ -85,8 +85,6 @@ class Reel:
         self.cover = self.home / "cover"
         self.cover_settings = self.cover / "cover.json"
         self.cover_picture = self.cover / "cover.jpg"
-
-        self.exports = root / "exports" if root else edit.parent
 
 
 def models_dir() -> Path:

@@ -20,6 +20,10 @@ log = logging.getLogger(__name__)
 SNAP_S = 0.1
 
 
+class NothingLeftError(ValueError):
+    """The cuts of the user leave out every scene."""
+
+
 def _part(s: PlannedShot, start: float, end: float, cut: CutKind) -> PlannedShot:
     """A shot from start to end only, as it looks then.
 
@@ -162,13 +166,13 @@ def _calm(
     return out
 
 
-def _whose(takes: Sequence[CutScene | SceneTake], e: Played) -> CutScene | SceneTake | None:
-    """The take that an edge is about: the one it covers most of.
+def take_of[T: CutScene | SceneTake](takes: Sequence[T], e: Played | CutScene) -> T | None:
+    """The take that an edge, or a scene of an older cut, is about: the one it covers most of.
 
     It covers no less than half of either.
     """
 
-    def shared(t: CutScene | SceneTake) -> float:
+    def shared(t: T) -> float:
         return min(t.shots[-1].end, e.end) - max(t.shots[0].start, e.start)
 
     t = max((t for t in takes if t.shots), key=shared, default=None)
@@ -292,7 +296,7 @@ def with_own_shots[P: Cut | Scenes](plan: P, shots: Path) -> P:
                 for c in (c for s in t.shots for c in (s.crop, s.crop_end) if c):
                     inside(c)
     # found before any is moved; None: its scene plays another take
-    edges = [(e, _whose(takes, e)) for e in yours.edges]
+    edges = [(e, take_of(takes, e)) for e in yours.edges]
     keeps = [
         (k, t)
         for k in yours.keeps
@@ -332,7 +336,7 @@ def with_own_shots[P: Cut | Scenes](plan: P, shots: Path) -> P:
             if isinstance(t, SceneTake):
                 t.clips = runs(t.shots)
     if yours.cuts and not any(t.shots for t in takes):
-        raise ValueError("shots.json: its cuts leave nothing to play")
+        raise NothingLeftError("shots.json: its cuts leave nothing to play")
     for i, own in enumerate(yours.shots):
         for c in filter(None, (own.crop, own.crop_end)):
             inside(c)

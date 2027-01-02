@@ -46,10 +46,10 @@ import resvg_py
 
 from engine import ffmpeg
 from engine.analysis.framing import base_window
-from shared import Faces, Icon, Meme, Overlays, SoundEffect, Text, name_of
+from shared import Faces, Icon, Meme, Overlay, Overlays, SoundEffect, Text, name_of
 
 from . import captions
-from .render import Timeline, TimelineShot, crop_at, reel_time, spoken
+from .timeline import Timeline, TimelineShot, crop_at, reel_time, spoken
 
 log = logging.getLogger(__name__)
 
@@ -151,14 +151,14 @@ def quick_edges(svg: str) -> str:
     return MORPHOLOGY.sub(across_then_down, svg)
 
 
-MOST = 25_000_000  # px that are drawn at a time: that takes about 0.25 GB of memory
+MOST_PX = 25_000_000  # drawn at a time: that takes about 0.25 GB of memory
 
 
 def _drawn(svg: str, px: int) -> np.ndarray:
     """An SVG drawn px wide, its margins not counted: a first drawing shows how much they take."""
-    page = draw_svg(svg, width=px, height=MOST // px)
+    page = draw_svg(svg, width=px, height=MOST_PX // px)
     ph, pw = page.shape[:2]
-    wide, most = round(px * pw / trim(page).shape[1]), int((MOST * pw / ph) ** 0.5)
+    wide, most = round(px * pw / trim(page).shape[1]), int((MOST_PX * pw / ph) ** 0.5)
     if wide <= most:
         return trim(draw_svg(svg, width=wide))
     # a small logo on a large, empty page: all of that, at this size, takes gigabytes. So an outer
@@ -183,7 +183,7 @@ def _drawn(svg: str, px: int) -> np.ndarray:
                 f'width="{wide}" height="{wide * h / w}">'
                 f"{own}>{rest}</svg>",
                 width=wide,
-                height=MOST // wide,
+                height=MOST_PX // wide,
             )
             unit, (a, b, c, d) = w / part.shape[1], cv2.boundingRect(part[..., 3])
             # with a pixel of room round it
@@ -355,7 +355,7 @@ def cover_area(pic: np.ndarray, w: int, h: int) -> np.ndarray:
 # ---------- on the reel ----------
 
 
-def span(tl: Timeline, o: Icon | Text | Meme) -> tuple[float, float] | None:
+def span(tl: Timeline, o: Overlay) -> tuple[float, float] | None:
     """When o comes in and is gone (reel seconds, on the frame grid).
 
     None when its moment is not in the reel.
@@ -406,7 +406,7 @@ class NotInReelError(Exception):
     """The moment of an overlay or a sound is not in the reel, so it is left out."""
 
 
-def _where(o: Icon | Text | Meme) -> str:
+def _where(o: Overlay) -> str:
     """What the place of an overlay goes by."""
     return o.layout if isinstance(o, Meme) else "along its path" if o.path else o.position
 
@@ -415,7 +415,7 @@ def _where(o: Icon | Text | Meme) -> str:
 class Shown:
     """An overlay on the reel."""
 
-    o: Icon | Text | Meme
+    o: Overlay
     start: float  # reel seconds, on the frame grid
     end: float
     pics: list[np.ndarray]  # what its file shows, frame after frame: one, but for a GIF
@@ -455,7 +455,7 @@ class Drawer:
             else:
                 log.info("%s: %s", name, shown)
 
-    def add(self, o: Icon | Text | Meme, warn: Callable[[str], None]) -> Shown:
+    def add(self, o: Overlay, warn: Callable[[str], None]) -> Shown:
         """Add an overlay to those that are drawn. `warn` gets what is odd about it.
 
         A NotInReelError says that its moment is not in the reel, and a ValueError or an OSError

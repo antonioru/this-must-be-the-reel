@@ -1,8 +1,7 @@
 """The reel's cover, the still for its post.
 
-What it is made of (cover/cover.json, shared.Cover), its picture, and the files it can show. The
-engine draws it (`reel cover`), in a few seconds and beside whatever runs: a save answers with
-the new picture.
+What it is made of (cover/cover.json, shared.Cover), and its picture. The engine draws it (`reel
+cover`), in a few seconds and beside whatever runs: a save answers with the new picture.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -25,32 +24,9 @@ from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
-STICKERS = {".svg": "image/svg+xml", ".png": "image/png"}
 CLAUDE_S = 150  # how long the page waits for Claude's ideas: a minute, when it does nothing else
-DRAW_S = 180  # how long a drawing may take: seconds, but a 4K export may run beside it
+DRAW_S = 180  # how long `reel cover` may take: seconds, but a 4K export may run beside it
 _drawing = threading.Lock()  # one at a time: the last one asked for is the one that stays
-
-
-def sticker_folder(place: Place, area: str) -> Path:
-    """Where the pictures that a cover can show are.
-
-    `area` is "cover" for its own, "overlays" for the edit's.
-    """
-    return place.cover if area == "cover" else place.edit / "overlays"
-
-
-def _stickers(place: Place) -> list[str]:
-    """What the cover can show: the edit's still pictures, and those of its own folder."""
-    return [
-        f"{area}/{f.name}"
-        for area in ("cover", "overlays")
-        if (d := sticker_folder(place, area)).is_dir()
-        for f in sorted(d.iterdir())
-        if f.suffix.lower() in STICKERS
-        and f.is_file()
-        and not f.is_symlink()
-        and not f.name.startswith(".")
-    ]
 
 
 def _cut(place: Place) -> Cut:
@@ -59,7 +35,7 @@ def _cut(place: Place) -> Cut:
     return load(place.cut, Cut)
 
 
-def read(place: Place, heights: Sequence[float] = ()) -> dict:
+def read(place: Place) -> dict:
     """The cover as saved, or what a first one starts from.
 
     That is a moment of the reel's first scene, and no words yet.
@@ -69,16 +45,9 @@ def read(place: Place, heights: Sequence[float] = ()) -> dict:
     cover = saved or Cover(
         at=round((cut.scenes[0].start + cut.scenes[0].end) / 2, 2) if cut.scenes else 0
     )
-    picture, look = place.cover_picture, place.color
+    picture = place.cover_picture
     made = picture.stat().st_mtime if saved and picture.is_file() else None
-    return {
-        "cover": cover.model_dump(mode="json"),
-        "made_at": made and iso(made),
-        "heights": [*heights],
-        "stale": bool(made and look.exists() and look.stat().st_mtime > made),
-        "duration": cut.source.duration_s,
-        "stickers": _stickers(place),
-    }
+    return {"cover": cover.model_dump(mode="json"), "made_at": made and iso(made)}
 
 
 def write(place: Place, cover: Cover) -> dict:
@@ -91,10 +60,9 @@ def write(place: Place, cover: Cover) -> dict:
     with _drawing, tempfile.TemporaryDirectory() as d:
         settings, picture = Path(d) / "cover.json", Path(d) / "cover.jpg"
         save(settings, cover)
-        of = ["--project", str(place.root)] if place.root else ["--edit", str(place.edit)]
+        of = ("--project", str(place.root), "--from", str(settings), "--out", str(picture))
         try:
-            of += ["--from", str(settings), "--out", str(picture)]
-            heights = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["heights"]
+            jobs.ask("cover", *of, seconds=DRAW_S)
         except subprocess.TimeoutExpired:
             raise RequestError(
                 500,
@@ -109,7 +77,7 @@ def write(place: Place, cover: Cover) -> dict:
         save(place.cover_settings, cover)
         with writing(place.cover_picture) as part:
             part.write_bytes(data)
-    return read(place, heights)
+    return read(place)
 
 
 class Wanted(NamedTuple):
@@ -145,8 +113,6 @@ def auto(place: Place, listening: Callable[[], bool]) -> dict:
     When they are used up, new ones, if a conversation hears that we want some (listening). Else a
     plain one, without Claude: "plain" says so.
     """
-    if place.root is None:
-        raise RequestError(409, "invalid", projects.SINGLE)
     _cut(place)
     projects.ready_for(place, "cover")
     kept = _ideas(place)
@@ -162,7 +128,8 @@ def auto(place: Place, listening: Callable[[], bool]) -> dict:
         first = ideas[0]
         kept.write_text(json.dumps(ideas[1:]))
     else:
-        plain = json.loads(jobs.ask("cover", "--auto", "--project", str(place.root)))["covers"]
+        of = ("--auto", "--project", str(place.root))
+        plain = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["covers"]
         now = read(place)["cover"]["at"]
         # another one each time
         first = plain[next((i + 1 for i, c in enumerate(plain) if c["at"] == now), 0) % len(plain)]

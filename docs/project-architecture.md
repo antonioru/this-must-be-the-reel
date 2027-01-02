@@ -52,7 +52,7 @@ engine/                all work on the video
 shared/                what the server and the engine both use: file formats, folders, differences between systems
   defaults/            the color that a new edit starts with
 tests/                 the tests of engine/, server/ and shared/. The page has its tests beside its code
-docs/                  these documents, the site of the marketplace, and the pictures of README.md
+docs/                  these documents, and the pictures of README.md
 .github/workflows/     the checks on Windows and Linux, and the release
 pyproject.toml, uv.lock              all packages in one environment, at exact versions
 ```
@@ -119,12 +119,13 @@ library/           what the user keeps for all reels: sfx/, memes/, logos/, patt
 projects/<reel>/
   project.json     the name, the recording, the language
   script.md        the script
-  analysis/        what the analysis found: scenes, takes, reports
+  analysis/        what the analysis found: scenes, takes
   edit/            the edit
   creative/        the brief for Claude, the check, and the ideas that the user removed
   cover/           the cover
   exports/         the finished videos
   jobs/            the state and the log of each job
+  frames/          small pictures of the recording, for the page
 output/            the same folders for a command without --project
 ```
 
@@ -133,6 +134,7 @@ These variables select a different folder:
 | Variable | Folder |
 |---|---|
 | `REEL_HOME` | the folder that contains `input/`, `library/` and `projects/` |
+| `REEL_INPUT_DIR`, `REEL_LIBRARY_DIR`, `REEL_PROJECTS_DIR` | one of these three, for the tests |
 | `REEL_MODELS_DIR` | the speech and face models |
 | `REEL_DESK` | the files that Claude and the server exchange. Usually `~/.this-must-be-the-reel/`. Nothing must stay in it |
 | `REEL_DATA` | what the start script installed. The start script sets this variable |
@@ -153,7 +155,7 @@ What you can delete when no job runs:
 | Folder or file | Result |
 |---|---|
 | a full folder `projects/<reel>/` | the reel is gone. The recording stays in `input/` |
-| `exports/`, `jobs/`, `creative/check/` | the app can make them again |
+| `exports/`, `jobs/`, `frames/`, `creative/check/` | the app can make them again |
 | `creative/history/` | the app does not know the licence of a sound that only an old idea had |
 | `analysis/` | the scenes need a new analysis. Keep `script.generated.md`: the user can have corrected it |
 | `.data/` (with the models), `.venv/` | the app downloads them again (2 GB) |
@@ -168,11 +170,13 @@ What you can delete when no job runs:
 | what the start script installs | `start.sh` and `start.ps1` (always the two), `pyproject.toml` |
 | the words, the steps or the look of the page | [ux.md](ux.md) and [design.md](design.md), then `ui/src/` |
 | an address of the server | `ROUTES` in `server/routes.py` |
+| what is checked and saved of the edit | `server/edit.py` |
 | a job | `server/jobs.py` |
 | what Claude can see and do in the page | `server/claude.py`, then `claude_requests.py`, `claude_scenes.py` and `claude_creative.py` in `engine/creative/` |
 | how the takes are found | `match_script.py`, `takes.py` and `rank_takes.py` in `engine/analysis/`. `takes.py` names its parts: `attempts.py`, `passages.py`, `boundaries.py` |
 | the cuts, the framing or the speed | `cuts.py`, `framing.py` and `scenes.py` in the same folder |
-| the final video | `render.py`, `captions.py`, `overlays.py` and `sfx.py` in `engine/video/` |
+| what the captions say | `caption_words.py` in the same folder |
+| the final video | `timeline.py` (when what plays), `render.py`, `captions.py` (their look), `overlays.py` and `sfx.py` in `engine/video/` |
 | a file format | its module in `shared/`, then [the rules above](#4-rules) |
 | the name or the place of a file of a reel | `Reel` in `shared/paths.py`, then [C2](contracts.md#c2-where-things-are) |
 
@@ -200,7 +204,7 @@ What you can delete when no job runs:
   with this protection.
 - Some functions have more than 100 lines, for example `align` in `match_script.py` and `brief` in `brief.py`. They operate correctly, and a
   split can cause errors. Before you move a part of one to its own function, write a test for that part.
-- A reel in `output/` does not become a project. Open it with `reel-ui --analysis output/analysis --edit output/edit`.
+- A reel in `output/` does not become a project, and the editor does not open it.
 
 ## 9. More documents
 

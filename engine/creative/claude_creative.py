@@ -18,7 +18,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from engine.video.overlays import span
-from engine.video.render import reel_time
+from engine.video.timeline import reel_time
 from shared import (
     About,
     Check,
@@ -242,7 +242,7 @@ class CreativeStep:
         return out
 
     def _pictures(self) -> list[str]:
-        used = memes_used(self.reel.root)
+        used = memes_used(self.reel.home)
         files = {
             "this video's own": sorted(
                 f"overlays/{f.name}" for f in brief.files_in(self.reel.edit / "overlays")
@@ -402,7 +402,7 @@ class CreativeStep:
             | {
                 "type": "meme",
                 "layout": "top-half",
-                "note": f"From {page.outlet}, {page.date}. {url}".strip(),
+                "note": news_article.note(page, url),
                 "asset": self._free(name, ".png"),
             }
         ), picture

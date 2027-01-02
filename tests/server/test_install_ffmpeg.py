@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import zipfile
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,7 @@ from shared import os_differences
 
 HERE = sys.platform, platform.machine().lower()
 FILES: dict[str, bytes] = {}  # what the server gives
+BOTH = "ffmpeg", "ffprobe"
 # a stand-in that can do all that the app asks
 FIT = "echo ' V....D hevc                 HEVC (High Efficiency Video Coding)'; exit 0"
 
@@ -66,149 +68,170 @@ def offer(name: str, body: bytes, checksum: str | None = None) -> None:
 
 
 def refused(data: Path, *words: str) -> None:
-    try:
+    """The fetch ends with an error that has these words, and leaves nothing."""
+    with pytest.raises(OSError) as e:
         install_ffmpeg.ready(data)
-    except OSError as e:
-        assert all(w in str(e) for w in words), e
-    else:
-        raise AssertionError(f"accepted: {words}")
+    assert all(w in str(e.value) for w in words), e.value
     assert not data.exists() or not list(data.iterdir()), f"it left {list(data.iterdir())}"
 
 
-@pytest.mark.skipif(os_differences.WINDOWS, reason="its stand-ins are for macOS and Linux")
-def test_fetch(monkeypatch) -> None:
-    site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
-    site.daemon_threads = True
-    threading.Thread(target=site.serve_forever, daemon=True).start()
-    # what this test and ready() make of it is put back afterwards
-    monkeypatch.setenv("PATH", os.environ["PATH"])
-    monkeypatch.setattr(install_ffmpeg, "BUILDS", dict(install_ffmpeg.BUILDS))
-    assert "=https" in install_ffmpeg.CURL
-    monkeypatch.setattr(
-        install_ffmpeg,
-        "CURL",
-        [{"=https": "=http", "3": "0"}.get(a, a) for a in install_ffmpeg.CURL],
-    )
-    monkeypatch.setattr(install_ffmpeg, "FROM", f"http://127.0.0.1:{site.server_port}/")
-    both = "ffmpeg", "ffprobe"
-    with tempfile.TemporaryDirectory() as d:
+def program(at: Path, says: str = FIT) -> None:
+    at.write_text(f"#!/bin/sh\n{says}\n")
+    at.chmod(0o755)
+
+
+@pytest.fixture
+def folders(monkeypatch) -> Iterator[tuple[Path, Path, Path]]:
+    """Where ours goes, where the computer has its own, and where it has its other programs.
+
+    Its own are an ffmpeg that can do all, and no ffprobe: one of them is not enough.
+    """
+    if os_differences.WINDOWS:
+        pytest.skip("its stand-ins are for macOS and Linux")
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), Site) as site,
+        tempfile.TemporaryDirectory() as d,
+    ):
+        threading.Thread(target=site.serve_forever, daemon=True).start()
         d = Path(d).resolve()
-        data, had = d / "da ta é", d / "had"
-        had.mkdir()
-        for tool in both:
-            (had / tool).write_text(f"#!/bin/sh\n{FIT}\n")
-            (had / tool).chmod(0o755)
+        (had := d / "had").mkdir()
+        program(had / "ffmpeg")
         (system_path := d / "system").mkdir()  # not /usr/bin: on Linux it can have an ffmpeg
         for tool in ("curl", "cp", "mkdir"):
             (system_path / tool).symlink_to(shutil.which(tool))
-        os.environ["PATH"] = f"{had}:{system_path}"
-        install_ffmpeg.ready(data)
-        assert not data.exists() and os.environ["PATH"].startswith(f"{had}:"), (
-            "both are there: used as they are"
+        # what a test and ready() make of it is put back afterwards
+        monkeypatch.setenv("PATH", f"{had}:{system_path}")
+        monkeypatch.setattr(install_ffmpeg, "BUILDS", dict(install_ffmpeg.BUILDS))
+        assert "=https" in install_ffmpeg.CURL
+        monkeypatch.setattr(
+            install_ffmpeg,
+            "CURL",
+            [{"=https": "=http", "3": "0"}.get(a, a) for a in install_ffmpeg.CURL],
         )
-        lacks = (
-            f"case $* in *{what}*) exit 8 ;; esac; {FIT}"
-            for what in ("libx264", "aac", "latency=1", "framelog=quiet")
-        )
-        # it is broken, without HEVC, or without one of these
-        for says in ("exit 134", "exit 0", *lacks):
-            (had / "ffmpeg").write_text(f"#!/bin/sh\n{says}\n")
-            # ours is fetched, and the next time it is used without the network
-            for body in (archive(*both), b""):
-                offer("ours.tar.xz", body)
-                os.environ["PATH"] = f"{had}:{system_path}"
-                install_ffmpeg.ready(data)
-                assert shutil.which("ffmpeg") == str(data / "ffmpeg/ffmpeg"), says
-            shutil.rmtree(data)
-        (had / "ffmpeg").write_text(f"#!/bin/sh\n{FIT}\n")
-        os.environ["PATH"] = f"{had}:{system_path}"
-        (had / "ffprobe").unlink()  # one of them is not enough
+        monkeypatch.setattr(install_ffmpeg, "FROM", f"http://127.0.0.1:{site.server_port}/")
+        yield d / "da ta é", had, system_path
+        site.shutdown()
 
-        offer("good.tar.xz", archive(*both), "0" * 64)
-        refused(data, "not the file it has to be", "nothing of it ran")
-        offer("one.tar.xz", archive("ffmpeg"))
-        refused(data, "no ffprobe")
-        offer("broken.tar.xz", archive(*both, says="exit 3"))
-        refused(data, "ffmpeg", "does not start")
-        offer("cut.tar.xz", archive(*both))
-        refused(data, "could not be fetched", "online")
-        install_ffmpeg.BUILDS[HERE] = "not-there.tar.xz", 1, "0" * 64
-        refused(data, "could not be fetched")
-        had_builds = dict(install_ffmpeg.BUILDS)
-        install_ffmpeg.BUILDS.clear()
-        refused(data, "no ffmpeg to fetch", HERE[1])
-        install_ffmpeg.BUILDS |= had_builds
-        usage, shutil.disk_usage = shutil.disk_usage, lambda _: SimpleNamespace(free=9 * 10**8)
-        refused(data, "too little room", "1 GB")
-        shutil.disk_usage = usage
 
-        # nothing comes any more, and the connection stays: it gives up (here soon, and not after a
-        # minute)
-        offer("slow.tar.xz", archive(*both))
-        patient = install_ffmpeg.CURL
-        install_ffmpeg.CURL = [
-            *("1" if a == "60" else a for a in install_ffmpeg.CURL),
-            "--speed-limit",
-            "999999",
-        ]
-        began = time.monotonic()
-        refused(data, "could not be fetched")
-        assert time.monotonic() - began < 20, "it waited until the server ended it"
-        install_ffmpeg.CURL = patient
-        # a stop halfway, as Claude ends a background command: of the editor itself, which has to
-        # hear it before its page is open. A second one, which comes while it cleans up, does not
-        # cut that short
-        code = (
-            "import os, shutil, signal, sys; from server import __main__, install_ffmpeg; clean = "
-            "shutil.rmtree; shutil.rmtree = lambda *a, **how: (os.kill(os.getpid(), "
-            "signal.SIGTERM), clean(*a, **how)); "
-            f"install_ffmpeg.CURL, install_ffmpeg.FROM, install_ffmpeg.BUILDS[{HERE!r}] = "
-            f"{install_ffmpeg.CURL!r}, {install_ffmpeg.FROM!r}, {install_ffmpeg.BUILDS[HERE]!r}; "
-            "sys.exit(__main__.main(['--port', '0', '--no-browser']))"
-        )
-        env = os.environ | {"REEL_DATA": str(data), "REEL_HOME": str(d / "home")}
-        p = subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.DEVNULL)
-        until = time.monotonic() + 20
-        while (
-            not (parts := list(data.glob(".making-*/slow*")) if data.exists() else [])
-            and time.monotonic() < until
-        ):
-            time.sleep(0.05)
-        p.terminate()
-        assert parts, "it never began"
-        assert p.wait(20) == 143 and not list(data.iterdir()), (p.returncode, list(data.iterdir()))
-
-        # a second start of the editor, at the same time, was quicker: what it put there stays
-        # one text for both, which differ in the archive
-        other = "; ".join(f"cp \"$0\" '{data}/ffmpeg/{name}'" for name in both)
-        offer("late.tar.xz", archive(*both, says=f"mkdir -p '{data}/ffmpeg'; {other}; {FIT}"))
-        install_ffmpeg.ready(data)
-        assert (
-            sorted(f.name for f in data.rglob("*")) == ["ffmpeg", *both]
-            and len({(data / "ffmpeg" / tool).read_text() for tool in both}) == 1
-        )
-        shutil.rmtree(data / "ffmpeg")
-        os.environ["PATH"] = f"{had}:{system_path}"
-
-        offer("good.tar.xz", archive(*both))
-        install_ffmpeg.ready(data)
-        assert sorted(f.name for f in (data / "ffmpeg").iterdir()) == [*both] and [
-            f.name for f in data.iterdir()
-        ] == ["ffmpeg"], "those two only"
-        assert (
-            os.environ["PATH"].startswith(f"{data / 'ffmpeg'}{os.pathsep}")
-            and subprocess.run(["ffprobe"], capture_output=True).returncode == 0
-        )
-        # a virus scanner took it, or a loss of power left it empty. The folder is there
-        for spoil in (Path.unlink, lambda f: f.write_text("")):
-            spoil(data / "ffmpeg/ffprobe")
+def test_own(folders) -> None:
+    """The computer's own are used when both can do what the app asks. Else ours are fetched."""
+    data, had, system_path = folders
+    program(had / "ffprobe")
+    install_ffmpeg.ready(data)
+    assert not data.exists() and os.environ["PATH"].startswith(f"{had}:"), (
+        "both are there: used as they are"
+    )
+    lacks = (
+        f"case $* in *{what}*) exit 8 ;; esac; {FIT}"
+        for what in ("libx264", "aac", "latency=1", "framelog=quiet")
+    )
+    # it is broken, without HEVC, or without one of these
+    for says in ("exit 134", "exit 0", *lacks):
+        program(had / "ffmpeg", says)
+        # ours is fetched, and the next time it is used without the network
+        for body in (archive(*BOTH), b""):
+            offer("ours.tar.xz", body)
+            os.environ["PATH"] = f"{had}:{system_path}"
             install_ffmpeg.ready(data)
-            assert all((data / "ffmpeg" / tool).stat().st_size for tool in both) and [
-                f.name for f in data.iterdir()
-            ] == ["ffmpeg"], "both again"
-        os.environ["PATH"], FILES["good.tar.xz"] = str(system_path), b""
+            assert shutil.which("ffmpeg") == str(data / "ffmpeg/ffmpeg"), says
+        shutil.rmtree(data)
+
+
+def test_refused(folders, monkeypatch) -> None:
+    """The user reads why there is no ffmpeg, and nothing stays of what was fetched."""
+    data, *_ = folders
+    offer("good.tar.xz", archive(*BOTH), "0" * 64)
+    refused(data, "not the file it has to be", "nothing of it ran")
+    offer("one.tar.xz", archive("ffmpeg"))
+    refused(data, "no ffprobe")
+    offer("broken.tar.xz", archive(*BOTH, says="exit 3"))
+    refused(data, "ffmpeg", "does not start")
+    offer("cut.tar.xz", archive(*BOTH))
+    refused(data, "could not be fetched", "online")
+    install_ffmpeg.BUILDS[HERE] = "not-there.tar.xz", 1, "0" * 64
+    refused(data, "could not be fetched")
+    had_builds = dict(install_ffmpeg.BUILDS)
+    install_ffmpeg.BUILDS.clear()
+    refused(data, "no ffmpeg to fetch", HERE[1])
+    install_ffmpeg.BUILDS |= had_builds
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=9 * 10**8))
+    refused(data, "too little room", "1 GB")
+
+
+def test_stopped(folders) -> None:
+    """A fetch that ends halfway leaves nothing."""
+    data, *_ = folders
+    # nothing comes any more, and the connection stays: it gives up (here soon, and not after a
+    # minute)
+    offer("slow.tar.xz", archive(*BOTH))
+    patient = install_ffmpeg.CURL
+    install_ffmpeg.CURL = [
+        *("1" if a == "60" else a for a in install_ffmpeg.CURL),
+        "--speed-limit",
+        "999999",
+    ]
+    began = time.monotonic()
+    refused(data, "could not be fetched")
+    assert time.monotonic() - began < 20, "it waited until the server ended it"
+    install_ffmpeg.CURL = patient
+    # a stop halfway, as Claude ends a background command: of the editor itself, which has to
+    # hear it before its page is open. A second one, which comes while it cleans up, does not
+    # cut that short
+    code = (
+        "import os, shutil, signal, sys; from server import __main__, install_ffmpeg; clean = "
+        "shutil.rmtree; shutil.rmtree = lambda *a, **how: (os.kill(os.getpid(), "
+        "signal.SIGTERM), clean(*a, **how)); "
+        f"install_ffmpeg.CURL, install_ffmpeg.FROM, install_ffmpeg.BUILDS[{HERE!r}] = "
+        f"{install_ffmpeg.CURL!r}, {install_ffmpeg.FROM!r}, {install_ffmpeg.BUILDS[HERE]!r}; "
+        "sys.exit(__main__.main(['--port', '0', '--no-browser']))"
+    )
+    env = os.environ | {"REEL_DATA": str(data), "REEL_HOME": str(data.with_name("home"))}
+    p = subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.DEVNULL)
+    until = time.monotonic() + 20
+    while (
+        not (parts := list(data.glob(".making-*/slow*")) if data.exists() else [])
+        and time.monotonic() < until
+    ):
+        time.sleep(0.05)
+    p.terminate()
+    assert parts, "it never began"
+    assert p.wait(20) == 143 and not list(data.iterdir()), (p.returncode, list(data.iterdir()))
+
+
+def test_fetched(folders) -> None:
+    """Both are there in the end, also when another start was quicker, or one of them got lost."""
+    data, had, system_path = folders
+    # a second start of the editor, at the same time, was quicker: what it put there stays
+    # one text for both, which differ in the archive
+    other = "; ".join(f"cp \"$0\" '{data}/ffmpeg/{name}'" for name in BOTH)
+    offer("late.tar.xz", archive(*BOTH, says=f"mkdir -p '{data}/ffmpeg'; {other}; {FIT}"))
+    install_ffmpeg.ready(data)
+    assert (
+        sorted(f.name for f in data.rglob("*")) == ["ffmpeg", *BOTH]
+        and len({(data / "ffmpeg" / tool).read_text() for tool in BOTH}) == 1
+    )
+    shutil.rmtree(data / "ffmpeg")
+    os.environ["PATH"] = f"{had}:{system_path}"
+
+    offer("good.tar.xz", archive(*BOTH))
+    install_ffmpeg.ready(data)
+    assert sorted(f.name for f in (data / "ffmpeg").iterdir()) == [*BOTH] and [
+        f.name for f in data.iterdir()
+    ] == ["ffmpeg"], "those two only"
+    assert (
+        os.environ["PATH"].startswith(f"{data / 'ffmpeg'}{os.pathsep}")
+        and subprocess.run(["ffprobe"], capture_output=True).returncode == 0
+    )
+    # a virus scanner took it, or a loss of power left it empty. The folder is there
+    for spoil in (Path.unlink, lambda f: f.write_text("")):
+        spoil(data / "ffmpeg/ffprobe")
         install_ffmpeg.ready(data)
-        assert subprocess.run(["ffmpeg"], capture_output=True).returncode == 0, "fetched once"
+        assert all((data / "ffmpeg" / tool).stat().st_size for tool in BOTH) and [
+            f.name for f in data.iterdir()
+        ] == ["ffmpeg"], "both again"
+    os.environ["PATH"], FILES["good.tar.xz"] = str(system_path), b""
+    install_ffmpeg.ready(data)
+    assert subprocess.run(["ffmpeg"], capture_output=True).returncode == 0, "fetched once"
 
 
 def test_edition_n() -> None:

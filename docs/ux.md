@@ -2,7 +2,7 @@
 
 For whoever works on the page. The people who use it talk to a camera and want to post it: they have never edited a video, and know
 nothing of what runs underneath. This file owns the flow, the words on the screens and the error texts; [design.md](design.md) owns the
-look, [contracts.md](contracts.md) the routes and the formats.
+look, [contracts.md](contracts.md) the files, the commands and the routes.
 
 ## The rules
 
@@ -41,12 +41,16 @@ look, [contracts.md](contracts.md) the routes and the formats.
   than all the rest. Both say how far they are.
 - *Your videos*, below: each opens where it was left. In every step a link right under the video leads back to them. On a phone and in a low window the
   wordmark alone does.
-- Gone back to later, it says how many scenes came from how many takes, and has the one thing to correct here: a word in the captions.
+- Gone back to later, it says how many scenes came from how many takes, and has the one thing to correct here: a word in the captions. In that
+  text, what the analysis left out stands in brackets.
 
 ### 2. Scenes: `/p/<reel>/scenes`
 
 The scenes in their order, beside the video, which stays while they move (in one hand: under it). At the bottom a bar with Undo and Next.
 
+- **I left out 3 sentences that sounded like remarks or repeats**, a fold above the scenes: where nobody gave a script, the analysis may take for
+  one what was meant. Each that does not play stands there with its time in the uploaded video and **Put it back**, which works the scenes out
+  again, in seconds, and plays it where it is now. What the user cuts out themselves is not among them. With nothing left out there is no fold.
 - **Watch this cut**, between two scenes, plays the passage from one to the next.
 - **A scene** opens to its first and last picture, each with Earlier and Later (a quarter of a second); to its takes, each of which can be
   watched and used instead; to its speed; and to leaving it out.
@@ -63,9 +67,10 @@ The scenes in their order, beside the video, which stays while they move (in one
 - **Analyze**: Claude looks for the moments for memes, emojis, icons, animations and sounds, as the reference reels have them. 10 to 15 minutes,
   beside the conversation, which goes on meanwhile. The page says what Claude is at. *Skip this step* goes on without.
 - **Icon style**: a card for each, with a wand drawn in it, Hand-drawn (unless the other is chosen) and 8-bit.
-- **Do you talk about the news?**, optional: the links to the articles, pasted one by one or all together, 12 at the most. Each shows on
-  a split screen while the video speaks of it, with the words that matter marked. Later they are in the fold **News articles** above the ideas,
-  each with when it shows, or in a sentence why it does not. A link that is added there comes in with *Show it in my video*, without a new Analyze.
+- **Do you talk about the news?**, optional: the links to the articles, pasted one by one or all together, 12 at the most: one too many stays in
+  the field. Each shows on a split screen while the video speaks of it, with the words that matter marked. Later they are in the fold **News
+  articles** above the ideas, each with when it shows, or in a sentence why it does not. A link that is added there comes in with *Show it in my
+  video*, without a new Analyze.
 - Then the ideas, each with its picture in place, what it is and when it comes (in one hand: a row each, with a small picture). Tapping one plays its moment and says why it is there.
   **Keep** and **Remove** on each, **Keep all** above; going on keeps what was not decided. Removed ones stay in a fold, with **Put back**.
 - **Claude finds logos and memes on the web** by itself, and **asks you for a file** only where it found none: where to look for it, and a place to
@@ -87,10 +92,14 @@ The scenes in their order, beside the video, which stays while they move (in one
 
 | what | what the page does |
 |---|---|
-| something else is running | the button waits, with what for; one thing at a time runs on the computer |
+| something else is running | the button waits, with what for; one thing at a time runs on the computer. Only "Updating the preview…" makes room: it stops for what is started, and comes after it |
 | it failed, or was cut off | the sentence from the table below, and Try again; what was there before stays |
+| a sentence that is put back fits no scene | it says so, and that Claude in the chat can make the scene next to it longer |
+| the scenes were worked out again since the step Scenes was opened, in another window or by a command | the next change, or Next, shows the new ones and says so. What the user cut stays where it still fits, a take or a speed that they chose just then does not. Undo starts over |
+| the same since the step Creative was opened, also when the user went on there while a sentence is put back | the video goes on with the new ones by itself, or with the next change where the page did not see the work, as after a command. The ideas move along. Nothing else changes there, and Undo stays |
+| a scene was changed, and the user went past Creative to Export. Or the scenes were worked out again while Export is open | the ideas are drawn again by themselves, once, with "Updating the preview…" in the bar. Then they stand where the finished video has them |
+| a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
-| one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |
 | no conversation hears the page | what needs Claude gives the sentence to write there, with Copy |
 | the app was closed | a note over the bar at the bottom says so, and goes when it answers again |
 
@@ -126,6 +135,7 @@ second version elsewhere. In the code, `PROBLEMS` (`shared`) has those about a r
 | `job_failed` | {last line of its log} |
 | `interrupted` | It was cut off when the app closed. Start it again. |
 | `cut_off` | It was cut off before the end. Close other programs, then start it again. |
+| `too_slow` | That took too long. Try again when nothing else runs. |
 | `not_analysed` | The analysis has not run yet. |
 | `scenes_first` | Save the scenes first: that is the button Next in the step Scenes. |
 | `refused` | Not saved. {entry}: {why} |
