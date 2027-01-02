@@ -42,6 +42,7 @@ from shared import (
     desk_dir,
     entry_key,
     os_differences,
+    paths,
     save,
 )
 
@@ -351,6 +352,7 @@ def test_brief() -> None:
 STAND_IN = """import json, os, shutil, sys, time, traceback
 from pathlib import Path
 desk, seen = Path({desk!r}), Path({seen!r})
+print(flush=True)
 while not (begun := list(desk.glob("work-*/begin.md"))):
     time.sleep(0.05)
 os.chdir(begun[0].parent)
@@ -400,12 +402,12 @@ def helper(d: Path, code: str = "pass"):
             desk=str(desk_dir()), seen=str(seen), code=textwrap.indent(code.strip("\n"), "    ")
         )
     )
-    at_work = subprocess.Popen([sys.executable, str(f)], cwd=d)
-    try:
-        yield lambda: [x.read_text() for x in sorted(seen.iterdir())]
-    finally:
-        at_work.kill()
-        at_work.wait()
+    with subprocess.Popen([sys.executable, str(f)], cwd=d, stdout=subprocess.PIPE) as at_work:
+        try:
+            at_work.stdout.readline()  # on a busy computer, its start alone can take seconds
+            yield lambda: [x.read_text() for x in sorted(seen.iterdir())]
+        finally:
+            at_work.kill()
 
 
 def run(p: Path, *args) -> str:
@@ -539,7 +541,7 @@ for f in ("cut.json", "color.json"):
         )
         assert [x for x in log.splitlines() if ": step " in x][-1].endswith(
             "step finish 4/4"
-        ) and "now at turn 0" in log
+        ) and "now waiting for Claude" in log
         assert r["icons"] == "hand" and "chose the style" not in seen()[0]
         # the second run replaces what the first proposed and nothing else, and the first is kept.
         # Its icons have another style
@@ -812,6 +814,20 @@ else:
         assert "\n  https://news.test/b\n" in seen()[0] and "https://news.test/a" not in seen()[0]
 
 
+def test_first_sign() -> None:
+    """Claude can give it before the wait begins: it is told all the same. What is there when the
+    next wait begins is not told again, as it is from before the answer.
+    """
+    with scratch() as s, patch.object(ideas, "QUIET_S", 0):
+        for f in paths.SIGNS:
+            (s / f).parent.mkdir(parents=True, exist_ok=True)
+            (s / f).write_text("looking for memes")
+        with TestCase().assertLogs("engine.creative.ideas", "INFO") as log:
+            assert ideas._handed_in(s, 0) is ideas._handed_in(s, 1) is None
+        told = [r.getMessage() for r in log.records]
+        assert told == ["now waiting for Claude", "now looking for memes"], told
+
+
 def test_nobody_comes() -> None:
     with studio() as (d, p), patch.multiple(ideas, SILENT_S=1, QUIET_S=3):
 
@@ -857,8 +873,8 @@ def test_nobody_comes() -> None:
         assert bool(left) == os_differences.WINDOWS, left
         for making in (p / "creative").glob(".making-*"):  # a minute later
             os.utime(making, (0, 0))
-        with helper(d):  # it would find the old folder, as it looks for any: so that is away first
-            for f in left:
-                shutil.rmtree(f)
+        for f in left:  # the next helper would find it, as it looks for any
+            shutil.rmtree(f)
+        with helper(d):
             run(p)
         assert not [*(p / "creative").glob(".making-*")], "a temporary folder stayed"

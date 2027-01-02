@@ -216,7 +216,9 @@ def _handed_in(s: Path, n: int) -> dict | None:
 
     Waits for it.
     """
-    f, last, quiet, told = s / paths.HANDED_IN.format(n), _signs(s), 0.0, False
+    f, quiet, told = s / paths.HANDED_IN.format(n), 0.0, False
+    # Claude's first sign can be there before this begins. The next time, the one there is old
+    last = _signs(s) if n else (0.0, "")
     if not last[0]:
         log.info("now waiting for Claude")
     while not f.exists():
