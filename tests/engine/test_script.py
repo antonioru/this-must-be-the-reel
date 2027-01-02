@@ -3,6 +3,7 @@ none is given (write_script.py), and that another recording's audio is never reu
 for the last one.
 """
 
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,6 +15,7 @@ from made_up import recording
 from engine import script
 from engine.analysis import stages, write_script
 from engine.analysis.evaluate import evaluate
+from engine.analysis.match_script import similarity
 from engine.config import Inputs, Settings
 from shared import AudioAnalysis, Reel, Shot, Sound, Transcript, VisualAnalysis, Word
 
@@ -167,6 +169,24 @@ TAKES = spoken(
 )
 
 
+@pytest.fixture(autouse=True)
+def every_word_stands(monkeypatch) -> None:
+    """In each recording of these tests, every word that was said stands in the script or in the
+    list of what was left out. One that was heard a little differently counts as the same.
+    """
+    make = write_script.make
+
+    def checked(words: list[Word], gap_s: float) -> str:
+        md = make(words, gap_s)
+        there = script.normalize(re.sub(r"<!--.*?-->|\[Left out at [\d:]+:", "", md))
+        said = script.normalize(" ".join(w.text for w in words))
+        nowhere = [t for t in said if max(similarity(t, x) for x in there) < 0.8]
+        assert not nowhere, (nowhere, md)
+        return md
+
+    monkeypatch.setattr(write_script, "make", checked)
+
+
 def passages(md: str) -> list[str]:
     return [p.text for p in script.parse(md, Path("x"), []).paragraphs]
 
@@ -210,6 +230,20 @@ def test_make_left_out() -> None:
     alike = spoken((CAT, 0), (CAT, 10), ("Nobody owns the plan. Nobody reads the plan.", 20))
     md = write_script.make(alike, 1.5)
     assert ": Nobody owns the plan.]" in md and ": Nobody reads the plan.]" in md, md
+
+
+def test_make_alike() -> None:
+    """Sentences that are alike on purpose, a pause apart, count as one said again. Those that are
+    not in the script are in the list, before or after the one that is, as they were said: also
+    where other sentences have the words that they lose, as this "not".
+    """
+    no, yes, lamp = "You do not need a studio.", "You do need a studio.", "You need a lamp."
+    camera = no.replace("studio", "camera")
+    said = [(CAT, 0), (camera, 10), (no, 13), (yes, 16), (lamp, 19), (BREAD, 25)]
+    md = write_script.make(spoken(*said), 1.5)
+    before = [f"[Left out at 0:10: {camera}]", f"[Left out at 0:13: {no}]"]
+    want = [write_script.HEAD, CAT, *before, yes, f"[Left out at 0:19: {lamp}]", BREAD]
+    assert md == "\n\n".join(want) + "\n", md
 
 
 def test_make_pieces() -> None:

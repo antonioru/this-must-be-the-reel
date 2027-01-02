@@ -242,8 +242,12 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
    paragraph. In full is with as many different words as any other attempt, or one less (not the one at the end), and with few of
    them twice.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
-   that mostly repeats itself, or beside lines that two other attempts say without them. Each stands in its place in the file as a
-   direction, once however often it was said: `[Left out at 0:56: That was the easy part.]`.
+   that mostly repeats itself, or beside lines that two other attempts say without them.
+5. Each line stands in the script or in the list of what was left out, with each of its words. So the list has the remarks, and
+   each attempt with a word that the one in the script lacks: a slip, a word heard wrongly, or another sentence that is much like
+   it. They are directions in the file, the same words once however often they were said:
+   `[Left out at 0:56: That was the easy part.]`. A remark stands where it was made, and an attempt beside the passage that says
+   the same: before it, if it was said before it.
 
 Correct it before you trust the captions: they are the script's words. Names and punctuation are as heard. Its only [directions] are
 the sentences that were left out: take away `[Left out at 0:56:` and the `]`, and the sentence is in the reel. To use your
@@ -1175,6 +1179,7 @@ transcription. The figures of the three reference reels were measured the same w
 - **A script made from the recording can lose or invent a line.** In a recording that mostly repeats itself, a passage of up to 15 words
   said once, by itself, reads as a remark and is left out (and stands there in brackets). Two sentences a pause apart that share 70% of their
   words count as one said twice, and only the last is there, also where both were meant ("You don't need a camera. You don't need a studio.").
+  The other one stands in brackets too, unless all its words are in the one that is there ("You need a studio. You don't need a studio.").
   In the same breath (less than 0.5 s apart) both are there, and both play, unless the second says all of the first ("You can do it. You can
   do it today."). A remark longer than 15 words becomes a passage (10 in the other languages).
 - **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
