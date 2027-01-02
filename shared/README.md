@@ -224,6 +224,7 @@ save(edit / "cut.json", cut)
 
 `save(path, model)` writes a model as JSON through a temporary file, so a crash never leaves a
 half-written one. It makes the folder if needed. `exclude_none=True` leaves out the fields that say nothing.
+Several threads can save one file at once: the last one stays.
 `load(path, Model)` reads such a file again, and fails when there is none; `read(path, Model)` gives an empty model then.
 
 `save_text(path, text)` does the same with a text. For any other file, such as a picture or what ffmpeg makes,

@@ -5,6 +5,7 @@ media, no app needed).
 
 import json
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ from shared import (
     color_tables,
     house_look,
     save,
+    save_text,
     select,
     skin_tables,
     sound_filters,
@@ -521,6 +523,16 @@ def test_save() -> None:
             Cut.model_validate_json(path.read_text()) == cut
             and not path.with_suffix(".tmp").exists()
         )
+
+
+def test_save_at_once() -> None:
+    """The server answers each request in a thread of its own: two can save one file at once."""
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "links.json"
+        texts = [str(n) * 9999 for n in range(8)]
+        with ThreadPoolExecutor(len(texts)) as at_once:
+            list(at_once.map(save_text, [path] * 40, texts * 5))  # it raises what one of them does
+        assert path.read_text() in texts and list(Path(d).iterdir()) == [path]
 
 
 def test_color() -> None:

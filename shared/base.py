@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -17,6 +18,9 @@ from . import os_differences
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "3.0"
+# ponytail: one save at a time in this program, whichever file. A second name for each save, and
+# who clears up those that a crash leaves, if two programs ever save one file in the same moment
+_saving = threading.Lock()
 
 
 class Model(BaseModel):
@@ -60,8 +64,9 @@ def save(path: Path, model: BaseModel, exclude_none: bool = False) -> None:
 def save_text(path: Path, text: str) -> None:
     """Write a text file: whole, or not at all."""
     part = path.with_suffix(".tmp")  # who looks for *.json does not find it
-    part.write_text(text)
-    put(part, path)
+    with _saving:  # two saves of one file in the same moment would take `part` from each other
+        part.write_text(text)
+        put(part, path)
 
 
 @contextmanager
