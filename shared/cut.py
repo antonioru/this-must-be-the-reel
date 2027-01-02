@@ -70,11 +70,19 @@ class Smoothness(Model):
     1, 1 and 0 are as planned.
     """
 
-    # how much closer the closer shots come; 0: all of a take as wide as its widest
-    closeups: float = Field(1, ge=0, le=1.5)
-    zooms: float = Field(1, ge=0, le=2)  # how far the slow zooms go; 0: none
-    # seconds more (or less) that each shortened pause keeps
-    pauses: float = Field(0, ge=-0.1, le=0.5)
+    closeups: float = Field(
+        1,
+        ge=0,
+        le=1.5,
+        description="how much closer the closer shots come: 1 as planned, 0 all as wide as the "
+        "widest",
+    )
+    zooms: float = Field(
+        1, ge=0, le=2, description="how far the slow zooms go: 1 as planned, 0 none"
+    )
+    pauses: float = Field(
+        0, ge=-0.1, le=0.5, description="seconds more (below 0: less) that each pause keeps"
+    )
 
 
 class Spelled(Model):

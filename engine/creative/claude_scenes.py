@@ -86,25 +86,12 @@ says that this one is bad.
 
 def _settings(now: Model) -> str:
     """The numbers of a part of the edit: what each does, how far it goes and how it stands."""
-    out = []
-    for name, field in type(now).model_json_schema()["properties"].items():
-        if field.get("type") == "number":
-            what = (
-                field.get("description")
-                or {
-                    "closeups": (
-                        "how much closer the closer shots come: 1 as planned, 0 all as wide as "
-                        "the widest"
-                    ),
-                    "zooms": "how far the slow zooms go: 1 as planned, 0 none",
-                    "pauses": "seconds more (below 0: less) that each pause keeps",
-                }[name]
-            )
-            out.append(
-                f"  {name} = {getattr(now, name):g} ({field['minimum']:g} to "
-                f"{field['maximum']:g}): {what}"
-            )
-    return "\n".join(out)
+    return "\n".join(
+        f"  {name} = {getattr(now, name):g} ({field['minimum']:g} to {field['maximum']:g}): "
+        f"{field['description']}"
+        for name, field in type(now).model_json_schema()["properties"].items()
+        if field.get("type") == "number"
+    )
 
 
 def _words(words: Sequence[Word | CaptionWord], start: float, end: float) -> str:
