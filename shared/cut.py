@@ -96,7 +96,7 @@ class Shots(Model):
     """What you cut out and framed yourself (output/edit/shots.json), over what is planned.
 
     It is yours or an agent's to write (engine/README.md shows how), or the page's. Another take
-    never changes this file, and a new analysis only its edges, whose take can be no more: all else
+    never changes this file, and a new analysis only its edges, where they no longer fit: all else
     outlasts both. with_own_shots applies it.
     """
 

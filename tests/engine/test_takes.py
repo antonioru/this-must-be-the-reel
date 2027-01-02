@@ -812,6 +812,33 @@ def test_edges_go_with_their_takes(tmp_path) -> None:
     assert here.shots.read_text() == "{"
 
 
+def test_edges_go_where_a_sentence_came_back(tmp_path, caplog) -> None:
+    """A scene was made longer for a sentence that was left out, at its end or at its start. Then
+    the sentence was put back too, and played twice. A border between two scenes that both played
+    before stays where the user moved it.
+    """
+    spoken = [(FOX, 0.0), (CARE, 5.5), (BOX, 10.5), (f"{FOX} {BOX}", 20.0)]
+    for n, longer in enumerate((Played(start=0, end=8.4), Played(start=5.4, end=13.7))):
+        here = Reel(None, tmp_path / f"{n}" / "edit", tmp_path / f"{n}" / "analysis")
+        analysed(here, spoken, FOX, BOX)
+        save(here.shots, Shots(edges=[longer]))
+        cut = with_own_shots(analysed(here, spoken, FOX, CARE, BOX), here.shots)
+        plays = [s for c in cut.scenes for s in c.shots]
+        for said in (1.5, 7.0, 12.0):  # a moment of each sentence
+            assert sum(s.start < said < s.end for s in plays) == 1, (longer, said, plays)
+        assert load(here.shots, Shots).edges == []
+        assert f"scene G0{n + 1} of the last cut plays as planned again" in caplog.text
+        assert "scene G02 plays another take there now" in caplog.text
+        caplog.clear()
+    here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
+    spoken = [(f"{FOX} {BOX}", 0.0), (FOX, 10.0), (BOX, 20.0), (CARE, 30.0)]
+    analysed(here, spoken, FOX, BOX)
+    border = [Played(start=0, end=4.4), Played(start=4.4, end=6.9)]
+    save(here.shots, Shots(edges=border))
+    assert len(analysed(here, spoken, FOX, BOX, CARE).scenes) == 3
+    assert load(here.shots, Shots).edges == border
+
+
 def test_changed_take_stays(tmp_path) -> None:
     """The analysis would pick another take now, and what the user did to the one that played would
     be gone: a scene that they left out would play again.
@@ -834,6 +861,13 @@ def test_changed_take_stays(tmp_path) -> None:
         save(here.cut, cut)
         save(here.shots, own)
         assert analysed(here, spoken, FOX, BOX).scenes[0].take == played.take, own
+    # an edge of the take that did not play: it is that one's, and stays when it plays again
+    best = next(t for t in fox.takes if t.take == fox.auto)
+    edge = Played(start=best.shots[0].start, end=best.shots[-1].end + 0.4)
+    save(here.cut, cut)
+    save(here.shots, Shots(edges=[edge]))
+    assert analysed(here, spoken, FOX, BOX).scenes[0].take == best.take
+    assert load(here.shots, Shots).edges == [edge]
 
 
 def test_pick_says_most() -> None:

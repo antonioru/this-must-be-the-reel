@@ -17,7 +17,7 @@ clips, and every scene is sped up (1x to 1.2x) towards language.pace(), the refe
 Re-running the analysis rewrites scenes.json and the automatic choices (with the shots as now
 planned), but what the user chose for a scene holds: a pick, a speed, and the take that they
 changed in shots.json. If one no longer does, the old cut is kept as a backup. Of shots.json it
-takes out the edges whose take is no more, and keeps a backup too.
+takes out the edges that no longer fit, and keeps a backup too.
 """
 
 from __future__ import annotations
@@ -200,25 +200,35 @@ def _beside(path: Path) -> Path:
     return path.with_name(f"{path.stem}.{now().replace(':', '-')}.json")
 
 
-def _drop_edges(reel: Reel, yours: Shots, old: list[CutScene], new: Scenes) -> None:
-    """Take out the edges whose take is no more: it plays as planned.
+def _drop_edges(reel: Reel, yours: Shots, old: list[CutScene], new: Cut) -> None:
+    """Take out the edges that reach into a take that did not play before.
 
-    Over a part of that take, an edge would play the sentences beside it as well. Over a longer
-    one, it would cut off what was put back in the script.
+    Over a part of the take that the user made longer or shorter, an edge would play the sentences
+    beside it as well. Over a longer one, it would cut off what was put back in the script. And
+    over another scene, the sentence that the user made theirs longer for would play twice.
     """
-    there = {_key(t) for s in new.scenes for t in s.takes + s.excluded}
-    stay = [e for e in yours.edges if not (c := take_of(old, e)) or _key(c) in there]
-    if gone := len(yours.edges) - len(stay):
+    was = {_key(c) for c in old}
+    stay = []
+    for e in yours.edges:
+        its = take_of(old, e)
+        now = next((c for c in new.scenes if _key(c) not in was and _over([e], c)), None)
+        if its and now:
+            log.warning(
+                "scene %s of the last cut plays as planned again, not %.2f-%.2f s of the "
+                "recording: scene %s plays another take there now",
+                its.scene,
+                e.start,
+                e.end,
+                now.scene,
+            )
+        else:
+            stay.append(e)
+    if stay != yours.edges:
         backup = _beside(reel.shots)
         save(backup, yours)
+        log.warning("shots.json as it was is in %s", backup)
         yours.edges = stay
         save(reel.shots, yours)
-        log.warning(
-            "%d scene(s) that you made longer or shorter play as planned again, as the take "
-            "changed; the old ends are in %s",
-            gone,
-            backup,
-        )
 
 
 def write(
@@ -239,15 +249,16 @@ def write(
     path = reel.cut
     picks = {s.id: s.auto for s in sc.scenes}
     speeds: dict[str, float] = {}
+    old: list[CutScene] = []
+    yours = Shots()
     if path.exists():
-        yours = Shots()
         with suppress(ValueError):  # what is wrong in it is said where it is applied
             yours = read(reel.shots, Shots)
+        lost = 0
         try:
-            old, lost = load(path, Cut).scenes, 0
+            old = load(path, Cut).scenes
         except ValueError:
-            old, lost = [], 1  # nothing can be kept: back it up below
-        _drop_edges(reel, yours, old, sc)
+            lost = 1  # nothing can be kept: back it up below
         changes = [*yours.cuts, *yours.edges, *yours.keeps, *yours.shots]
         mine = [c for c in old if "user" in (c.by, c.speed_by) or _over(changes, c)]
         kept = set()
@@ -280,7 +291,9 @@ def write(
             )
         elif kept:
             log.info("kept your %d saved choice(s)", len(kept))
-    save(path, select(sc, picks, speeds))
+    cut = select(sc, picks, speeds)
+    _drop_edges(reel, yours, old, cut)
+    save(path, cut)
     log.info(
         "%d scenes written to %s and %s (pace target %.1f syllables/s)",
         len(sc.scenes),

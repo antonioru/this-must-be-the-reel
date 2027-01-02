@@ -13,7 +13,7 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 | `output/analysis/analysis.json` | `Analysis` | engine | engine (reports, evaluate, scenes) |
 | `output/analysis/scenes.json` | `Scenes` | engine | server (the takes it offers) |
 | `output/edit/cut.json` | `Cut` | engine (automatic choices), server (yours) | `reel render`, server, engine (to keep your choices) |
-| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges whose take is no more) | `reel render`, `reel sfx`, server (for the preview) |
+| `output/edit/shots.json` | `Shots` | server (your cuts, in Scenes), you or an AI agent (engine: an empty one, for a new edit, and one without the edges that no longer fit) | `reel render`, `reel sfx`, server (for the preview) |
 | `output/edit/color.json` | `Color` | engine (the house look, for a new edit), server (the colour you set) | `reel render`, server |
 | `output/edit/sound.json` | `Sound` | engine (the proposal), server (the sound you set) | `reel render`, server |
 | `output/edit/overlays.json` | `Overlays` | `reel creative run` (its proposals), server (what you keep, change and add), you or an AI agent (engine: an empty one, for a new edit) | `reel render`, server |
@@ -112,7 +112,7 @@ its `start` and `end`, that the reel leaves out. `Shots.shots` is a list of shot
 `scenes.json`; each shows from its `start` to its `end` in place of what is planned there. `Shots.edges` says from where to where a
 take plays, `Shots.keeps` which parts of its shortened pauses play after all, `Shots.smoothness` how calm the whole reel is, and
 `Shots.spelled` how captions read that were heard wrong and that the script has no word for (`respelled`). The page
-writes them; another take never changes them, and a new analysis takes out only an edge whose take it no longer has. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
+writes them; another take never changes them, and a new analysis takes out only an edge that reaches into a take which did not play before. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
 either through it to get what the reel plays. The rules, with examples, are in the engine README:
 [cuts](../engine/README.md#your-own-cuts), [shots](../engine/README.md#your-own-shots),
 [captions](../engine/README.md#captions).

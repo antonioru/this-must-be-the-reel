@@ -166,15 +166,13 @@ def _calm(
     return out
 
 
-def take_of(
-    takes: Sequence[CutScene | SceneTake], e: Played | CutScene
-) -> CutScene | SceneTake | None:
+def take_of[T: CutScene | SceneTake](takes: Sequence[T], e: Played | CutScene) -> T | None:
     """The take that an edge, or a scene of an older cut, is about: the one it covers most of.
 
     It covers no less than half of either.
     """
 
-    def shared(t: CutScene | SceneTake) -> float:
+    def shared(t: T) -> float:
         return min(t.shots[-1].end, e.end) - max(t.shots[0].start, e.start)
 
     t = max((t for t in takes if t.shots), key=shared, default=None)

@@ -427,8 +427,9 @@ against them.
   of its scene. A speed stays while it is within the limit.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
-  `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again when its take is
-  no more, for example because a sentence was put back in the script. The file as it was is kept as `shots.<time>.json`.
+  `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again where a take that
+  did not play before has a part of it, its own or that of the scene beside it. Otherwise, a sentence that was put back in the script
+  would be cut off, or play twice. The log says which scene, and the file as it was is kept as `shots.<time>.json`.
 - If one of these choices no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
   back to automatic.
 - A new recording starts a new edit: the previous recording's whole edit is set aside as
@@ -459,8 +460,8 @@ Another take never changes it, and a new analysis only its `edges` (below).
 Three more fields of the same file say more of what is planned, or less:
 
 - `edges`: from where to where a take plays, `{"start": 12.1, "end": 18.4}`, to make a scene longer or shorter at its ends. An edge is
-  about the take whose planned time it shares, and goes when a new analysis no longer has that take. `words` are what is said in the
-  time that it adds; the page fills them in.
+  about the take whose planned time it shares, and goes when a new analysis has another take play a part of it. `words` are what is
+  said in the time that it adds; the page fills them in.
 - `keeps`: stretches that play although the plan leaves them out: part of a pause inside a take.
 - `smoothness`: `{"closeups": 1, "zooms": 1, "pauses": 0}`, how calm the whole reel is: how much closer the closer shots come (0: all of a
   take as wide as its widest), how far the slow zooms go (0: none), and the seconds that each shortened pause keeps more, or less.
