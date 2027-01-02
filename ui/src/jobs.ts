@@ -78,6 +78,18 @@ export function next(analyze: Job, models: Job, scenes: string | null = null, la
 export const coming = (asked: string | boolean, analyze: Job, models: Job): boolean =>
   typeof asked === "string" ? ![analyze, models].some(j => j.started && j.started >= asked) : asked;
 
+/** The job when it is over. A question that gets no answer is asked again, as the job goes on all the same. */
+export async function ended(slug: string, job: Job): Promise<Job> {
+  while (job.state === "running") {
+    await new Promise(r => setTimeout(r, 700));
+    job = await api.jobs(slug).then(({ jobs }) => jobs[job.kind], (e: ApiError) => {
+      if (e.status) throw e;
+      return job;
+    });
+  }
+  return job;
+}
+
 /** Why no other job can start now; null: one can. */
 export const busy = (running: Running | null): string | null =>
   running && `${DOING[running.kind]}${running.kind === "models" ? "" : ` for “${running.name}”`}. This can start when that is done.`;

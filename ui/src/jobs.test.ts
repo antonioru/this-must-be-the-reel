@@ -1,8 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import file from "../../tests/server/fixtures/api/jobs.json";
 import rules from "../../engine/language.py?raw";
 import tools from "../../engine/download_models.py?raw";
-import { atWork, busy, coming, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where } from "./jobs";
+import { api, ApiError } from "./api";
+import {
+  atWork, busy, coming, ended, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where,
+} from "./jobs";
 import type { Job, Jobs, Kind } from "./types";
 
 const { jobs, running } = file as unknown as Jobs;
@@ -92,6 +95,26 @@ test("another language than the one chosen: the user is asked, and the answer st
   expect(next(asks, idle)).toEqual({ kind: "analyze", wrong: asks, auto: false });
   for (const scenes of [null, "2026-12-20T09:00"]) expect(next(asks, idle, scenes, "it", true)).toEqual({ kind: "analyze", wrong: null, auto: true });
   expect(rules).toContain(`OTHER = "${OTHER_LANGUAGE}"`);
+});
+
+test("whoever waits for a job asks until it is over, also when nobody answers for a while", async () => {
+  vi.useFakeTimers();
+  const at = (state: Job["state"]): Job => ({ ...jobs.analyze, state });
+  const says = (state: Job["state"]) => ({ running, jobs: { ...jobs, analyze: at(state) } }) as Jobs;
+  const wrong = (status: number) => new ApiError(status, { code: "", error: `Wrong: ${status}.` });
+  const ask = vi.spyOn(api, "jobs").mockResolvedValueOnce(says("running"))
+    .mockRejectedValueOnce(wrong(0)).mockRejectedValueOnce(wrong(0)) // no answer, twice
+    .mockResolvedValueOnce(says("done")).mockRejectedValueOnce(wrong(404));
+  const end = ended("tide", at("running"));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ask).toHaveBeenCalledOnce(); // with a pause between two
+  await vi.advanceTimersByTimeAsync(10e3);
+  expect([await end, ask.mock.calls]).toEqual([at("done"), Array(4).fill(["tide"])]);
+  const gone = expect(ended("tide", at("running"))).rejects.toThrow("Wrong: 404.");
+  await vi.advanceTimersByTimeAsync(10e3);
+  await gone;
+  expect([await ended("tide", at("failed")), ask.mock.calls.length]).toEqual([at("failed"), 5]); // nothing to ask
+  vi.useRealTimers();
 });
 
 test("why nothing else can start", () => {

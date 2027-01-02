@@ -7,7 +7,7 @@ import { useHands } from "../../claude";
 import { Queue } from "../../saving";
 import { said } from "../creative/doc";
 import { length, reelAt } from "../../preview/player";
-import { busy, failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
+import { busy, ended, failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
@@ -132,7 +132,8 @@ function Editor({ first, written }: { first: Film; written: string }) {
         await api.saveScript(slug, was); // it stays the one that the scenes are made by
         throw e;
       });
-      for (refresh(); job.state === "running"; job = (await api.jobs(slug)).jobs.analyze) await new Promise(r => setTimeout(r, 700));
+      refresh();
+      job = await ended(slug, job);
       refresh();
       if (job.error?.startsWith(NO_MODELS)) { go(stagePath(slug, "analysis")); return null; } // a tool is missing: the first step fetches it, and comes back by itself
       const film = await load(slug);
