@@ -1115,6 +1115,7 @@ The same recording analysed with its script and without one, measured on two rec
 these notes had been).
 ² There is no ground truth for this recording: the figures say how alike two runs are, not how right either is.
 
+- **"Now" is up to version 0.1.2.** The rules that make the script have changed since, so these figures have to be measured again.
 - **Tuned on these two, one presenter, one room.** Only the "first run" column is out of sample. The ground truth was made by an AI
   and not verified by a person, and the held-out script was itself reconstructed from the recording.
 - **The takes come out almost the same; the text does not.** 13 of 260 and 15 of 357 words of the scripts are missing or heard as
