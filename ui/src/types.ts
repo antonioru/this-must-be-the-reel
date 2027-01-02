@@ -50,7 +50,7 @@ export type Projects = {
   languages: Record<string, boolean> // whether each one's speech model is here
 }
 
-export type NewProject = { video: string, script?: { name: string, text: string }, language?: string }
+export type NewProject = { video: string, name?: string, script?: { name: string, text: string }, language?: string }
 
 export type Detail = Card & {
   language: string
