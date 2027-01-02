@@ -94,7 +94,9 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
       prime: () => preview.start(vids).catch(e => { console.error(e); latest.current.onFail("This browser plays the sound without the voice settings. The exported video has them."); }),
     });
     document.fonts.load("800 10px Geist").catch(() => {}).then(() => { text.textContent = ""; paint(); }); // a caption drawn before is sized for another font
-    const size = new ResizeObserver(() => setBlur(grade.current!, blur.current, phone.current!.clientWidth / wide[0]));
+    const size = new ResizeObserver(() => { // it still tells of a step that is being left
+      if (phone.current) setBlur(grade.current!, blur.current, phone.current.clientWidth / wide[0]);
+    });
     size.observe(phone.current!);
     return () => {
       player.current.halt();
