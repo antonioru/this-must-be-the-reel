@@ -15,14 +15,15 @@ picks plays exactly as planned. Speed: each take's pace is measured in syllables
 clips, and every scene is sped up (1x to 1.2x) towards language.pace(), the reference reels'.
 
 Re-running the analysis rewrites scenes.json and the automatic choices (with the shots as now
-planned), but keeps every pick and speed the user saved that still matches a take, and the take
-that they cut something out of; if one no longer does, the old cut is kept as a backup. Of
-shots.json it takes out the edges whose take is no more, and keeps a backup too.
+planned), but what the user chose for a scene holds: a pick, a speed, and the take that they
+changed in shots.json. If one no longer does, the old cut is kept as a backup. Of shots.json it
+takes out the edges whose take is no more, and keeps a backup too.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 from pathlib import Path
 
@@ -41,6 +42,7 @@ from shared import (
     SceneTake,
     Shots,
     Sound,
+    Stretch,
     TakeGroup,
     load,
     now,
@@ -184,8 +186,13 @@ def _pick(a: Analysis, g: TakeGroup, usable: list[SceneTake]) -> str:
 
 
 def _key(x: CutScene | SceneTake) -> tuple[float, ...]:
-    # a choice is matched to a take by timing, which survives renumbering
+    # the same take, whatever its number is now
     return round(x.start, 2), round(x.end, 2)
+
+
+def _over(changes: Sequence[Stretch], c: CutScene) -> bool:
+    """Whether the user changed something in this scene."""
+    return any(x.start < c.end and c.start < x.end for x in changes)
 
 
 def _beside(path: Path) -> Path:
@@ -193,14 +200,14 @@ def _beside(path: Path) -> Path:
     return path.with_name(f"{path.stem}.{now().replace(':', '-')}.json")
 
 
-def _drop_edges(reel: Reel, yours: Shots, old: Cut, new: Scenes) -> None:
+def _drop_edges(reel: Reel, yours: Shots, old: list[CutScene], new: Scenes) -> None:
     """Take out the edges whose take is no more: it plays as planned.
 
     Over a part of that take, an edge would play the sentences beside it as well. Over a longer
     one, it would cut off what was put back in the script.
     """
     there = {_key(t) for s in new.scenes for t in s.takes + s.excluded}
-    stay = [e for e in yours.edges if not (c := take_of(old.scenes, e)) or _key(c) in there]
+    stay = [e for e in yours.edges if not (c := take_of(old, e)) or _key(c) in there]
     if gone := len(yours.edges) - len(stay):
         backup = _beside(reel.shots)
         save(backup, yours)
@@ -224,7 +231,8 @@ def write(
 ) -> Scenes:
     """Write scenes.json, and the edit's cut.json.
 
-    The user's own picks stay in it where they still fit.
+    What the user chose holds. A choice is about the take that has most of its time, or a part of
+    it: another sentence put back in the script makes the take longer, or divides it.
     """
     sc = build(a, faces, env, fs, sound)
     save(reel.scenes, sc)
@@ -232,50 +240,46 @@ def write(
     picks = {s.id: s.auto for s in sc.scenes}
     speeds: dict[str, float] = {}
     if path.exists():
-        mine: dict[tuple, CutScene | None]
-        firm: list[CutScene] = []  # the scenes whose take stays, whichever is the best now
         yours = Shots()
         with suppress(ValueError):  # what is wrong in it is said where it is applied
             yours = read(reel.shots, Shots)
         try:
-            old = load(path, Cut)
+            old, lost = load(path, Cut).scenes, 0
         except ValueError:
-            mine = {("unreadable",): None}  # nothing can be kept: back it up below
-        else:
-            firm = [
-                c
-                for c in old.scenes
-                # what you left out of a take would be back with another one
-                if c.by == "user" or any(x.start < c.end and c.start < x.end for x in yours.cuts)
-            ]
-            mine = {_key(c): c for c in old.scenes if c in firm or c.speed_by == "user"}
-            _drop_edges(reel, yours, old, sc)
-        kept = 0
+            old, lost = [], 1  # nothing can be kept: back it up below
+        _drop_edges(reel, yours, old, sc)
+        changes = [*yours.cuts, *yours.edges, *yours.keeps, *yours.shots]
+        mine = [c for c in old if "user" in (c.by, c.speed_by) or _over(changes, c)]
+        kept = set()
         for s in sc.scenes:
-            ts = s.takes + s.excluded
-            t = next((t for t in ts if (c := mine.get(_key(t))) and c in firm), None) or next(
-                t for t in ts if t.take == s.auto
-            )
-            if c := mine.get(_key(t)):
+            for c in mine:
+                # with another take, what you cut out would be back: it stays as if you had picked
+                # it. One that you only changed stays as long as it says all of the scene
+                firm = c.by == "user" or _over(yours.cuts, c)
+                t = take_of(s.takes + s.excluded if firm else s.takes, c)
+                if not t:
+                    continue
                 picks[s.id] = t.take
-                if c.speed_by == "user" and not 1.0 <= c.speed <= sc.max_speed:
-                    continue  # over today's limit: the automatic speed instead, and a backup below
-                kept += 1
                 if c.speed_by == "user":
+                    if not 1.0 <= c.speed <= sc.max_speed:
+                        break  # over today's limit: the automatic speed, and a backup below
                     speeds[s.id] = c.speed
-        if kept < len(mine):
+                kept.add(c.scene)
+                break
+        lost += len(mine) - len(kept)
+        if lost:
             backup = _beside(path)
             put(path, backup)
             log.warning(
-                "%d of your %d saved choices no longer fit (the take changed, or the speed is "
+                "%d of your %d saved choices no longer fit (the take is no more, or the speed is "
                 "over %sx); the old cut is in %s",
-                len(mine) - kept,
-                len(mine),
+                lost,
+                lost + len(kept),
                 sc.max_speed,
                 backup,
             )
         elif kept:
-            log.info("kept your %d saved choice(s)", kept)
+            log.info("kept your %d saved choice(s)", len(kept))
     save(path, select(sc, picks, speeds))
     log.info(
         "%d scenes written to %s and %s (pace target %.1f syllables/s)",

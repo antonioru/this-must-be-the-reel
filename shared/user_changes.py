@@ -166,8 +166,10 @@ def _calm(
     return out
 
 
-def take_of(takes: Sequence[CutScene | SceneTake], e: Played) -> CutScene | SceneTake | None:
-    """The take that an edge is about: the one it covers most of.
+def take_of(
+    takes: Sequence[CutScene | SceneTake], e: Played | CutScene
+) -> CutScene | SceneTake | None:
+    """The take that an edge, or a scene of an older cut, is about: the one it covers most of.
 
     It covers no less than half of either.
     """

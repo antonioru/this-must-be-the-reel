@@ -420,14 +420,16 @@ against them.
 
 **Re-running the analysis** rewrites `scenes.json` and the automatic choices in `cut.json`:
 - `auto` choices follow the new automatic pick and speed.
-- The user's picks and speeds are kept as long as a take with the same timing still exists and
-  the speed is within the limit. The take that they cut something out of, or left out altogether, is kept in the same way: with
-  another one, that would be back.
+- What the user chose for a scene holds, also where its take is longer, shorter or divided now, for example because a sentence was
+  put back in the script. It is the same take when the two share at least half of the shorter one.
+- A take that they picked stays, and so does one that they cut something out of, or left out altogether: with another take, that
+  would be back. A take that they only made faster or slower, longer or shorter, or framed themselves stays as long as it says all
+  of its scene. A speed stays while it is within the limit.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
   `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again when its take is
   no more, for example because a sentence was put back in the script. The file as it was is kept as `shots.<time>.json`.
-- If a pick or speed no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
+- If one of these choices no longer fits, the old file is kept as `cut.<time>.json` and that scene goes
   back to automatic.
 - A new recording starts a new edit: the previous recording's whole edit is set aside as
   `output/edit.<time>/`.

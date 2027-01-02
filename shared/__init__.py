@@ -98,6 +98,7 @@ from .scenes import (
     Scene,
     Scenes,
     SceneTake,
+    Stretch,
     runs,
     zoom_at,
 )

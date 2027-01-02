@@ -680,7 +680,7 @@ def test_scenes() -> None:
         save(edit / "cut.json", by_hand)
         scenes.write(a, faces, env, fs, here)
         assert read().scenes == cut.scenes and timeline(with_own_shots(read(), here.shots)) == reel
-        cut.scenes[0].start += 1  # the take moved: the pick no longer matches it
+        cut.scenes[0].start, cut.scenes[0].end = 11.5, 12.2  # no take is there any more
         save(edit / "cut.json", cut)
         scenes.write(a, faces, env, fs, here)
         # backed up
@@ -724,8 +724,9 @@ def test_scenes() -> None:
         assert Color.model_validate_json((edit / "color.json").read_text()) == house_look()
 
 
-FOX, BOX = (
+FOX, CARE, BOX = (
     "The quick brown fox jumps over the lazy dog.",
+    "It really does not care at all.",
     "Pack my box with five dozen liquor jugs.",
 )
 
@@ -738,13 +739,61 @@ def analysed(reel: Reel, spoken: list[tuple[str, float]], *script: str) -> Cut:
     return load(reel.cut, Cut)
 
 
+def test_choices_hold(tmp_path) -> None:
+    """A sentence was put back in the script, and two of the three takes of a scene say it too now.
+    What the user chose there before is still about the same takes.
+    """
+    spoken = [(f"{FOX} {CARE}", 0.0), (f"{FOX} {CARE}", 10.0), (FOX, 20.0), (BOX, 30.0)]
+    out = [LeftOut(start=20, end=23.5)]
+    for n, (take, by, speed, cuts_, want) in enumerate(
+        (
+            ("T02", "user", None, [], ("T02", "auto")),  # picked
+            ("T01", "auto", 1.13, [], ("T01", "user")),  # only made faster
+            # picked, and it lacks the sentence now: that is what the user wants to hear
+            ("T03", "user", 1.13, [], ("T03", "user")),
+            # left out, and it stays out
+            ("T03", "auto", None, out, ("T03", "auto")),
+            # only made faster: another take says more now, and what was there is kept aside
+            ("T03", "auto", 1.13, [], ("T01", "auto")),
+        )
+    ):
+        here = Reel(None, tmp_path / f"{n}" / "edit", tmp_path / f"{n}" / "analysis")
+        analysed(here, spoken, FOX, BOX)
+        plan = load(here.scenes, Scenes)
+        cut = select(plan, {"G01": take, "G02": "T04"}, {"G01": speed} if speed else {})
+        cut.scenes[0].by = by
+        save(here.cut, cut)
+        save(here.shots, Shots(cuts=cuts_))
+        scene = analysed(here, spoken, FOX, CARE, BOX).scenes[0]
+        assert (scene.take, scene.speed_by) == want, (take, by, scene)
+        aside = [load(f, Cut) for f in here.edit.glob("cut.*.json")]
+        assert aside == ([cut] if want == ("T01", "auto") else [])
+
+
+def test_choices_of_two_scenes_that_become_one(tmp_path) -> None:
+    """The first one holds. The other one is kept aside, as is a cut that cannot be read."""
+    here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
+    short = "They do not agree."
+    both = f"{short} {FOX}"
+    spoken = [(f"{CARE} {short}", 0.0), (both, 10.0), (both, 20.0), (FOX, 30.0)]
+    analysed(here, spoken, both)
+    cut = select(load(here.scenes, Scenes), {"G01": "T02", "G02": "T03"})
+    save(here.cut, cut)
+    assert [c.take for c in analysed(here, spoken, CARE, both).scenes] == ["T01", "T02"]
+    (aside,) = here.edit.glob("cut.*.json")
+    assert load(aside, Cut) == cut
+    aside.unlink()
+    here.cut.write_text("{")
+    analysed(here, spoken, both)
+    assert [f.read_text() for f in here.edit.glob("cut.*.json")] == ["{"]
+
+
 def test_edges_go_with_their_takes(tmp_path) -> None:
     """A scene was made shorter, and then a sentence that its take says too was put back in the
     script. The old end would cut that sentence off. The ends of the other takes stay.
     """
     here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
-    care = "It really does not care at all."
-    spoken = [(f"{FOX} {care}", 0.0), (BOX, 12.0), (BOX, 20.0)]
+    spoken = [(f"{FOX} {CARE}", 0.0), (BOX, 12.0), (BOX, 20.0)]
     analysed(here, spoken, FOX, BOX)
     (first,), boxes = (s.takes for s in load(here.scenes, Scenes).scenes)
     shorter, *longer = (
@@ -752,8 +801,8 @@ def test_edges_go_with_their_takes(tmp_path) -> None:
         for t, more in ((first, -0.4), *((t, 0.4) for t in boxes))
     )
     save(here.shots, Shots(edges=[shorter, *longer]))
-    cut = with_own_shots(analysed(here, spoken, FOX, care, BOX), here.shots)
-    assert [" ".join(w.text for w in c.words) for c in cut.scenes] == [f"{FOX} {care}", BOX]
+    cut = with_own_shots(analysed(here, spoken, FOX, CARE, BOX), here.shots)
+    assert [" ".join(w.text for w in c.words) for c in cut.scenes] == [f"{FOX} {CARE}", BOX]
     # also that of the take which does not play now, and what was there is kept aside
     assert len(longer) == 2 and load(here.shots, Shots).edges == longer
     (aside,) = here.edit.glob("shots.*.json")
@@ -763,9 +812,9 @@ def test_edges_go_with_their_takes(tmp_path) -> None:
     assert here.shots.read_text() == "{"
 
 
-def test_left_out_stays_out(tmp_path) -> None:
-    """A scene that the user left out is a cut over the take that played. The analysis would pick
-    another one now, and the scene would be back.
+def test_changed_take_stays(tmp_path) -> None:
+    """The analysis would pick another take now, and what the user did to the one that played would
+    be gone: a scene that they left out would play again.
     """
     here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
     spoken = [(FOX, 0.0), (FOX, 8.0), (BOX, 16.0)]
@@ -775,11 +824,16 @@ def test_left_out_stays_out(tmp_path) -> None:
     played = next(t for t in fox.takes if t.take != fox.auto)
     cut = select(plan, {fox.id: played.take, box.id: box.auto})
     cut.scenes[0].by = "auto"  # as an older version of the app picked it
-    save(here.cut, cut)
-    out = LeftOut(start=played.shots[0].start, end=played.shots[-1].end)
-    save(here.shots, Shots(cuts=[out]))
-    cut = with_own_shots(analysed(here, spoken, FOX, BOX), here.shots)
-    assert [" ".join(w.text for w in c.words) for c in cut.scenes] == ["", BOX]
+    when = dict(start=played.shots[0].start, end=played.shots[-1].end)
+    for own in (
+        Shots(cuts=[LeftOut(**when)]),
+        Shots(edges=[Played(**when)]),
+        Shots(keeps=[Played(**when)]),
+        Shots(shots=played.shots),
+    ):
+        save(here.cut, cut)
+        save(here.shots, own)
+        assert analysed(here, spoken, FOX, BOX).scenes[0].take == played.take, own
 
 
 def test_pick_says_most() -> None:
