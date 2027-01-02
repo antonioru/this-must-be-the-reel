@@ -118,9 +118,9 @@ export const snapshot = (e: Edit): Record<Part, string> => ({
   color: JSON.stringify(e.color),
   sound: JSON.stringify({ ...e.sound, by: null }),
 });
-/** Saves each part that is not as it was `saved`, by its own way in `send`, in the order there. Shots that cannot be
- *  made go back: `refused` hears why, and how they were saved. The rest is still saved. Whatever else goes wrong is
- *  thrown. */
+/** Saves each part that is not as it was `saved`, by its own way in `send`, in the order there, and notes in `saved`
+ *  how it is now. Shots that cannot be made go back: `refused` hears why, and how they were saved. The rest is still
+ *  saved. Whatever else goes wrong is thrown. */
 export async function saveChanged(
   e: Edit, saved: Record<Part, string>, send: Record<Part, (e: Edit) => Promise<unknown>>,
   refused: (why: string, shots: Shots) => void,

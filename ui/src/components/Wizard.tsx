@@ -57,6 +57,10 @@ export const Notice = ({ text, onClose, children }: { text: string; onClose?: ()
   <Alert color="red" icon={<IconAlertCircle />} withCloseButton={!!onClose} closeButtonLabel="Close" onClose={onClose}><Group justify="space-between" gap="xs"><span>{text}</span>{children}</Group></Alert>
 );
 
+/** What a step says went wrong. That the video's file is gone comes first, and stays. */
+export const wrongIn = ({ problem }: Detail, error: string | null, onClose: () => void) =>
+  problem ? <Notice text={problem.text} /> : error && <Notice text={error} onClose={onClose} />;
+
 /** A step that is not open yet. What went wrong stays there until it is tried again: nothing else would say why the step does not open. */
 export const Opening = ({ error, onAgain, children = "Opening…", ...step }: {
   stage: Stage; detail?: Detail; back?: ReactNode; error: string | null; onAgain: () => void; children?: string;

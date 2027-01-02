@@ -25,7 +25,7 @@ import { noFrame } from "../../components/Frame";
 import { useKeys } from "../../components/keys";
 import { Slider } from "../../components/Slider";
 import { Viewer, type Handle, type Now } from "../../components/Viewer";
-import { Notice, Opening, Wizard } from "../../components/Wizard";
+import { Opening, Wizard, wrongIn } from "../../components/Wizard";
 
 /** The film, and the script that its scenes are made by. */
 const filmOf = (slug: string): Promise<[Film, string]> =>
@@ -210,7 +210,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
       title={<>Your scenes <small>{minutes(length(list))}</small></>}
       about="Watch the video, and open a scene to use another take, to start or end it elsewhere, to change its speed, or to leave it out."
       status={again ? again + share : statusOf(look)}
-      notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
+      notice={wrongIn(detail, error, () => setError(null))}
       back={<Button variant="default" disabled={!steps || !!again} onClick={undo}
         leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
       next={<Button size="md" disabled={!!again} onClick={next} rightSection={<IconArrowRight size={18} />}>

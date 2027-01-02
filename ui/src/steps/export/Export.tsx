@@ -14,7 +14,7 @@ import { Copy, Write } from "../../components/Claude";
 import { Fold } from "../../components/Fold";
 import { useKeys } from "../../components/keys";
 import { Viewer, type Handle } from "../../components/Viewer";
-import { HowFar, Notice, Opening, Wizard } from "../../components/Wizard";
+import { HowFar, Opening, Wizard, wrongIn } from "../../components/Wizard";
 
 const MAC = navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints; // only a Mac has a Finder; an iPad calls itself one, and has fingers
 
@@ -34,7 +34,7 @@ export function Export() {
   const back = <Button component="a" variant="default" href={stagePath(slug, detail.single ? "scenes" : "creative")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>;
   if (!film || !jobs) return <Opening stage="export" detail={detail} back={back} error={error} onAgain={open} />;
   return (
-    <Wizard stage="export" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
+    <Wizard stage="export" detail={detail} notice={wrongIn(detail, error, () => setError(null))}
       title="Your finished video"
       about={detail.single ? "Watch it once more. Then make the finished video in 4K." : "Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."}
       back={back}

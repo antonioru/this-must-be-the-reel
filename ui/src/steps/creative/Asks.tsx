@@ -1,9 +1,11 @@
-import { Text } from "@mantine/core";
+import { Button, Group, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
+import { IconSearch } from "@tabler/icons-react";
+import { useState } from "react";
 import { api, type ApiError } from "../../api";
 import type { Ask, CreativeChange, Wanted } from "../../types";
+import { Choose } from "../../components/Choose";
 import { Fold } from "../../components/Fold";
-import { Picture } from "../../components/Picture";
 import { assetOf, homeOf, putIn, wantedOf, type Doc } from "./doc";
 
 /** A list that stays in this browser. */
@@ -58,5 +60,33 @@ export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
         </li>
       ))}</ul>
     </Fold>
+  );
+}
+
+/** A picture (or a sound) that only the user can give: where to look for it, and a place to drop it. */
+function Picture({ search, sound, onFile, onSkip }: {
+  search: string; sound: boolean; onFile: (f: File) => Promise<void>; onSkip: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const take = async (f: File | undefined) => {
+    setOver(false);
+    if (!f) return;
+    setBusy(true);
+    await onFile(f);
+    setBusy(false);
+  };
+  return (
+    <Group gap={6} className={over ? "drop over" : "drop"} onDragOver={e => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); take(e.dataTransfer.files[0]); }}>
+      {!sound && (
+        <Button component="a" variant="light" color="gray" size="xs" target="_blank" rel="noreferrer"
+          href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(search)}`}
+          leftSection={<IconSearch size={15} />}>Find one</Button>
+      )}
+      <Choose size="xs" variant="light" text={busy ? "Adding…" : sound ? "Add the sound" : "Add the picture"}
+        accept={sound ? "audio/*" : "image/*"} disabled={busy} onFile={take} />
+      <Button variant="subtle" color="gray" size="xs" onClick={onSkip}>No thanks</Button>
+    </Group>
   );
 }

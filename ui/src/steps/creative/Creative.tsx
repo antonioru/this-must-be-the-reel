@@ -26,7 +26,7 @@ import { noFrame, Thumb } from "../../components/Frame";
 import { useKeys } from "../../components/keys";
 import { OneOf } from "../../components/OneOf";
 import { Viewer, type Handle } from "../../components/Viewer";
-import { Notice, Opening, Wizard } from "../../components/Wizard";
+import { Notice, Opening, Wizard, wrongIn } from "../../components/Wizard";
 import { Working } from "../../components/Working";
 
 /** The styles that icons can have: what each is called, and this step's wand drawn in it. */
@@ -224,7 +224,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   useEffect(() => { document.getElementById(`idea-${current}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [current]);
 
   return (
-    <Wizard stage="creative" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
+    <Wizard stage="creative" detail={detail} notice={wrongIn(detail, error, () => setError(null))}
       title={here.length === 1 ? "One idea" : here.length ? `${here.length} ideas` : "No ideas yet"}
       about={here.length ? "Tap an idea to see its moment in the video. Keep what you like, and remove the rest." : "Have Claude look for some, or say in the chat what you want to see."}
       status={drawing ? "Updating the preview…" : statusOf(look)}

@@ -84,7 +84,7 @@ export function said(lines: Line[], words: string): { line: number; at: number }
   return want.length ? has.filter((_, i) => want.every((w, k) => has[i + k]?.w === w)).map(({ line, at }) => ({ line, at })) : [];
 }
 
-/** The cards, in the reel's order; those without a time last. `c`: what the server said last, with the check; `d`: as decided since. */
+/** The cards, in the reel's order; those without a time last. `d`: as decided, also since the last `check`. */
 export function cards(d: Doc, check: Check | null): Card[] {
   const on = goesWith(d), live = new Set(inEdit(d).map(x => x.id));
   const shown = new Map([...(check?.overlays ?? []), ...(check?.sounds ?? [])].map(x => [x.key, x]));

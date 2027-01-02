@@ -190,8 +190,10 @@ test("a file that the user gives: an icon comes in with a sound, as the others d
   const entries = (w: Wanted, c = C) => putIn(w, "overlays/tide.svg", open(c)).map(x => "entry" in x && x.entry);
   const icon = { type: "icon", asset: "overlays/tide.svg", words: "the big tide", by: "user" };
   const sound = { overlay: "overlays/tide.svg", nth: 1, by: "user" };
-  // the whoosh comes first, and goes with a text
-  expect(entries(asked("logo"))).toMatchObject([icon, { ...sound, asset: "sfx/ferry-bell.wav" }]);
+  const meow = { key: "m", entry: { ...tone(1, "sfx/meow.wav"), overlay: "overlays/sleepy-cat.gif" } };
+  // the meow comes first and goes with a meme, then the whoosh with a text
+  expect(entries(asked("logo"), { ...C, effects: [meow, ...C.effects] }))
+    .toMatchObject([icon, { ...sound, asset: "sfx/ferry-bell.wav" }]);
   expect(entries(asked("logo"), { ...C, effects: [] })).toMatchObject([icon]);
   expect(entries(asked("meme"))).toMatchObject([{ ...icon, type: "meme" }]);
   const own = { ...asked("meme"), sound: tone(2, "sfx/own.wav") };
