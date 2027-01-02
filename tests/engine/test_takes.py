@@ -798,6 +798,8 @@ def test_pick_says_most() -> None:
         ([*slow, (no_the, 20.0)], no_the),
         # and it stays for one word less than the other one says twice
         ([*back, (no_lazy, 20.0)], no_lazy),
+        # or for one word, where the other one says something between that is in no script
+        ([(whole.replace("dog", "sorry, let me see, dog"), 0.0), (no_lazy, 20.0)], no_lazy),
         # nor does it lose by what it says twice itself
         ([*back, *((text, t + 20) for text, t in slow)], f"{fox[:-5]} over the {whole[35:]}"),
     ):

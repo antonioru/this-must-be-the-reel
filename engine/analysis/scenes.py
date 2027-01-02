@@ -159,23 +159,28 @@ def _pick(a: Analysis, g: TakeGroup, usable: list[SceneTake]) -> str:
     """The automatic pick: the best-ranked of the takes that leave out the least.
 
     What was said goes before a better picture or sound. What a take says twice, as it goes back in
-    itself, counts as left out too, but for as much as the best-ranked take says twice.
+    itself, counts as left out too, but for as much as the best-ranked take says twice. And one
+    word is not worth a slip: more words that are in no script ("sorry, let me see") count as one.
     """
-    said = {
+    heard = {
         c.take: [
-            t.script_token
+            t.script_token if t.op in SAID else None
             for t in a.alignment
-            if t.op in SAID and t.script_token is not None and c.words[0] <= t.word <= c.words[1]
+            if c.words[0] <= t.word <= c.words[1]
         ]
         for c in g.candidates
     }
+    said = {take: [place for place in its if place is not None] for take, its in heard.items()}
     spoken = set().union(*said.values())
     lost = {take: len(skipped(a.script, spoken, set(its))) for take, its in said.items()}
     twice = {take: len(its) - len(set(its)) for take, its in said.items()}
+    slips = {take: its.count(None) for take, its in heard.items()}
     best = min(usable, key=lambda r: r.rank).take
-    return min(
-        usable, key=lambda r: (lost[r.take] + max(0, twice[r.take] - twice[best]), r.rank)
-    ).take
+
+    def cost(take: str) -> int:
+        return lost[take] + max(0, twice[take] - twice[best]) + (slips[take] > slips[best])
+
+    return min(usable, key=lambda r: (cost(r.take), r.rank)).take
 
 
 def _key(x: CutScene | SceneTake) -> tuple[float, ...]:

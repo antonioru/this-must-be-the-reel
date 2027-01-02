@@ -356,7 +356,8 @@ paragraphs, or half a sentence recorded on its own (a take group in `analysis.js
 - The **automatic pick** is the usable take that leaves out the fewest words that another take says, and of several such
   takes the top-ranked: what was said goes before a better picture or sound. A small word by itself ("the") does not
   count, as the recognition drops one now and then. What a take says twice, as it goes back in itself, counts as left out
-  too, but for as much as the top-ranked take says twice.
+  too, but for as much as the top-ranked take says twice. More words that are in no script ("sorry, let me see") than in the
+  top-ranked take count as one word left out.
 
 Every take is cut and framed on its own, so whichever take is picked plays exactly as planned. The
 targets come from three finished reels, the references, which were measured frame by frame and are not in
