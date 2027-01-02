@@ -73,7 +73,7 @@ from shared import (
 )
 from shared.library import SOUND_TYPES
 
-from . import brief, check, news_article, web_search
+from . import brief, check, make_assets, news_article, web_search
 
 log = logging.getLogger(__name__)
 
@@ -102,7 +102,10 @@ tool but Read, Write and Edit unless an answer names it: the owner would be aske
 may, about something that they cannot judge. You need none: the brief has the second of every \
 word and the room above the head, and what does not fit, the check at the end tells you. The \
 owner waits at the page, so go straight on. The requests are:
-{making}
+{search}
+{draw}
+{scene}
+{sound}
 - {{"do": "done", "summary": "…"}} when all is written: it is checked then, and comes into the \
 reel. summary: what the skill's section "When you are done" asks for.
 {news}
@@ -561,7 +564,10 @@ def _begin(s: Path, reel: Reel, icons: IconStyle) -> str:
         at=s,
         desk=s.parent,
         run=s.name,
-        making=web_search.MAKING,
+        search=web_search.SEARCH_REQUESTS,
+        draw=make_assets.DRAW_REQUEST,
+        scene=make_assets.SCENE_REQUEST,
+        sound=make_assets.SOUND_REQUEST,
         news=news,
         style=STYLE.format(icons=icons) if icons != "hand" else "",
     )

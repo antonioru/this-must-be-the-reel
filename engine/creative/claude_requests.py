@@ -33,6 +33,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from pydantic import ValidationError
 
 from shared import About, Reel, desk_dir
 
@@ -181,6 +182,13 @@ def _look(
     return {"text": f"{SCENES if step == 'scenes' else CREATIVE}\n{text}" if rules else text}
 
 
+def _why(e: Exception) -> str:
+    """What went wrong, for Claude to read."""
+    if isinstance(e, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:6])
+    return str(e) or type(e).__name__
+
+
 def _change(
     reel: Reel,
     library: Path,
@@ -208,9 +216,7 @@ def _change(
             if x["do"] == "add" and "sound" in x:
                 done.append({"do": "add", "entry": x.pop("sound")})
         except (ValueError, KeyError, TypeError) as e:
-            wrong.append(
-                f"- {json.dumps(c, ensure_ascii=False)[:600]}\n  {web_search.why(e)[:400]}"
-            )
+            wrong.append(f"- {json.dumps(c, ensure_ascii=False)[:600]}\n  {_why(e)[:400]}")
     if wrong:
         return {
             "wrong": True,
@@ -319,5 +325,5 @@ def answers(reel: Reel, library: Path, asked: list[dict], work: Path | None = No
             log.info(
                 "%s", e, exc_info=not isinstance(e, (ValueError, TypeError, KeyError, OSError))
             )
-            out.append({"wrong": True, "text": f"That did not work: {web_search.why(e)}"[:800]})
+            out.append({"wrong": True, "text": f"That did not work: {_why(e)}"[:800]})
     return out
