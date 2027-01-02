@@ -7,7 +7,8 @@ import { firstStage, go, opens, stagePath, useRoute } from "./route";
 import { Creative } from "./steps/creative/Creative";
 import { Export } from "./steps/export/Export";
 import { Scenes } from "./steps/scenes/Scenes";
-import { Analysis, Upload } from "./steps/upload/Upload";
+import { Analysis } from "./steps/upload/Analysis";
+import { Upload } from "./steps/upload/Upload";
 import type { Detail, Stage } from "./types";
 import { Opening } from "./components/Wizard";
 
