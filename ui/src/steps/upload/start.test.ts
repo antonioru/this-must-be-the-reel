@@ -34,7 +34,8 @@ test('a script\'s text', () => {
 })
 
 test('what the analysis left out of its script, and one of it put back', () => {
-  const made = plain(script as Script), [one, ...more] = remarksIn(made)
+  const made = plain(script as Script)
+  const [one, ...more] = remarksIn(made)
   expect([one.at, one.text, more]).toEqual(['2:56', 'Okay, once more.', []])
   expect(putBack(made, one)).toContain('a single clock.\n\nOkay, once more.\n\nThey look')
   // in any other brackets, the user asks for a picture

@@ -11,27 +11,44 @@ export const called = (language: string) => names.of(language)!
 const beta = (language: string) => language !== 'en'
 
 export const remember = (language: string) => {
-  try { localStorage.setItem('language', language) }
+  try {
+    localStorage.setItem('language', language)
+  }
   catch { /* until the page closes */ }
 }
+
 const remembered = () => {
-  try { return localStorage.getItem('language') ?? 'en' }
-  catch { return 'en' }
+  try {
+    return localStorage.getItem('language') ?? 'en'
+  }
+  catch {
+    return 'en'
+  }
 }
 
 /** The languages, and whether the tool that understands each is on this computer. */
 export function useLanguages(): Projects['languages'] {
-  const { running } = useJobsNow(), [languages, set] = useState<Projects['languages']>({})
-  useEffect(() => { api.projects().then(p => set(p.languages), () => {}) }, [running?.kind]) // a download can have ended
+  const { running } = useJobsNow()
+  const [languages, set] = useState<Projects['languages']>({})
+
+  useEffect(() => {
+    api.projects().then(p => set(p.languages), () => {})
+  }, [running?.kind]) // a download can have ended
+
   return languages
 }
 
-export const Languages = ({ value, all, onChange }: { value: string, all: Projects['languages'], onChange: (language: string) => void }) => (
+export const Languages = ({ value, all, onChange }: {
+  value: string
+  all: Projects['languages']
+  onChange: (language: string) => void
+}) => (
   <NativeSelect
     label="You speak"
     value={value}
     onChange={e => onChange(e.target.value)}
-    data={[...new Set(['en', value, ...Object.keys(all)])].sort((a, b) => +(b === 'en') - +(a === 'en') || called(a).localeCompare(called(b)))
+    data={[...new Set(['en', value, ...Object.keys(all)])]
+      .sort((a, b) => +(b === 'en') - +(a === 'en') || called(a).localeCompare(called(b)))
       .map(l => ({ value: l, label: `${called(l)}${beta(l) ? ' (beta)' : ''}` }))}
   />
 )
@@ -54,17 +71,35 @@ export const Download = ({ language, onYes, onNo }: { language: string | null, o
   </Modal>
 )
 
-/** What is spoken in the new video: English, or what was chosen last. A language whose tool is not on this computer yet is chosen once its download is agreed to. */
+/** What is spoken in the new video: English, or what was chosen last. A language whose tool is not on this computer yet is chosen once
+ *  its download is agreed to. */
 export function useLanguage(onError: (text: string) => void) {
-  const { running, job, refresh } = useJobsNow(), getting = running?.kind === 'models' && job?.options.language !== 'en' ? job : null, was = useRef(false)
-  const all = useLanguages(), [language, setLanguage] = useState(remembered), [asking, setAsking] = useState<string | null>(null)
-  const set = (l: string) => { setAsking(null); setLanguage(l); remember(l) }
+  const { running, job, refresh } = useJobsNow()
+  const getting = running?.kind === 'models' && job?.options.language !== 'en' ? job : null
+  const was = useRef(false)
+  const all = useLanguages()
+  const [language, setLanguage] = useState(remembered)
+  const [asking, setAsking] = useState<string | null>(null)
+
+  const set = (l: string) => {
+    setAsking(null)
+    setLanguage(l)
+    remember(l)
+  }
+
   useEffect(() => { // a download that failed is told here, while no video is open that needs it
-    if (was.current && !running) api.models().then((j) => { if (j.state === 'failed') onError(failure(j)) }, () => {})
+    if (was.current && !running) {
+      api.models().then((j) => {
+        if (j.state === 'failed') onError(failure(j))
+      }, () => {})
+    }
     was.current = running?.kind === 'models'
   }, [running])
+
   return {
-    language, here: !!all[language], agreed: language === 'en' || !!all[language] || !!getting,
+    language,
+    here: !!all[language],
+    agreed: language === 'en' || !!all[language] || !!getting,
     list: (
       <Card>
         <Languages value={language} all={all} onChange={l => (l === 'en' || all[l] || getting ? set(l) : setAsking(l))} />
@@ -72,15 +107,34 @@ export function useLanguage(onError: (text: string) => void) {
           ? (
               <Stack gap="xs" mt="sm" align="start">
                 <HowFar share={where(getting).share} label="Downloading" />
-                <Text size="sm" c="dimmed">{`Downloading what understands ${called(language)}, ${Math.round(where(getting).share * 100)}%. You can go on meanwhile.`}</Text>
-                <Button variant="light" color="gray" size="xs" onClick={() => api.stopModels().then(refresh, e => onError(e.message))}>Stop</Button>
+                <Text size="sm" c="dimmed">
+                  {`Downloading what understands ${called(language)}, ${Math.round(where(getting).share * 100)}%. You can go on meanwhile.`}
+                </Text>
+                <Button
+                  variant="light"
+                  color="gray"
+                  size="xs"
+                  onClick={() => api.stopModels().then(refresh, e => onError(e.message))}
+                >
+                  Stop
+                </Button>
               </Stack>
             )
-          : beta(language) && <Text size="sm" c="dimmed" mt="xs">{`Nobody has tried ${called(language)} with a real video yet, so look over the captions before you post.`}</Text>}
+          : beta(language) && (
+            <Text size="sm" c="dimmed" mt="xs">
+              {`Nobody has tried ${called(language)} with a real video yet, so look over the captions before you post.`}
+            </Text>
+          )}
         <Download
           language={asking}
           onNo={() => setAsking(null)}
-          onYes={() => { const l = asking!; set(l); api.startModels(l).then(refresh, (e: ApiError) => { if (e.code !== 'busy') onError(e.message) }) }}
+          onYes={() => {
+            const l = asking!
+            set(l)
+            api.startModels(l).then(refresh, (e: ApiError) => {
+              if (e.code !== 'busy') onError(e.message)
+            })
+          }}
         />
       </Card>
     )

@@ -16,20 +16,25 @@ export function useAsks(slug: string, ran: Ask[] = []) {
   const [wants, setWants] = useLocalStorage<Wanted[]>({ key: `wants:${slug}`, ...KEPT })
   const [given, setGiven] = useLocalStorage<string[]>({ key: `given:${slug}`, ...KEPT })
   const list = [...wants, ...ran.filter(a => a.kind !== 'clip' && !given.includes(a.name)).map(wantedOf)]
+
   const add = (more: Wanted[]) => {
     if (more.length) setWants(old => [...old.filter(w => !more.some(m => m.name === w.name)), ...more])
   }
+
   const settle = (w: Wanted) => { // of the lists as they are then: two files can be on their way at once
     if (wants.includes(w)) setWants(old => old.filter(x => x.name !== w.name))
     else setGiven(old => [...old, w.name])
   }
+
   return { list, now: wants.length > 0, add, settle }
 }
 
 /** Shows them, and puts what the user gives into the edit with `make`. `ideas`: what is in it once the file is there.
  *  `onSay`: what went wrong, or where the file is. */
 export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
-  asks: ReturnType<typeof useAsks>; ideas: () => Doc; make: (changes: CreativeChange[]) => Promise<string | null>
+  asks: ReturnType<typeof useAsks>
+  ideas: () => Doc
+  make: (changes: CreativeChange[]) => Promise<string | null>
   onSay: (text: string) => void
 }) {
   const give = async (w: Wanted, f: File) => {
@@ -45,6 +50,7 @@ export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
       onSay((e as ApiError).message)
     }
   }
+
   if (!list.length) return null
   const quoted = (words: string) => (words === words.toUpperCase() ? words.toLowerCase() : words)
   return (
@@ -72,10 +78,14 @@ export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
 
 /** A picture (or a sound) that only the user can give: where to look for it, and a place to drop it. */
 function Picture({ search, sound, onFile, onSkip }: {
-  search: string; sound: boolean; onFile: (f: File) => Promise<void>; onSkip: () => void
+  search: string
+  sound: boolean
+  onFile: (f: File) => Promise<void>
+  onSkip: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
+
   const take = async (f: File | undefined) => {
     setOver(false)
     if (!f) return
@@ -83,13 +93,20 @@ function Picture({ search, sound, onFile, onSkip }: {
     await onFile(f)
     setBusy(false)
   }
+
   return (
     <Group
       gap={6}
       className={over ? 'drop over' : 'drop'}
-      onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
       onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files[0]) }}
+      onDrop={(e) => {
+        e.preventDefault()
+        take(e.dataTransfer.files[0])
+      }}
     >
       {!sound && (
         <Button

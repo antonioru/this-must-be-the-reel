@@ -20,6 +20,7 @@ export const Frame = ({ picture, children }: { picture: ReactNode, children?: Re
     {children}
   </section>
 )
+
 /** The video as it was filmed. */
 export const Thumb = ({ slug }: { slug: string }) => <Frame picture={<img src={at(slug, 'thumb.jpg')} alt="" onError={noFrame} />} />
 
@@ -28,7 +29,20 @@ export function Under({ children }: { children?: ReactNode }) {
   const detail = useContext(ReelContext)?.detail // none: the page that has them all
   return (detail || children) && (
     <p className="time">
-      {detail && <Button className="mine" component="a" href="/" onClick={follow} title={detail.name} variant="subtle" size="compact-sm" leftSection={<IconLayoutGrid size={16} />}>Your videos</Button>}
+      {detail && (
+        <Button
+          className="mine"
+          component="a"
+          href="/"
+          onClick={follow}
+          title={detail.name}
+          variant="subtle"
+          size="compact-sm"
+          leftSection={<IconLayoutGrid size={16} />}
+        >
+          Your videos
+        </Button>
+      )}
       {children}
     </p>
   )

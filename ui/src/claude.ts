@@ -15,15 +15,30 @@ type Hands = {
   open?: () => void // without `make`: what the step shows before there is something to change goes
   reload?: () => unknown // something that it shows is new on the disk
 }
+
 let hands: { current: Hands } | null = null
+
 export function useHands(mine: Hands): void {
   const now = useRef(mine)
-  useLayoutEffect(() => { now.current = mine })
-  useEffect(() => { hands = now; return () => { if (hands === now) hands = null } }, [])
+
+  useLayoutEffect(() => {
+    now.current = mine
+  })
+
+  useEffect(() => {
+    hands = now
+    return () => {
+      if (hands === now) hands = null
+    }
+  }, [])
 }
 
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
-const where = () => { const r = parse(location.pathname); return r.at === 'reel' ? { reel: r.slug, stage: r.stage } : { reel: null, stage: 'analysis' as const } }
+
+const where = () => {
+  const r = parse(location.pathname)
+  return r.at === 'reel' ? { reel: r.slug, stage: r.stage } : { reel: null, stage: 'analysis' as const }
+}
 
 async function make({ reel, stage, changes }: Extract<Told, { do: 'make' }>): Promise<string | null> {
   if (where().reel !== reel) return 'The page does not show that video any more, so nothing was changed.'
@@ -36,6 +51,7 @@ async function make({ reel, stage, changes }: Extract<Told, { do: 'make' }>): Pr
   }
   return 'That step takes no changes now, so nothing was changed.'
 }
+
 async function act(told: Told): Promise<Said> {
   let wrong: string | null = null
   try {
@@ -55,8 +71,16 @@ async function act(told: Told): Promise<Said> {
 /** For as long as the page is open. Of several, the one that the user used last is meant. */
 export async function listen(): Promise<void> {
   const page = Math.random().toString(36).slice(2)
-  let used = Date.now(), asked = 0, said: Said | null = null, asking: AbortController | null = null
-  const touched = () => { used = Date.now(); if (used - asked > 5000) asking?.abort() } // asks again, and so says that it is this one
+  let used = Date.now()
+  let asked = 0
+  let said: Said | null = null
+  let asking: AbortController | null = null
+
+  const touched = () => {
+    used = Date.now()
+    if (used - asked > 5000) asking?.abort() // asks again, and so says that it is this one
+  }
+
   addEventListener('focus', touched)
   addEventListener('pointerdown', touched, true)
   for (;;) {

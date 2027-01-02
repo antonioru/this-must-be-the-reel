@@ -9,7 +9,8 @@ const { Opening, Wizard } = await import('./Wizard')
 const html = (page: ReactNode) => renderToStaticMarkup(<MantineProvider>{page}</MantineProvider>)
 
 test('a screen reader has a name for each step, also in one hand, where only the signs of the others show', () => {
-  expect([...html(<Wizard stage="scenes" />).matchAll(/<button[^>]*? aria-(label|current)="(\w+)"/g)].map(([, , name]) => name)).toEqual(['Upload', 'step', 'Creative', 'Export'])
+  expect([...html(<Wizard stage="scenes" />).matchAll(/<button[^>]*? aria-(label|current)="(\w+)"/g)].map(([, , name]) => name))
+    .toEqual(['Upload', 'step', 'Creative', 'Export'])
 })
 
 // In Creative and Export the message could be closed, and then "Opening…" stayed for ever

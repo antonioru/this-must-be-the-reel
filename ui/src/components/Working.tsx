@@ -8,9 +8,15 @@ import { HowFar } from './Wizard'
 /** Something that takes minutes, told step by step. `job` null: it has not been seen at work yet. `now`: what it is at,
  *  or waits for. */
 export function Working({ kind = 'analyze', job, label, usually, now, onStop }: {
-  kind?: Kind; job: Job | null; label: string; usually: string; now?: ReactNode; onStop: () => void
+  kind?: Kind
+  job: Job | null
+  label: string
+  usually: string
+  now?: ReactNode
+  onStop: () => void
 }) {
-  const steps = job ? stepsOf(job) : STEPS[kind] ?? [], on = job?.state === 'running'
+  const steps = job ? stepsOf(job) : STEPS[kind] ?? []
+  const on = job?.state === 'running'
   const { step, share } = on ? where(job) : { step: 0, share: 0 }
   return (
     <Card>

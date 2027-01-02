@@ -4,8 +4,10 @@ import { Accordion, Alert, Card, createTheme, Drawer, Modal, rem, type CSSVariab
 // says why; look.test.ts checks that it can be read. The components are Mantine's, and take their colours and sizes from here. What
 // stands where, and the preview, are in styles.css.
 
-const overlay = { backgroundOpacity: 0.3, color: '#252a34' }, appears = { transition: 'fade', duration: 100 } as const // nothing slides or pops
-const title = { title: { fontSize: 'var(--mantine-h2-font-size)', fontWeight: 700 } }, cross = { 'aria-label': 'Close' } // for a screen reader: the library gives it no name
+const overlay = { backgroundOpacity: 0.3, color: '#252a34' }
+const appears = { transition: 'fade', duration: 100 } as const // nothing slides or pops
+const title = { title: { fontSize: 'var(--mantine-h2-font-size)', fontWeight: 700 } }
+const cross = { 'aria-label': 'Close' } // for a screen reader: the library gives it no name
 
 export const theme = createTheme({
   primaryColor: 'blue',
@@ -18,14 +20,35 @@ export const theme = createTheme({
   fontSizes: { xs: rem(13), sm: rem(14), md: rem(15), lg: rem(17) },
   radius: { lg: rem(12) },
   shadows: { xl: 'none' }, // the one under a dialog
-  headings: { textWrap: 'balance', sizes: { h1: { fontSize: rem(26), lineHeight: '1.25' }, h2: { fontSize: rem(17), lineHeight: '1.4' }, h3: { fontSize: rem(15), lineHeight: '1.5' } } },
+  headings: {
+    textWrap: 'balance',
+    sizes: {
+      h1: { fontSize: rem(26), lineHeight: '1.25' },
+      h2: { fontSize: rem(17), lineHeight: '1.4' },
+      h3: { fontSize: rem(15), lineHeight: '1.5' }
+    }
+  },
   respectReducedMotion: true,
   components: {
-    Accordion: Accordion.extend({ defaultProps: { variant: 'separated', radius: 'lg', transitionDuration: 0 } }), // 0: what opens is measured at once, to bring it into view
+    // 0: what opens is measured at once, to bring it into view
+    Accordion: Accordion.extend({ defaultProps: { variant: 'separated', radius: 'lg', transitionDuration: 0 } }),
     Alert: Alert.extend({ defaultProps: { radius: 'lg' } }),
     Card: Card.extend({ defaultProps: { radius: 'lg' } }),
-    Drawer: Drawer.extend({ defaultProps: { padding: 'lg', overlayProps: overlay, transitionProps: appears, closeButtonProps: cross }, styles: title }),
-    Modal: Modal.extend({ defaultProps: { padding: 'lg', radius: 'lg', centered: true, overlayProps: overlay, transitionProps: appears, closeButtonProps: cross }, styles: title })
+    Drawer: Drawer.extend({
+      defaultProps: { padding: 'lg', overlayProps: overlay, transitionProps: appears, closeButtonProps: cross },
+      styles: title
+    }),
+    Modal: Modal.extend({
+      defaultProps: {
+        padding: 'lg',
+        radius: 'lg',
+        centered: true,
+        overlayProps: overlay,
+        transitionProps: appears,
+        closeButtonProps: cross
+      },
+      styles: title
+    })
   }
 })
 

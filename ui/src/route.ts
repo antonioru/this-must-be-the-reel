@@ -10,6 +10,7 @@ export function parse(path: string): Route {
   const [, slug, stage] = /^\/p\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/([a-z]+))?\/?$/.exec(path) ?? []
   return slug ? { at: 'reel', slug, stage: STAGES.find(s => s === stage) ?? null } : { at: 'home' }
 }
+
 export const stagePath = (slug: string, stage: Stage) => `/p/${slug}/${stage}`
 
 /** The step a video opens at: the first one that is not behind the user. The scenes are, once they are saved; Creative once it has run. */
@@ -18,29 +19,46 @@ export function firstStage({ stages, summary }: Pick<Detail, 'stages' | 'summary
   if (stages.scenes !== 'done') return 'scenes'
   return stages.creative === 'done' || stages.export === 'done' ? 'export' : 'creative'
 }
+
 /** Whether a step can be opened now. */
 export const opens = ({ stages, summary }: Pick<Detail, 'stages' | 'summary'>, s: Stage): boolean =>
   s === 'analysis' || (!!summary && stages[s] !== 'blocked')
 
 // ---------- history ----------
 
-let here = location.pathname, guard: ((leave: () => void) => void) | null = null
+let here = location.pathname
+let guard: ((leave: () => void) => void) | null = null
 const listeners = new Set<() => void>()
-const show = (path: string) => { here = path; listeners.forEach(f => f()) }
+
+const show = (path: string) => {
+  here = path
+  listeners.forEach(f => f())
+}
 
 /** Whoever has unsaved changes is asked before the page goes elsewhere, and calls `leave` if it may. One at a time; null: nobody. */
-export function setGuard(ask: typeof guard): void { guard = ask }
+export function setGuard(ask: typeof guard): void {
+  guard = ask
+}
 
 export function go(path: string, { replace = false } = {}): void {
   if (path === here) return
-  const leave = () => { history[replace ? 'replaceState' : 'pushState'](null, '', path); show(path) }
+
+  const leave = () => {
+    history[replace ? 'replaceState' : 'pushState'](null, '', path)
+    show(path)
+  }
+
   guard ? guard(leave) : leave()
 }
+
 addEventListener('popstate', () => {
   const to = location.pathname
   if (!guard || to === here) return show(to)
   history.pushState(null, '', here) // ponytail: back on the page that asks, which forgets what "forward" was
-  guard(() => { history.pushState(null, '', to); show(to) })
+  guard(() => {
+    history.pushState(null, '', to)
+    show(to)
+  })
 })
 
 export const useRoute = (): Route => parse(useSyncExternalStore(f => (listeners.add(f), () => listeners.delete(f)), () => here))

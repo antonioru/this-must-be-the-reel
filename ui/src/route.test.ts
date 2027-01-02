@@ -2,11 +2,25 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import project from '../../tests/server/fixtures/api/project.json'
 import type { StageState } from './types'
 
-const location = { pathname: '/' }, on: Record<string, () => void> = {}
-const history = { pushState: (_: unknown, __: string, p: string) => { location.pathname = p }, replaceState: (_: unknown, __: string, p: string) => { location.pathname = p } }
+const location = { pathname: '/' }
+const on: Record<string, () => void> = {}
+
+const history = {
+  pushState: (_: unknown, __: string, p: string) => {
+    location.pathname = p
+  },
+  replaceState: (_: unknown, __: string, p: string) => {
+    location.pathname = p
+  }
+}
+
 vi.stubGlobal('location', location)
 vi.stubGlobal('history', history)
-vi.stubGlobal('addEventListener', (name: string, f: () => void) => { on[name] = f })
+
+vi.stubGlobal('addEventListener', (name: string, f: () => void) => {
+  on[name] = f
+})
+
 const { firstStage, go, opens, parse, setGuard } = await import('./route')
 beforeEach(() => setGuard(null))
 
@@ -15,12 +29,17 @@ test('addresses', () => {
   expect(parse('/p/harbour-walk')).toEqual({ at: 'reel', slug: 'harbour-walk', stage: null })
   expect(parse('/p/edit/scenes')).toEqual({ at: 'reel', slug: 'edit', stage: 'scenes' })
   expect(parse('/p/a/render')).toEqual({ at: 'reel', slug: 'a', stage: null })
-  for (const p of ['/p/', '/p/Harbour', '/p/a--b', '/p/..', '/p/a/scenes/more', '/elsewhere', '/new']) expect(parse(p), p).toEqual({ at: 'home' })
+  for (const p of ['/p/', '/p/Harbour', '/p/a--b', '/p/..', '/p/a/scenes/more', '/elsewhere', '/new']) {
+    expect(parse(p), p).toEqual({ at: 'home' })
+  }
 })
 
 test('a video opens at the first step that is not behind the user', () => {
-  const as = (analysis: StageState, scenes: StageState, creative: StageState, exported: StageState, more = {}) => (
-    { summary: project.summary, stages: { analysis, scenes, creative, export: exported }, ...more })
+  const as = (analysis: StageState, scenes: StageState, creative: StageState, exported: StageState, more = {}) => ({
+    summary: project.summary,
+    stages: { analysis, scenes, creative, export: exported },
+    ...more
+  })
   const none = { summary: null }
   expect(firstStage(as('ready', 'blocked', 'blocked', 'blocked', none))).toBe('analysis')
   expect(firstStage(as('running', 'done', 'done', 'done'))).toBe('analysis')
@@ -34,7 +53,9 @@ test('a video opens at the first step that is not behind the user', () => {
 test('unsaved changes are asked about, going away and going back', () => {
   go('/p/edit/scenes')
   let leave = null as (() => void) | null
-  setGuard((f) => { leave = f })
+  setGuard((f) => {
+    leave = f
+  })
   go('/')
   expect(location.pathname).toBe('/p/edit/scenes')
   leave!()

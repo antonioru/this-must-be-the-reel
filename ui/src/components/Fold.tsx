@@ -4,7 +4,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 /** What few need, behind its name. `open`: it opens by itself once there is something in it that matters. */
 export function Fold({ title, note, open = false, children }: { title: ReactNode, note?: string, open?: boolean, children: ReactNode }) {
   const [value, setValue] = useState<string | null>(null)
-  useEffect(() => { if (open) setValue('it') }, [open])
+
+  useEffect(() => {
+    if (open) setValue('it')
+  }, [open])
+
   return (
     <Accordion value={value} onChange={setValue}>
       <Accordion.Item value="it">

@@ -4,16 +4,23 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { JobsContext, type JobsNow } from '../../jobs'
 import { useNews } from './News'
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 test('the links: each save goes by what the one before it came to', async () => {
-  let kept = ['https://a.com/'], news!: ReturnType<typeof useNews>
+  let kept = ['https://a.com/']
+  let news!: ReturnType<typeof useNews>
   vi.stubGlobal('fetch', async (_: string, { method, body }: { method: string, body: string }) => {
     const sent = method === 'PUT' ? (JSON.parse(body).links as { url: string }[]).map(l => l.url) : kept
     await new Promise(r => setTimeout(r, 5))
     if (sent.includes('https://no.com/')) return Response.json({ error: 'No.', code: 'invalid' }, { status: 400 })
     return Response.json({ links: (kept = sent).map(url => ({ url, why: null })) })
   })
-  const Page = () => { news = useNews('a-reel'); return null }
+  const Page = () => {
+    news = useNews('a-reel')
+    return null
+  }
   const value = { asked: [], refresh() {} } as unknown as JobsNow
   renderToStaticMarkup(createElement(JobsContext.Provider, { value }, createElement(Page)))
   const add = (url: string) => news.save(urls => [...urls, url])

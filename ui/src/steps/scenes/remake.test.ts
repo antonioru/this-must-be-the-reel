@@ -10,26 +10,34 @@ vi.stubGlobal('addEventListener', () => {})
 vi.stubGlobal('setTimeout', (f: () => void) => f()) // no pause before it asks again
 const { remake } = await import('./remake')
 
-const HEARD = 'The tied comes in.\n', RIGHT = 'The tide comes in.\n'
+const HEARD = 'The tied comes in.\n'
+const RIGHT = 'The tide comes in.\n'
 /** The server, as far as this asks it. `made`: the script that its scenes are made by. `ends`: how an analysis does.
  *  `silent`: what gets no answer. */
-let server: { script: string, made: string, job: Job, ends: Partial<Job>, silent: string }, did: string[]
+let server: { script: string, made: string, job: Job, ends: Partial<Job>, silent: string }
+let did: string[]
+
 const asked = async (what: string, does: () => void) => {
   if (server.silent === what) throw new ApiError(0, { code: 'offline', error: 'No answer.' })
   did.push(what)
   does()
 }
+
 beforeEach(() => {
   const job = { ...(jobsFile as unknown as Jobs).jobs.analyze, state: 'done', error: null } as Job
   server = { script: `<!-- By the analysis. -->\n${HEARD}`, made: HEARD, job, ends: { state: 'done' }, silent: '' }
   did = []
   vi.spyOn(api, 'script').mockImplementation(async () => ({ source: 'generated', text: server.script }))
   vi.spyOn(api, 'saveScript').mockImplementation(async (_, text) => {
-    await asked(text === HEARD ? 'the old script' : 'the new script', () => { server.script = text })
+    await asked(text === HEARD ? 'the old script' : 'the new script', () => {
+      server.script = text
+    })
     return { source: 'given', text }
   })
   vi.spyOn(api, 'start').mockImplementation(async () => {
-    await asked('start', () => { server.job = { ...job, state: 'running' } })
+    await asked('start', () => {
+      server.job = { ...job, state: 'running' }
+    })
     return server.job
   })
   vi.spyOn(api, 'jobs').mockImplementation(async () => {
@@ -45,6 +53,7 @@ beforeEach(() => {
   })
   for (const part of ['cut', 'color', 'sound', 'shots'] as const) vi.spyOn(api, part).mockResolvedValue(null as never)
 })
+
 const correct = (wrong = 'tied') =>
   remake('tide', HEARD, text => text.replace(wrong, 'tide'), () => { did.push('look at the jobs') })
 

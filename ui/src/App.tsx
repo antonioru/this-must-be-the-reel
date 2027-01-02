@@ -16,12 +16,19 @@ const SCREENS: Record<Stage, ComponentType> = { analysis: Analysis, scenes: Scen
 
 export function App() {
   const route = useRoute()
-  return <JobsContext value={useJobs(route.at === 'reel' ? route.slug : null)}>{route.at === 'reel' ? <Open key={route.slug} slug={route.slug} stage={route.stage} /> : <Upload />}</JobsContext>
+  return (
+    <JobsContext value={useJobs(route.at === 'reel' ? route.slug : null)}>
+      {route.at === 'reel' ? <Open key={route.slug} slug={route.slug} stage={route.stage} /> : <Upload />}
+    </JobsContext>
+  )
 }
 
 /** One video: what every step needs of it, then the step. One that is not open yet leads to the one that is. */
 function Open({ slug, stage }: { slug: string, stage: Stage | null }) {
-  const [detail, setDetail] = useState<Detail | null>(null), [error, setError] = useState<string | null>(null), { running, error: offline } = useJobsNow()
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { running, error: offline } = useJobsNow()
+
   const reload = useCallback(async () => {
     try {
       setDetail(await api.project(slug))
@@ -31,9 +38,17 @@ function Open({ slug, stage }: { slug: string, stage: Stage | null }) {
       setError((e as ApiError).message)
     }
   }, [slug])
-  useEffect(() => { reload() }, [reload, running?.kind, running?.started]) // a job's start and its end move the steps
+
+  useEffect(() => {
+    reload()
+  }, [reload, running?.kind, running?.started]) // a job's start and its end move the steps
+
   const at = detail && (stage && opens(detail, stage) ? stage : firstStage(detail))
-  useEffect(() => { if (at && at !== stage) go(stagePath(slug, at), { replace: true }) }, [slug, stage, at])
+
+  useEffect(() => {
+    if (at && at !== stage) go(stagePath(slug, at), { replace: true })
+  }, [slug, stage, at])
+
   if (!detail || !at) return <Opening stage={stage ?? 'analysis'} error={error} onAgain={reload} />
   const Screen = SCREENS[at]
   return (

@@ -2,17 +2,38 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Edits as Edit, Look } from './saving'
 
 // what the browser would tell the page, and where the page went
-const on: Record<string, (e: unknown) => void> = {}, went: string[] = []
+const on: Record<string, (e: unknown) => void> = {}
+const went: string[] = []
 vi.stubGlobal('location', { pathname: '/' })
-vi.stubGlobal('history', { pushState: (_: unknown, _title: string, path: string) => { went.push(path) } })
-vi.stubGlobal('addEventListener', (name: string, f: () => void) => { on[name] = f })
-vi.stubGlobal('removeEventListener', (name: string) => { delete on[name] })
-const { go } = await import('./route'), { Edits, Queue, statusOf } = await import('./saving')
 
-beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+vi.stubGlobal('history', {
+  pushState: (_: unknown, _title: string, path: string) => {
+    went.push(path)
+  }
+})
+
+vi.stubGlobal('addEventListener', (name: string, f: () => void) => {
+  on[name] = f
+})
+
+vi.stubGlobal('removeEventListener', (name: string) => {
+  delete on[name]
+})
+
+const { go } = await import('./route')
+const { Edits, Queue, statusOf } = await import('./saving')
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 test('the queue: a second after the last change, never two at once', async () => {
-  const sent: ((ok: boolean) => void)[] = [], q = new Queue(() => new Promise(done => sent.push(done)), 1000)
+  const sent: ((ok: boolean) => void)[] = []
+  const q = new Queue(() => new Promise(done => sent.push(done)), 1000)
   const settle = () => vi.advanceTimersByTimeAsync(0)
   q.put()
   await vi.advanceTimersByTimeAsync(900)
@@ -32,7 +53,9 @@ test('the queue: a second after the last change, never two at once', async () =>
   expect([q.waiting, q.busy]).toEqual([false, false])
 
   q.put()
-  const left = q.flush(), twice = q.flush() // leaving: at once
+  // leaving: at once
+  const left = q.flush()
+  const twice = q.flush()
   await settle()
   sent[2](false)
   await settle()
@@ -51,13 +74,18 @@ test('the queue: a second after the last change, never two at once', async () =>
 function open(save: (e: Edit<number>) => unknown) {
   const first: Look<number> = { now: 0, steps: 0, saving: false, error: null }
   let look = first
-  const e: Edit<number> = new Edits(first, async () => save(e), 200, (l) => { look = l })
+  const e: Edit<number> = new Edits(first, async () => save(e), 200, (l) => {
+    look = l
+  })
   return { e, drawn: () => [look.now, look.steps, statusOf(look), look.error] }
 }
-const later = () => vi.advanceTimersByTimeAsync(200), settle = () => vi.advanceTimersByTimeAsync(0)
+
+const later = () => vi.advanceTimersByTimeAsync(200)
+const settle = () => vi.advanceTimersByTimeAsync(0)
 
 test('what the user changes is saved by itself, and taken back in steps', async () => {
-  const sent: number[] = [], { e, drawn } = open(() => sent.push(e.now))
+  const sent: number[] = []
+  const { e, drawn } = open(() => sent.push(e.now))
   e.undo() // there is nothing to take back
   await later()
   expect([sent, drawn()]).toEqual([[], [0, 0, '', null]])
@@ -98,7 +126,8 @@ test('what the server made of it is not taken back, and what was before it only 
 
 test('what cannot be saved stays on the page, and goes with the next change', async () => {
   let wrong = true
-  const sent: number[] = [], { e, drawn } = open(() => {
+  const sent: number[] = []
+  const { e, drawn } = open(() => {
     sent.push(e.now)
     if (wrong) throw new Error('No connection.')
   })
@@ -117,7 +146,8 @@ test('what cannot be saved stays on the page, and goes with the next change', as
 })
 
 test('it is saving for as long as something waits', async () => {
-  const answers: (() => void)[] = [], { e, drawn } = open(() => new Promise<void>(done => answers.push(done)))
+  const answers: (() => void)[] = []
+  const { e, drawn } = open(() => new Promise<void>(done => answers.push(done)))
   e.change(1)
   await later()
   e.change(2) // while the first is on its way
@@ -144,8 +174,12 @@ test('Claude hears when its change is saved, or why it was not taken', async () 
 })
 
 test('nobody leaves with something unsaved, and what cannot be saved holds them once', async () => {
-  let answer = () => {}, lost = (_why: Error) => {}
-  const { e } = open(() => new Promise<void>((done, fail) => { answer = done; lost = fail }))
+  let answer = () => {}
+  let lost = (_why: Error) => {}
+  const { e } = open(() => new Promise<void>((done, fail) => {
+    answer = done
+    lost = fail
+  }))
   const asks = () => { // whether the browser asks before it closes the page
     const preventDefault = vi.fn()
     on.beforeunload({ preventDefault })

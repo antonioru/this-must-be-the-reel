@@ -24,8 +24,14 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   const raw = body instanceof Blob
   try {
     r = await fetch(path, {
-      method, signal,
-      ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body), headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' } })
+      method,
+      signal,
+      ...(body === undefined
+        ? {}
+        : {
+            body: raw ? body : JSON.stringify(body),
+            headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }
+          })
     })
   }
   catch {
@@ -36,6 +42,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   if (!r.ok || j === null) throw j?.error ? new ApiError(r.status, j) : silent(r.status)
   return j
 }
+
 /** Sends a recording. `sent`: how much of it has gone, 0 to 1, which fetch cannot tell. */
 function upload(file: File, sent: (share: number) => void): { done: Promise<RecordingCheck>, stop: () => void } {
   const x = new XMLHttpRequest()
@@ -43,12 +50,15 @@ function upload(file: File, sent: (share: number) => void): { done: Promise<Reco
     x.open('POST', `/api/uploads?${query({ name: file.name })}`)
     x.responseType = 'json'
     x.upload.onprogress = e => sent(e.loaded / e.total)
-    x.onload = () => (x.status < 300 && x.response ? ok(x.response) : no(x.response?.error ? new ApiError(x.status, x.response) : silent(x.status)))
+    x.onload = () => (x.status < 300 && x.response
+      ? ok(x.response)
+      : no(x.response?.error ? new ApiError(x.status, x.response) : silent(x.status)))
     x.onerror = () => no(new ApiError(0, OFFLINE))
     x.send(file)
   })
   return { done, stop: () => x.abort() }
 }
+
 const get = <T>(path: string) => call<T>('GET', path)
 const query = (values: object) => new URLSearchParams(Object.entries(values).map(([k, v]) => [k, String(v)]))
 
@@ -56,11 +66,13 @@ const query = (values: object) => new URLSearchParams(Object.entries(values).map
  *  browser does not show an older one of the same name. */
 export const at = (slug: string, path: string, made?: string) =>
   `/api/projects/${slug}/${path}${made ? `?made=${encodeURIComponent(made)}` : ''}`
+
 const name = encodeURIComponent
 
 export const api = {
   /** What Claude has the page do, once there is something: held for up to half a minute. */
-  page: (asks: { page: string, used: number, said: Said | null }, signal: AbortSignal) => call<Told | object>('POST', '/api/page', asks, signal),
+  page: (asks: { page: string, used: number, said: Said | null }, signal: AbortSignal) =>
+    call<Told | object>('POST', '/api/page', asks, signal),
 
   projects: () => get<Projects>('/api/projects'),
   newProject: (p: NewProject) => call<Card>('POST', '/api/projects', p),
@@ -79,7 +91,10 @@ export const api = {
   saveScript: (p: string, text: string) => call<Script>('PUT', at(p, 'script'), { text }),
   scenes: (p: string) => get<Scenes>(at(p, 'scenes')),
   /** null: nothing picked yet */
-  cut: (p: string) => get<Cut>(at(p, 'cut')).catch((e: ApiError) => { if (e.status === 404) return null; throw e }),
+  cut: (p: string) => get<Cut>(at(p, 'cut')).catch((e: ApiError) => {
+    if (e.status === 404) return null
+    throw e
+  }),
   saveCut: (p: string, cut: CutSave) => call<Cut>('PUT', at(p, 'cut'), cut),
   shots: (p: string) => get<Shots>(at(p, 'shots')),
   saveShots: (p: string, s: Shots) => call<Shots>('PUT', at(p, 'shots'), s),

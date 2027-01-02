@@ -6,6 +6,7 @@
 
 export type Kind = 'models' | 'analyze' | 'creative' | 'check' | 'export'
 export type JobState = 'idle' | 'running' | 'done' | 'failed' | 'stopped' | 'interrupted'
+
 export type Job = {
   kind: Kind
   state: JobState
@@ -17,8 +18,15 @@ export type Job = {
   error: string | null // failed, interrupted: a sentence
   options: Record<string, string | number>
 }
+
 export type Running = { project: string, name: string, kind: Kind, started: string }
-export type Jobs = { jobs: Record<Kind, Job>, running: Running | null, claude: boolean, news: string[] } // claude: a conversation hears what the page wants of it. news: the news links that Claude is to show now
+
+export type Jobs = {
+  jobs: Record<Kind, Job>
+  running: Running | null
+  claude: boolean // a conversation hears what the page wants of it
+  news: string[] // the news links that Claude is to show now
+}
 
 // ---------- the routes' bodies and answers (C10) ----------
 
@@ -26,6 +34,7 @@ export type ApiFailure = { error: string, code: string, entries?: Refused[] }
 
 export type Stage = 'analysis' | 'scenes' | 'creative' | 'export'
 export type StageState = 'blocked' | 'ready' | 'running' | 'done'
+
 export type Card = {
   slug: string
   name: string
@@ -34,8 +43,15 @@ export type Card = {
   problem: string | null // what is wrong with its recording
   stages: Record<Stage, StageState>
 }
-export type Projects = { projects: Card[], running: Running | null, languages: Record<string, boolean> } // languages: whether each one's speech model is here
+
+export type Projects = {
+  projects: Card[]
+  running: Running | null
+  languages: Record<string, boolean> // whether each one's speech model is here
+}
+
 export type NewProject = { video: string, script?: { name: string, text: string }, language?: string }
+
 export type Detail = Card & {
   language: string
   language_sure: boolean // the user has said so, when asked
@@ -52,13 +68,19 @@ export type RecordingCheck = {
 
 export type Script = { text: string, source: 'given' | 'generated' | 'none' }
 
-export type CutSave = { picks: Record<string, string>, speeds?: Record<string, number>, draft?: boolean } // scene id → take id, → the user's speed; draft: kept as they go
+export type CutSave = {
+  picks: Record<string, string> // scene id → take id
+  speeds?: Record<string, number> // scene id → the user's speed
+  draft?: boolean // kept as they go
+}
+
 export type SoundLevel = { on: number, off: number } // dB to the reel's loudness, with the settings and without
 export type ColorTables = { curves: number[][], matrix: number[][], removal: number[], mask: number[], blur: number }
 
 // ---------- what Claude, in the conversation beside the page, has it do (server/claude.py, engine/creative/claude_requests.py) ----------
 
 export type About = { at?: number, scene?: string, key?: string } // what the user has in front of them; at: the recording's second
+
 /** Changes to the scenes, which the page's own buttons make too. All times are seconds of the recording. */
 export type SceneChange
   = | { do: 'trim', scene: string, start?: number | null, end?: number | null }
@@ -67,26 +89,44 @@ export type SceneChange
     | { do: 'speed', scene: string, speed: number }
     | { do: 'frame', start: number, end: number, zoom: number, zoom_end?: number | null }
     | { do: 'smoothness' | 'color' | 'sound', values: Record<string, number> }
-  // in the captions: the script's word, so that the scenes are analysed again; or (own) one that was heard and that the script does not write
+    // in the captions: the script's word, so that the scenes are analysed again; or (own) one that was heard and that the
+    // script does not write
     | { do: 'word', wrong: string, right: string, own?: boolean }
     | { do: 'undo' }
+
 /** A file that only the user can give, and what becomes of it. `sound`: what it comes in with, on the picture's name once it has one. */
-export type Wanted = { do: 'picture', name: string, search: string, entry: Omit<Icon, 'asset'> | Omit<Meme, 'asset'> | Omit<SoundEffect, 'asset'>, sound?: SoundEffect }
+export type Wanted = {
+  do: 'picture'
+  name: string
+  search: string
+  entry: Omit<Icon, 'asset'> | Omit<Meme, 'asset'> | Omit<SoundEffect, 'asset'>
+  sound?: SoundEffect
+}
+
 export type CreativeChange
   = | { do: 'change', key: string, entry: Overlay | SoundEffect }
     | { do: 'remove' | 'keep' | 'back', key: string }
     | { do: 'add', entry: Overlay | SoundEffect }
     | Wanted
     | { do: 'undo' }
+
 export type Change = SceneChange | CreativeChange
+
 /** What the page is told, and what it answers. look: what is open is saved, and it says what that is. open: a step where something has begun. */
-export type Told = { id: string } & ({ do: 'look' } | { do: 'reload', reel: string } | { do: 'open', reel: string, stage: Stage } | { do: 'make', reel: string, stage: 'scenes' | 'creative', changes: Change[] })
+export type Told = { id: string } & (
+  | { do: 'look' }
+  | { do: 'reload', reel: string }
+  | { do: 'open', reel: string, stage: Stage }
+  | { do: 'make', reel: string, stage: 'scenes' | 'creative', changes: Change[] }
+)
+
 export type Said = { id: string, reel: string | null, stage: Stage | null, about: About, wrong: string | null }
 
 /** A news article that the user wants shown. why: the reason why it is not. */
 export type Links = { links: { url: string, why: string | null }[] }
 
 export type Item<T> = { key: string, entry: T }
+
 export type Creative = {
   rev: string
   overlays: Item<Overlay>[]
@@ -96,6 +136,7 @@ export type Creative = {
   check_stale: boolean
   report: Report | null
 }
+
 export type CreativeSave = {
   rev: string
   overlays: Overlay[]
@@ -112,15 +153,18 @@ export type Export = {
   stale: boolean
   to_check: { at: number, text: string }[] // words of its captions that were heard as others
 }
+
 export type CoverItem = {
   kind: 'sticker' | 'bubble' | 'tag'
   asset: string | null // a sticker's: "overlays/x.svg" or "cover/x.svg"
   text: string // of the other two, a line each
-  x: number; y: number // its centre, shares of the cover
+  x: number
+  y: number // its centre, shares of the cover
   width: number
   turn: number
   behind: boolean
 }
+
 export type Cover = {
   schema_version: string
   at: number // seconds of the recording
@@ -130,8 +174,10 @@ export type Cover = {
   items: CoverItem[]
   with_video: boolean
 }
+
 export type CoverState = { cover: Cover, made_at: string | null }
 export type Credit = { file: string, licence: 'none' | 'credit' | 'own' | 'unknown', text: string }
+
 export type Exports = {
   refused: number // entries of the edit that an export stops on
   left_out: number // the user's own whose moment is not in the reel any more
@@ -158,7 +204,9 @@ export type Source = {
   encoder: string | null
   creation_time: string | null
 }
+
 export type Crop = { zoom: number, x: number, y: number } // x, y: its centre, as shares of the recording's frame
+
 export type PlannedShot = {
   start: number // seconds of the recording, here and in all of this part
   end: number
@@ -169,7 +217,9 @@ export type PlannedShot = {
   zoom_from: number | null
   note: string
 }
+
 export type CaptionWord = { text: string, start: number, end: number, heard: string | null }
+
 export type SceneTake = {
   take: string
   start: number
@@ -188,6 +238,7 @@ export type SceneTake = {
   flags: string[]
   reason: string | null // why it was left out
 }
+
 export type Scene = {
   id: string
   paragraphs: string[]
@@ -198,6 +249,7 @@ export type Scene = {
   excluded: SceneTake[]
   flags: string[]
 }
+
 export type Scenes = {
   schema_version: string
   generated_at: string
@@ -210,6 +262,7 @@ export type Scenes = {
   scenes: Scene[]
   sound: Sound
 }
+
 export type CutScene = {
   scene: string
   take: string
@@ -221,6 +274,7 @@ export type CutScene = {
   shots: PlannedShot[]
   words: CaptionWord[]
 }
+
 export type Cut = {
   schema_version: string
   source: Source
@@ -234,8 +288,14 @@ export type Cut = {
 export type LeftOut = { start: number, end: number, note: string }
 export type Played = { start: number, end: number, words: CaptionWord[] } // words: the server fills them in
 export type Smoothness = { closeups: number, zooms: number, pauses: number }
+
 export type Shots = {
-  schema_version: string; cuts: LeftOut[]; shots: PlannedShot[]; edges: Played[]; keeps: Played[]; smoothness: Smoothness
+  schema_version: string
+  cuts: LeftOut[]
+  shots: PlannedShot[]
+  edges: Played[]
+  keeps: Played[]
+  smoothness: Smoothness
   spelled: { wrong: string, right: string }[] // captions of the user's own: what reads `wrong` reads `right`
 }
 
@@ -251,6 +311,7 @@ export type Color = {
   saturation: number
   smoothing: number
 }
+
 export type Sound = {
   by: 'auto' | 'user'
   highpass: number
@@ -286,12 +347,14 @@ type AnyOverlay = {
   by: 'auto' | 'user' // auto: proposed and not decided; user: kept, or made by hand
   note: string
 }
+
 type ByHead = AnyOverlay & {
   position: 'above' | 'overlapping' | 'tracking'
   path: [number, number, number][]
   offset: [number, number]
   width: number
 }
+
 export type Icon = ByHead & { type: 'icon', asset: string, confetti: boolean }
 export type Text = ByHead & { type: 'text', text: string }
 export type Meme = AnyOverlay & { type: 'meme', asset: string, layout: 'full-screen' | 'top-half' | 'centred' }
@@ -318,15 +381,23 @@ export type SoundEffect = {
 // ---------- shared: the creative analysis (C8); times are seconds of the reel ----------
 
 export type Refused = { key: string, name: string, error: string }
+
 /** frame: "check/<key>.jpg". track: from a second of the reel on, its centre, width and height (shares of the frame), and how far down a
  *  top-half meme moves the picture. media: an icon or a text as it is drawn, a sound as it is heard. */
 export type ShownEntry = {
-  key: string; start: number; end: number; frame: string | null; frame_end: string | null
-  track: [number, number, number, number, number, number][]; media: string | null
+  key: string
+  start: number
+  end: number
+  frame: string | null
+  frame_end: string | null
+  track: [number, number, number, number, number, number][]
+  media: string | null
 }
+
 export type LeftOutEntry = { key: string, name: string, why: string }
 export type Warned = { key: string, text: string }
 export type Line = { scene: string, start: number, end: number, text: string }
+
 export type Amount = {
   overlays: number
   seconds: number
@@ -334,6 +405,7 @@ export type Amount = {
   on_screen: number // share, 0 to 1
   alone: [number, number][] // stretches of 4 s or more with the presenter alone
 }
+
 export type Check = {
   made_at: string
   cut_saved_at: string
@@ -346,9 +418,11 @@ export type Check = {
   lines: Line[]
   amount: Amount
 }
+
 export type Ask = { kind: 'logo' | 'meme' | 'clip' | 'sound' | 'screenshot' | 'other', name: string, why: string, words: string | null }
 export type Added = { key: string, kind: 'overlay' | 'sound', name: string, note: string, made_by: string | null }
 export type IconStyle = 'hand' | '8-bit'
+
 export type Report = {
   made_at: string
   icons: IconStyle

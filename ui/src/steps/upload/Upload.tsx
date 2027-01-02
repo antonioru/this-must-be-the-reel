@@ -15,38 +15,83 @@ type Video = { file: File, sent: number, check: RecordingCheck | null, error: st
 
 /** Step 1, a new video: it is uploaded as soon as it is chosen. */
 export function Upload() {
-  const [video, setVideo] = useState<Video | null>(null), [script, setScript] = useState<NonNullable<NewProject['script']> | null>(null)
-  const [pasting, setPasting] = useState(false), [over, setOver] = useState(false), [wanted, setWanted] = useState(false), [error, setError] = useState<string | null>(null)
+  const [video, setVideo] = useState<Video | null>(null)
+  const [script, setScript] = useState<NonNullable<NewProject['script']> | null>(null)
+  const [pasting, setPasting] = useState(false)
+  const [over, setOver] = useState(false)
+  const [wanted, setWanted] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [mine, setMine] = useState<Mine[]>([])
-  useEffect(() => { api.projects().then(p => setMine(p.projects), e => setError(e.message)) }, [])
-  const { language, here, agreed, list } = useLanguage(setError), [asking, setAsking] = useState(false)
+
+  useEffect(() => {
+    api.projects().then(p => setMine(p.projects), e => setError(e.message))
+  }, [])
+
+  const { language, here, agreed, list } = useLanguage(setError)
+  const [asking, setAsking] = useState(false)
 
   const takeVideo = (file: File) => {
     video?.stop()
-    setError(null); setWanted(false)
+    setError(null)
+    setWanted(false)
     const { done, stop } = api.upload(file, sent => setVideo(v => (v?.file === file ? { ...v, sent } : v)))
     setVideo({ file, sent: 0, check: null, error: null, stop })
-    done.then(check => setVideo(v => (v?.file === file ? { ...v, sent: 1, check, error: check.ok ? null : check.problems.map(p => p.text).join(' ') } : v)),
-      (e: ApiError) => setVideo(v => (v?.file === file ? { ...v, error: e.message } : v)))
+    done.then(
+      check => setVideo(v => (v?.file === file
+        ? { ...v, sent: 1, check, error: check.ok ? null : check.problems.map(p => p.text).join(' ') }
+        : v)),
+      (e: ApiError) => setVideo(v => (v?.file === file ? { ...v, error: e.message } : v))
+    )
   }
+
   const takeScript = async (f: File) => {
     if (!isScript(f.name)) return setError(`${f.name} is not a text file. Save it as plain text (.txt), or paste the words.`)
-    setError(null); setPasting(false)
+    setError(null)
+    setPasting(false)
     setScript({ name: f.name, text: decode(await f.arrayBuffer()) })
   }
-  const take = (files: Iterable<File>) => { for (const f of files) f.type.startsWith('video/') || /\.(mov|mp4|m4v|mkv)$/i.test(f.name) ? takeVideo(f) : takeScript(f) }
-  const drop = { onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true) }, onDragLeave: () => setOver(false),
-    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) } }
 
-  const ready = video?.check?.ok ? video.check : null, starting = useRef(false)
+  const take = (files: Iterable<File>) => {
+    for (const f of files) f.type.startsWith('video/') || /\.(mov|mp4|m4v|mkv)$/i.test(f.name) ? takeVideo(f) : takeScript(f)
+  }
+
+  const drop = {
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault()
+      setOver(true)
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      setOver(false)
+      take(e.dataTransfer.files)
+    }
+  }
+
+  const ready = video?.check?.ok ? video.check : null
+  const starting = useRef(false)
+
   useEffect(() => { // asked for while it was still on its way
     if (!wanted || !ready || starting.current) return
     starting.current = true;
     (async () => {
-      if (!ready.models || !here) await api.startModels(language).catch((e: ApiError) => { if (e.code !== 'busy') throw e }) // else this video waits for its turn
+      if (!ready.models || !here) {
+        await api.startModels(language).catch((e: ApiError) => {
+          if (e.code !== 'busy') throw e // else this video waits for its turn
+        })
+      }
       const name = video!.file.name.replace(/\.\w+$/, '').trim().slice(0, 80)
-      go(stagePath((await api.newProject({ video: ready.path, ...(name && { name }), ...(script?.text.trim() ? { script } : {}), language })).slug, 'analysis'))
-    })().catch((e: ApiError) => { starting.current = false; setWanted(false); setError(e.message) })
+      go(stagePath((await api.newProject({
+        video: ready.path,
+        ...(name && { name }),
+        ...(script?.text.trim() ? { script } : {}),
+        language
+      })).slug, 'analysis'))
+    })().catch((e: ApiError) => {
+      starting.current = false
+      setWanted(false)
+      setError(e.message)
+    })
   }, [wanted, ready, script])
 
   return (
@@ -56,7 +101,8 @@ export function Upload() {
       data-over={over || undefined}
       notice={error && <Notice text={error} onClose={() => setError(null)} />}
       title="Drop in your talking head video"
-      about="Made for one thing: you, talking to a camera. Stumble, start again, and upload it all: I find the good bits, cut the pauses and write the captions."
+      about={'Made for one thing: you, talking to a camera. Stumble, start again, and upload it all: '
+        + 'I find the good bits, cut the pauses and write the captions.'}
       preview={video
         ? (
             <Frame picture={<Still key={video.file.name + video.file.size} file={video.file} />}>
@@ -74,7 +120,11 @@ export function Upload() {
                     : (
                         <>
                           <HowFar share={video.sent} label="Uploading" />
-                          <Text size="sm" c="dimmed">{video.sent < 1 ? `Uploading, ${Math.round(video.sent * 100)}% of ${bytes(video.file.size)}. Keep this page open.` : 'Checking it…'}</Text>
+                          <Text size="sm" c="dimmed">
+                            {video.sent < 1
+                              ? `Uploading, ${Math.round(video.sent * 100)}% of ${bytes(video.file.size)}. Keep this page open.`
+                              : 'Checking it…'}
+                          </Text>
                         </>
                       )}
                 <Choose text="Choose another" variant="light" color="gray" size="xs" accept={VIDEO} onFile={f => take([f])} />
@@ -82,18 +132,19 @@ export function Upload() {
             </Frame>
           )
         : (
-            <Frame picture={(
-              <Choose accept={VIDEO} onFile={f => take([f])}>
-                {props => (
-                  <UnstyledButton className="dropzone" {...props}>
-                    <ThemeIcon variant="light" size={56} radius="xl"><IconCloudUpload size={28} /></ThemeIcon>
-                    <b>Drop your video here</b>
-                    <Button component="span" tabIndex={-1}>Choose a video</Button>
-                    <Text span size="sm" c="dimmed">MOV or MP4, straight from your phone or camera</Text>
-                  </UnstyledButton>
-                )}
-              </Choose>
-            )}
+            <Frame
+              picture={(
+                <Choose accept={VIDEO} onFile={f => take([f])}>
+                  {props => (
+                    <UnstyledButton className="dropzone" {...props}>
+                      <ThemeIcon variant="light" size={56} radius="xl"><IconCloudUpload size={28} /></ThemeIcon>
+                      <b>Drop your video here</b>
+                      <Button component="span" tabIndex={-1}>Choose a video</Button>
+                      <Text span size="sm" c="dimmed">MOV or MP4, straight from your phone or camera</Text>
+                    </UnstyledButton>
+                  )}
+                </Choose>
+              )}
             />
           )}
       next={<Button size="md" disabled={!video || !!video.error || wanted} onClick={() => (agreed ? setWanted(true) : setAsking(true))}>{wanted ? (ready ? 'Starting…' : 'Starts after the upload…') : 'Analyze scenes'}</Button>}
@@ -123,7 +174,17 @@ export function Upload() {
               <small>optional</small>
             </Title>
             {pasting
-              ? <Textarea w="100%" rows={5} autoFocus value={script?.text ?? ''} placeholder="Paste what you say in the video" aria-label="Transcript" onChange={e => setScript({ name: 'pasted.md', text: e.target.value })} />
+              ? (
+                  <Textarea
+                    w="100%"
+                    rows={5}
+                    autoFocus
+                    value={script?.text ?? ''}
+                    placeholder="Paste what you say in the video"
+                    aria-label="Transcript"
+                    onChange={e => setScript({ name: 'pasted.md', text: e.target.value })}
+                  />
+                )
               : script
                 ? (
                     <span className="good">
@@ -133,24 +194,69 @@ export function Upload() {
                   )
                 : <Text c="dimmed">If you read from a text, add it: the captions will spell everything the way it does.</Text>}
             <Group gap="xs">
-              <Choose text={script && !pasting ? 'Choose another' : 'Choose a file'} variant="light" size="xs" accept=".md,.markdown,.txt,.srt,.vtt" onFile={f => take([f])} />
+              <Choose
+                text={script && !pasting ? 'Choose another' : 'Choose a file'}
+                variant="light"
+                size="xs"
+                accept=".md,.markdown,.txt,.srt,.vtt"
+                onFile={f => take([f])}
+              />
               {!pasting
-                ? <Button variant="light" size="xs" onClick={() => { setPasting(true); setScript(null) }}>Paste it</Button>
-                : <Button variant="light" color="gray" size="xs" onClick={() => { setPasting(false); setScript(null) }}>Without it</Button>}
+                ? (
+                    <Button
+                      variant="light"
+                      size="xs"
+                      onClick={() => {
+                        setPasting(true)
+                        setScript(null)
+                      }}
+                    >
+                      Paste it
+                    </Button>
+                  )
+                : (
+                    <Button
+                      variant="light"
+                      color="gray"
+                      size="xs"
+                      onClick={() => {
+                        setPasting(false)
+                        setScript(null)
+                      }}
+                    >
+                      Without it
+                    </Button>
+                  )}
             </Group>
           </Stack>
         </Group>
       </Card>
       {list}
-      <Download language={asking ? language : null} onNo={() => setAsking(false)} onYes={() => { setAsking(false); setWanted(true) }} />
+      <Download
+        language={asking ? language : null}
+        onNo={() => setAsking(false)}
+        onYes={() => {
+          setAsking(false)
+          setWanted(true)
+        }}
+      />
     </Wizard>
   )
 }
+
 const VIDEO = 'video/*,.mov,.mkv'
 
 /** The chosen video's own picture; a browser that cannot play it shows a sign. */
 function Still({ file }: { file: File }) {
   const [src, setSrc] = useState<string | null>(null)
-  useEffect(() => { const url = URL.createObjectURL(file); setSrc(url); return () => URL.revokeObjectURL(url) }, [file])
-  return src ? <video src={`${src}#t=1`} muted playsInline preload="metadata" onError={() => setSrc(null)} /> : <IconMovie size={48} />
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    setSrc(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  return src
+    ? <video src={`${src}#t=1`} muted playsInline preload="metadata" onError={() => setSrc(null)} />
+    : <IconMovie size={48} />
 }

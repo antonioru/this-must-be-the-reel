@@ -9,9 +9,13 @@ import { load, type Film } from './edit'
  *  why the change is not in them (`wrong`); null where a tool is missing, which the first step fetches. Throws why it
  *  could not begin, or why the scenes do not come. */
 export async function remake(
-  slug: string, made: string, change: (script: string) => string, onJob: () => void
+  slug: string,
+  made: string,
+  change: (script: string) => string,
+  onJob: () => void
 ): Promise<{ film: Film, script: string, wrong: string | null } | null> {
-  const was = plain(await api.script(slug)), now = change(was)
+  const was = plain(await api.script(slug))
+  const now = change(was)
   // when the last analysis did not get to its end, it can be right already, and the scenes are not
   if (now === made && !over((await api.jobs(slug)).jobs.analyze)) throw new Error('That word is not in what is said.')
   const back = () => api.saveScript(slug, was) // it stays the one that the scenes are made by
