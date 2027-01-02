@@ -411,9 +411,8 @@ def test_wait() -> None:
         ), text
         with Tab(call) as tab, mock.patch.object(claude, "AGAIN_S", 1):
             older, newer = ear(call, 1), ear(call, 2)
-            assert json.loads(call(f"{API}/jobs")[1])["claude"] and "Nobody hears" not in tell(
-                call, "look"
-            )
+            until(lambda: json.loads(call(f"{API}/jobs")[1])["claude"])
+            until(lambda: "Nobody hears" not in tell(call, "look"))
             claude._spoke = float("-inf")
             # the ideas
             os.environ["STAND"] = "ideas"
