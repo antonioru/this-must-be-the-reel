@@ -36,6 +36,8 @@ from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
+LEVEL_S = 60  # how long a measure may take: under a second, as voice.wav has 90 s at the most
+
 
 class SaveRequest(BaseModel):
     """The takes that the user picked."""
@@ -138,6 +140,7 @@ def level(wav: Path, af: str) -> float:
         ],
         capture_output=True,
         text=True,
+        timeout=LEVEL_S,
     )
     found = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
     if r.returncode or not found:

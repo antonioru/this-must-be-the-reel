@@ -280,6 +280,10 @@ def test_wish() -> None:
             "5. That did not work: "
         ), text
         assert "\n\n6. This is article." in text, text
+        with mock.patch.object(claude, "ASK_S", 0.01):  # no program starts so fast
+            assert tell(call, "wish", [{"do": "find", "words": "a"}, {"do": "leave"}]).startswith(
+                f"1. {TEXT['too_slow']}\n\n2. That did not work: it needs 'link'."
+            )
         assert like("links", call(f"{API}/links"))["links"] == [{"url": NEWS[0], "why": None}], (
             "a link that they gave Claude is on their list"
         )

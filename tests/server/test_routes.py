@@ -594,6 +594,8 @@ def check_edit(call, reel: str, analysis: Path, edit: Path) -> None:
     path, os.environ["PATH"] = os.environ["PATH"], ""
     refused(call(f"{reel}/sound-level"), 503, "no_ffmpeg")
     os.environ["PATH"] = path
+    with mock.patch("server.edit.LEVEL_S", 0.001):  # no program starts so fast
+        refused(call(f"{reel}/sound-level"), 504, "too_slow")
 
 
 def test_frame() -> None:

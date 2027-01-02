@@ -47,6 +47,9 @@ log = logging.getLogger(__name__)
 SINGLE = "Only for reels made in this page."
 # bytes to leave free beside a recording: its analysis and an export need some
 ROOM = 2_000_000_000
+# how long `reel new` may take: seconds, as it reads the head of a recording and one picture,
+# however long that is
+NEW_S = 120
 _writing = threading.Lock()  # of project.json: two requests would each write back what they read
 
 
@@ -441,7 +444,7 @@ def _video(path: str) -> str:
 
 def _reel_new(*args: str) -> dict:
     """The answer of `reel new`: one JSON object."""
-    return json.loads(jobs.ask("new", *args, seconds=120))
+    return json.loads(jobs.ask("new", *args, seconds=NEW_S))
 
 
 def _plain(name: str) -> str:

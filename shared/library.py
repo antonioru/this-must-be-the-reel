@@ -14,6 +14,9 @@ from .base import writing
 from .overlays import Icon, Meme
 from .sfx import SoundEffect
 
+# how long ffmpeg may take to convert a picture: a second, or a quarter of a minute for the
+# largest that the page takes, but a 4K export may run beside it
+CONVERT_S = 180
 # the files that are a sound, by their endings, each with what a browser calls it
 SOUND_TYPES = {
     ".wav": "audio/wav",
@@ -80,4 +83,5 @@ def copy_as(src: Path, to: Path) -> None:
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 check=True,
+                timeout=CONVERT_S,
             )

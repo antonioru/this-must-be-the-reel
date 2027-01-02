@@ -184,11 +184,14 @@ class Handler(BaseHTTPRequestHandler):
                 )
             gone = isinstance(e, FileNotFoundError) and jobs.tools_gone()
             full = isinstance(e, OSError) and FULL.search(str(e))
+            slow = isinstance(e, subprocess.TimeoutExpired)
             self._refuse(
                 RequestError(503, "no_ffmpeg")
                 if gone
                 else RequestError(507, "disk_full")
                 if full
+                else RequestError(504, "too_slow")
+                if slow
                 else RequestError(500 if mine else 400, "invalid", str(e) or type(e).__name__)
             )
 

@@ -127,6 +127,7 @@ second version elsewhere. In the code, `PROBLEMS` (`shared`) has those about a r
 | `job_failed` | {last line of its log} |
 | `interrupted` | It was cut off when the app closed. Start it again. |
 | `cut_off` | It was cut off before the end. Close other programs, then start it again. |
+| `too_slow` | That took too long. Try again when nothing else runs. |
 | `not_analysed` | The analysis has not run yet. |
 | `scenes_first` | Save the scenes first: that is the button Next in the step Scenes. |
 | `refused` | Not saved. {entry}: {why} |

@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 STICKERS = {".svg": "image/svg+xml", ".png": "image/png"}
 CLAUDE_S = 150  # how long the page waits for Claude's ideas: a minute, when it does nothing else
-DRAW_S = 180  # how long a drawing may take: seconds, but a 4K export may run beside it
+DRAW_S = 180  # how long `reel cover` may take: seconds, but a 4K export may run beside it
 _drawing = threading.Lock()  # one at a time: the last one asked for is the one that stays
 
 
@@ -162,7 +162,8 @@ def auto(place: Place, listening: Callable[[], bool]) -> dict:
         first = ideas[0]
         kept.write_text(json.dumps(ideas[1:]))
     else:
-        plain = json.loads(jobs.ask("cover", "--auto", "--project", str(place.root)))["covers"]
+        of = ("--auto", "--project", str(place.root))
+        plain = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["covers"]
         now = read(place)["cover"]["at"]
         # another one each time
         first = plain[next((i + 1 for i, c in enumerate(plain) if c["at"] == now), 0) % len(plain)]

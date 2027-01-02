@@ -106,6 +106,9 @@ def test_new() -> None:
         for code in ("not_video", "no_picture", "no_sound", "no_ffmpeg", "no_room"):
             video.write_text(code)
             refused(call("/api/projects", "POST", {"video": str(video)}), 400, code)
+        with mock.patch.object(projects, "NEW_S", 0.01):  # no program starts so fast
+            late = refused(call("/api/projects", "POST", {"video": str(video)}), 504, "too_slow")
+        assert late == "That took too long. Try again when nothing else runs."
         n = len(runs(d))
         (d / "notes.txt").write_text("x")
         (d / "dir.mov").mkdir()

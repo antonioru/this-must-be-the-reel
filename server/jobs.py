@@ -312,7 +312,7 @@ def _end_state(place: Place, s: State, state: str, at: str) -> State:
 # ---------- a question to the engine ----------
 
 
-def ask(*args: str, seconds: float | None = None, sent: str = "") -> str:
+def ask(*args: str, seconds: float, sent: str = "") -> str:
     """What a short command of the engine prints, which is JSON.
 
     It is no job: it runs beside one. subprocess.TimeoutExpired when it takes longer than

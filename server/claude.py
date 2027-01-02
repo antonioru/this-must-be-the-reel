@@ -64,7 +64,7 @@ from shared import (
 )
 
 from . import cover, jobs, projects
-from .errors import RequestError
+from .errors import TEXT, RequestError
 from .reel_folder import Place
 from .tell import opened
 
@@ -490,10 +490,7 @@ def tell(request: Handler, word: str) -> None:
 def _ask(place: Place, asked: list[dict], work: Path | None = None) -> list[dict]:
     """The engine's answers (engine/creative/claude_requests.py)."""
     of = ("--project", str(place.root), *(("--work", str(work)) if work else ()))
-    try:
-        return json.loads(jobs.ask("ask", *of, seconds=ASK_S, sent=json.dumps(asked)))
-    except subprocess.TimeoutExpired:
-        raise RequestError(504, "invalid", "That took too long, and was ended.") from None
+    return json.loads(jobs.ask("ask", *of, seconds=ASK_S, sent=json.dumps(asked)))
 
 
 def _where(at: dict) -> tuple[Place | None, str]:
@@ -581,6 +578,8 @@ def _tried(what: Callable[[], list[str]]) -> list[str]:
         return what()
     except RequestError as e:
         return [e.error]
+    except subprocess.TimeoutExpired:
+        return [TEXT["too_slow"]]
     except KeyError as e:
         return [f"That did not work: it needs {e}."]
     except (ValueError, TypeError, OSError) as e:

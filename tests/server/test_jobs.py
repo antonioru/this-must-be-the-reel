@@ -106,10 +106,11 @@ if what == "fail": sys.exit("12:00:00 INFO    reel: at it\\n12:00:01 ERROR   ree
 if what == "answer": print(json.dumps([sys.stdin.read()]))
 """
     monkeypatch.setattr(jobs, "ENGINE", [sys.executable, "-c", say])
-    assert json.loads(jobs.ask("answer", sent="é")) == ["é"] and jobs.ask("answer") == '[""]\n'
+    assert json.loads(jobs.ask("answer", seconds=30, sent="é")) == ["é"]
+    assert jobs.ask("answer", seconds=30) == '[""]\n'
     for what, error in (("fail", "it broke"), ("nothing", TEXT["cut_off"])):
         with pytest.raises(RequestError) as e:
-            jobs.ask(what)
+            jobs.ask(what, seconds=30)
         assert (e.value.status, e.value.error) == (500, error)
     with pytest.raises(subprocess.TimeoutExpired):
         jobs.ask("wait", seconds=0.1)

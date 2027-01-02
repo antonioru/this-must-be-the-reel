@@ -27,6 +27,7 @@ from test_sfx import tone, wav
 
 from engine import ffmpeg
 from engine.creative import ideas, news_article
+from engine.creative.check import fetch
 from shared import (
     Cut,
     Icon,
@@ -189,6 +190,21 @@ def test_check() -> None:
         ), said.stdout
         # an edit alone: as it always did
         assert reel("creative", "check", "--edit", p / "edit", "--frames", "none").returncode == 1
+
+
+def test_not_converted(tmp_path) -> None:
+    """A picture of the library that ffmpeg cannot convert, or not in time: its file is named."""
+    wanted = Icon(type="icon", asset="overlays/cat.png", words="two")
+    cat = tmp_path / "library/logos/cat.jpg"
+    cat.parent.mkdir(parents=True)
+    cv2.imwrite(str(cat), np.zeros((9, 9, 3), np.uint8))
+    named = pytest.raises(ValueError, match="has it as cat.jpg, which cannot be made a .png")
+    with patch("shared.library.CONVERT_S", 0.001), named:
+        fetch(wanted, tmp_path / "library", tmp_path)
+    cat.write_text("no picture")
+    with named:
+        fetch(wanted, tmp_path / "library", tmp_path)
+    assert not [*(tmp_path / "overlays").iterdir()]
 
 
 def test_check_in_words() -> None:
