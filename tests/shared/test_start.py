@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -48,8 +49,13 @@ def script(at: Path, text: str) -> Path:
     return at
 
 
-@pytest.mark.skipif(not hasattr(os, "killpg"), reason="start.sh is for macOS and Linux")
-def test_start() -> None:
+@contextmanager
+def computer():
+    """A computer with the launcher in a folder of its own, a stand-in for uv, and no network:
+    (the computer's folder, the launcher's data, the environment, run, begin).
+    """
+    if not hasattr(os, "killpg"):
+        pytest.skip("start.sh is for macOS and Linux")
     with tempfile.TemporaryDirectory(prefix="Zoë ") as d:
         top = Path(d).resolve()
         here, bin_, data, log = top / "the plug in é", top / "bin", top / "da ta", top / "log"
@@ -80,11 +86,21 @@ def test_start() -> None:
                 time.sleep(0.02)
             return p
 
-        def stop(p: subprocess.Popen, how: int) -> None:
-            os.killpg(p.pid, how)
-            assert p.wait(10)
+        script(bin_ / "uv", UV.format(version="0.11.14", log=log))
+        yield top, data, env, run, begin
 
-        uv = script(bin_ / "uv", UV.format(version="0.11.14", log=log))
+
+def stop(p: subprocess.Popen, how: int) -> None:
+    os.killpg(p.pid, how)
+    assert p.wait(10)
+
+
+def test_hands_on() -> None:
+    """What uv and the editor are told: of an installed plugin, also through a link and without a
+    folder for videos, and of a checkout.
+    """
+    with computer() as (top, data, env, run, begin):
+        here, bin_ = top / "the plug in é", top / "bin"
         quick = script(bin_ / "sleep", "#!/bin/sh\n")
         code, said, did = run("--data", str(data), "tell", "look")
         assert code == 0 and "still being set up" in said and not did, (
@@ -128,6 +144,28 @@ def test_start() -> None:
             and "python -P -m engine creative check a b\n" in did
             and "sync --quiet" not in did
         ), (said, did)
+        (top / "link").symlink_to(data)
+        assert f"UV_PROJECT_ENVIRONMENT={data}/env\n" in run("--data", str(top / "link"))[2], (
+            "else an open editor is not known by its path"
+        )
+        code, said, did = run()  # a checkout
+        assert (
+            f"UV_PROJECT_ENVIRONMENT={here}/.venv\n" in did
+            and f"REEL_DATA={here}/.data" in did
+            and "REEL_HOME" not in did
+        ), did
+        script(bin_ / "uname", "#!/bin/sh\necho Linux\n")
+        script(bin_ / "xdg-user-dir", '#!/bin/sh\necho "$HOME/"\n')
+        assert f"REEL_HOME={top}/Videos/Reels\n" in run("--data", str(data))[2], (
+            "somebody who has switched the folder Videos off"
+        )
+
+
+def test_set_up_again() -> None:
+    """A set-up that was cut or stopped is done again, all of it and once."""
+    with computer() as (top, data, env, run, begin):
+        uv = top / "bin/uv"
+        run("--data", str(data))
         # a set-up that was cut, or an update with new packages: it takes its time again
         (data / "env/bin/python").unlink()
         assert run("--data", str(data))[:2] == (0, SET_UP)
@@ -143,7 +181,14 @@ def test_start() -> None:
             and not (data / "env/half a package").exists()
         ), "all is installed again"
         assert run("--data", str(data))[:2] == (0, ""), "and only once"
-        # an update, while the editor of before is open: that one is shown, and nothing changes
+
+
+def test_update() -> None:
+    """While the editor of before is open, that one is shown, and nothing changes under it."""
+    with computer() as (top, data, env, run, begin):
+        uv = top / "bin/uv"
+        whole = uv.read_text()
+        run("--data", str(data))
         editor = begin("env/bin/python.waits", "waits")
         uv.write_text(whole.replace("[ -x", "! [ -x"))
         code, said, did = run("--data", str(data))
@@ -197,51 +242,40 @@ def test_start() -> None:
             code, said, did = run("--data", str(data), *args)
             assert code == 0 and said == OPEN and f"python -P -m {old}" in did, (said, did)
         stop(editor, signal.SIGTERM)
-        uv.write_text(whole)
-        (top / "link").symlink_to(data)
-        assert f"UV_PROJECT_ENVIRONMENT={data}/env\n" in run("--data", str(top / "link"))[2], (
-            "else an open editor is not known by its path"
-        )
-        code, said, did = run()  # a checkout
-        assert (
-            f"UV_PROJECT_ENVIRONMENT={here}/.venv\n" in did
-            and f"REEL_DATA={here}/.data" in did
-            and "REEL_HOME" not in did
-        ), did
-        linux = [
-            script(bin_ / "uname", "#!/bin/sh\necho Linux\n"),
-            script(bin_ / "xdg-user-dir", '#!/bin/sh\necho "$HOME/"\n'),
-        ]
-        assert f"REEL_HOME={top}/Videos/Reels\n" in run("--data", str(data))[2], (
-            "somebody who has switched the folder Videos off"
-        )
-        for tool in linux:
-            tool.unlink()
 
+
+def test_computer_lacks() -> None:
+    """The user reads what the computer lacks, and nothing is done."""
+    with computer() as (top, data, env, run, begin):
+        run("--data", str(data))
         if MAC:
-            old = script(bin_ / "sw_vers", "#!/bin/sh\necho 14.7.1\n")
+            script(top / "bin/sw_vers", "#!/bin/sh\necho 14.7.1\n")
             code, said, did = run("--data", str(data))
             assert (
                 code == 1
                 and said == "The editor needs macOS 15 or later. This Mac has macOS 14.7.1.\n"
                 and not did
             ), said
-            old.unlink()
         bare = top / "a Linux computer without curl"
         bare.mkdir()
         for tool in ("bash", "uname", *["sw_vers"] * MAC):
             (bare / tool).symlink_to(shutil.which(tool))
-        had, env["PATH"] = env["PATH"], str(bare)
+        env["PATH"] = str(bare)
         assert run("--data", str(data)) == (
             1,
             "The program curl is missing on this computer. Install it, then start the editor "
             "again.\n",
             "",
         )
-        env["PATH"] = had
 
-        # no uv, or an old one: the pinned one is fetched, checked, and kept
-        text = Path(start).read_text()
+
+def test_fetches_uv() -> None:
+    """Without uv, or with an old one, the pinned one is fetched, checked, and kept."""
+    with computer() as (top, data, env, run, begin):
+        start, bin_, log = top / "the plug in é/start.sh", top / "bin", top / "log"
+        uv = bin_ / "uv"
+        run("--data", str(data))
+        text = start.read_text()
         version = re.search(r"version=([\d.]+)", text)[1]
         system_ = {"Darwin arm64": 0, "Darwin x86_64": 1, "Linux aarch64": 2, "Linux x86_64": 3}[
             subprocess.check_output(["uname", "-sm"], text=True).strip()
@@ -268,7 +302,7 @@ def test_start() -> None:
             f"https://github.com/astral-sh/uv/releases/download/{version}/{name}.tar.gz" in did
             and "--proto =https --retry 3 --connect-timeout 60 --speed-time 60 " in did
         ), did
-        Path(start).write_text(text.replace(bad, good))
+        start.write_text(text.replace(bad, good))
         script(bin_ / "curl", curl.format(log=log, do='echo half > "$2"; exit 22'))
         code, said, did = run("--data", str(data))
         assert code == 1 and "could not be fetched" in said and "sync" not in did and not left(), (
