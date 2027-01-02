@@ -4,4 +4,9 @@ It analyses a multi-take talking-head recording into output/analysis/, starts it
 output/edit/ and renders the edit.
 """
 
-__version__ = "0.1.0"
+import json
+from pathlib import Path
+
+_MANIFEST = Path(__file__).parents[1] / ".claude-plugin" / "plugin.json"
+# the version of the app, which each analysis writes down
+__version__: str = json.loads(_MANIFEST.read_text())["version"]
