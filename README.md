@@ -26,6 +26,18 @@
   </picture>
 </p>
 
+## On this page
+
+- [This is not just a reel editor](#this-is-not-just-a-reel-editor): what makes it different
+- [Get it in three steps, no tech skills needed](#get-it-in-three-steps-no-tech-skills-needed)
+- [Ten jobs you no longer have](#ten-jobs-you-no-longer-have): what it does to your video
+- [Four steps, and no timeline](#four-steps-and-no-timeline): how you work with it
+- [Then just tell Claude](#then-just-tell-claude): how you change things by chat
+- [What you need](#what-you-need), and how long it takes
+- [Your videos stay with you](#your-videos-stay-with-you): where they are, and what leaves your computer
+- [Update it, or remove it](#update-it-or-remove-it)
+- [When something does not work](#when-something-does-not-work)
+
 ## This is not just a reel editor
 
 An editor gives you a timeline and a hundred buttons. The rest is up to you: you have to know that a head belongs in the middle, that pauses make
