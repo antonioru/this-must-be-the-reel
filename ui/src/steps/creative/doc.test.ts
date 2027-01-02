@@ -20,7 +20,6 @@ test("the cards: the reel's order, without a time last; a sound with its picture
     ["overlays/gull.svg", 0, "kept"], ["overlays/flag.svg", 0, "removed"], ["sfx/drum-loop.wav", "sound", "removed"]]);
   expect(list.find(c => c.leftOut)).toMatchObject({ start: null, leftOut: expect.stringContaining("not said") });
   expect(at(open(C), "overlays/gull.svg").refused).toContain("no file");
-  expect(at(open(C), "overlays/sleepy-cat.gif").warnings).toEqual(["Already used in Window garden."]);
   expect(cards(open(C), null)).toHaveLength(list.length);
 });
 

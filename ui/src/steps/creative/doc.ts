@@ -17,7 +17,6 @@ export type Card = {
   state: State; // todo: something of it is not decided
   leftOut: string | null;
   refused: string | null; // by the check: the export would stop on it
-  warnings: string[];
   note: string;
 };
 
@@ -98,8 +97,6 @@ export function cards(d: Doc, check: Check | null): Card[] {
       state: !here ? "removed" : parts.some(x => live.has(x.id) && x.entry.by === "auto") ? "todo" : "kept",
       leftOut: here ? check?.left_out.find(x => x.key === main.key)?.why ?? null : null,
       refused: here ? check?.refused.find(x => keys.has(x.key))?.error ?? null : null,
-      warnings: [...(check?.warnings.filter(x => keys.has(x.key)).map(x => x.text) ?? []), ...(here && time ? check?.left_out ?? [] : [])
-        .filter(x => x.key !== main.key && sounds.some(s => s.key === x.key && live.has(s.id))).map(x => `${title(sounds.find(s => s.key === x.key)!.entry)} is not heard: ${x.why}`)],
       note: main.entry.note,
     };
   };

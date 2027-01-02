@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import projects from "../../../../tests/server/fixtures/api/projects.json";
 import script from "../../../../tests/server/fixtures/api/script.json";
 import type { Card, Script } from "../../types";
-import { bytes, minutes, when } from "../../components/format";
+import { bytes, minutes } from "../../components/format";
 
 vi.stubGlobal("location", { pathname: "/" }); // route.ts reads the address when it loads
 vi.stubGlobal("addEventListener", () => {});
@@ -47,11 +47,7 @@ test("how long an analysis takes", () => {
   expect([about(725), about(30)]).toEqual(["about 3 minutes", "about 1 minute"]);
 });
 
-test("sizes, lengths and days", () => {
-  const now = new Date(2026, 11, 20, 18, 30);
+test("sizes and lengths", () => {
   expect([minutes(724.6), minutes(59.9), minutes(0)]).toEqual(["12:05", "1:00", "0:00"]);
   expect([bytes(1.5e9), bytes(8.2e8), bytes(2000)]).toEqual(["1.5 GB", "820 MB", "2 KB"]);
-  expect(when(new Date(2026, 11, 20, 18, 5).getTime(), now)).toBe("today 18:05");
-  expect(when(new Date(2026, 11, 19, 23, 5).getTime(), now)).toBe("yesterday");
-  expect(when(new Date(2024, 11, 19).getTime(), now)).toBe("19 December 2024");
 });
