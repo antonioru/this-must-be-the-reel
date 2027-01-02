@@ -264,7 +264,7 @@ def test_memes_used(monkeypatch, tmp_path, caplog) -> None:
             )
         )
 
-    assert memes_used() == {}  # no projects, no library
+    assert memes_used(d) == {}  # no projects, no library
     (d / "library/memes").mkdir(parents=True)
     for name in ("disaster-girl.jpg", "cat.gif", "dog.gif", ".DS_Store"):
         (d / "library/memes" / name).touch()
@@ -281,7 +281,7 @@ def test_memes_used(monkeypatch, tmp_path, caplog) -> None:
     edit(d / "projects/.creative/edit", "overlays/dog.gif")  # no slug, no reel
     edit(d / "output/edit", "overlays/cat.gif")
     edit(d / "output/edit-2", "overlays/cat-crop.gif")
-    assert memes_used() == {
+    assert memes_used(d) == {
         "disaster-girl.jpg": ["One", "two"],
         "cat.gif": ["output/edit", "output/edit-2"],
     }
@@ -296,6 +296,6 @@ def test_memes_used(monkeypatch, tmp_path, caplog) -> None:
     assert not caplog.messages
     # half a file: the others still count, and the log says so
     (two / "edit/overlays.json").write_text("{")
-    assert memes_used()["disaster-girl.jpg"] == ["One"] and str(two) in caplog.messages[0], (
+    assert memes_used(d)["disaster-girl.jpg"] == ["One"] and str(two) in caplog.messages[0], (
         caplog.text
     )

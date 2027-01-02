@@ -10,7 +10,6 @@ Most recordings of a camera or a screen are ordinary: they are used as they are.
 
 from __future__ import annotations
 
-import logging
 import shutil
 import subprocess
 import tempfile
@@ -22,8 +21,6 @@ import numpy as np
 from engine import ffmpeg
 from engine.progress import counter
 from shared import put
-
-log = logging.getLogger(__name__)
 
 RATES = [
     Fraction(24000, 1001),
@@ -63,13 +60,14 @@ def needs_copy(v: dict) -> list[str]:
     ]
 
 
-def table(transfer: str, n: int = 33) -> str:
+def table(transfer: str) -> str:
     """HDR (HLG or PQ, BT.2020) to an ordinary picture (BT.709), as a table for ffmpeg's lut3d.
 
     Every ffmpeg has that filter (zscale not). HDR's white paper is 203 nits (BT.2408): it comes
     out at 86 %. Everything below 127 nits keeps its light, what is brighter is squeezed into the
     rest.
     """
+    n = 33
     b, g, r = np.meshgrid(*[np.linspace(0, 1, n)] * 3, indexing="ij")
     e = np.stack([r, g, b], -1).reshape(-1, 3)
     if transfer == "smpte2084":

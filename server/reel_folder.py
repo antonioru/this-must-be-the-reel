@@ -16,4 +16,5 @@ class Place(Reel):
         super().__init__(root, root / "edit", root / "analysis")
         self.slug = slug
         self.name = name
+        self.exports = root / "exports"
         self.jobs = root / jobs  # state and logs of its jobs

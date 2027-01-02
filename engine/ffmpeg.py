@@ -127,12 +127,12 @@ def probe(video: Path) -> Source:
     )
 
 
-def extract_audio(video: Path, wav: Path, sample_rate: int = 16000) -> None:
+def extract_audio(video: Path, wav: Path) -> None:
     """Mono 16-bit PCM for analysis (channels are averaged)."""
     with writing(wav) as part:
         run(
             *("ffmpeg", "-v", "error", "-y", "-i", str(video)),
-            *("-vn", "-ac", "1", "-ar", str(sample_rate), "-c:a", "pcm_s16le", str(part)),
+            *("-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(part)),
         )
 
 

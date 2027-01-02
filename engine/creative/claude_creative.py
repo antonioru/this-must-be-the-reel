@@ -242,7 +242,7 @@ class CreativeStep:
         return out
 
     def _pictures(self) -> list[str]:
-        used = memes_used(self.reel.root)
+        used = memes_used(self.reel.home)
         files = {
             "this video's own": sorted(
                 f"overlays/{f.name}" for f in brief.files_in(self.reel.edit / "overlays")

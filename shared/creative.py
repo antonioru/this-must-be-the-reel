@@ -195,7 +195,7 @@ class Removed(Model):
     effects: list[SoundEffect] = []
 
 
-def memes_used(but: Path | None = None) -> dict[str, list[str]]:
+def memes_used(but: Path) -> dict[str, list[str]]:
     """The memes of the library that a reel already uses: {file name: the reels}.
 
     Leaves out the reel in the folder `but` (a project, or an edit). Looks in every project and in
@@ -214,7 +214,7 @@ def memes_used(but: Path | None = None) -> dict[str, list[str]]:
     )
     for f in sorted(edits) + sorted(paths.ROOT.glob("output/edit*/overlays.json")):
         edit = f.parent
-        if but and but.resolve() in (edit.resolve(), edit.parent.resolve()):
+        if but.resolve() in (edit.resolve(), edit.parent.resolve()):
             continue
         try:
             named = {

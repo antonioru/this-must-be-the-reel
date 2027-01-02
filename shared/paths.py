@@ -86,8 +86,6 @@ class Reel:
         self.cover_settings = self.cover / "cover.json"
         self.cover_picture = self.cover / "cover.jpg"
 
-        self.exports = root / "exports" if root else edit.parent
-
 
 def models_dir() -> Path:
     """Where downloaded models live (.data/models).

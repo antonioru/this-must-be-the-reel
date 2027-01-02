@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import base64
 import json
-import logging
 import re
 import secrets
 import select
@@ -70,8 +69,6 @@ from .tell import opened
 
 if TYPE_CHECKING:
     from .routes import Handler
-
-log = logging.getLogger(__name__)
 
 HOLD_S = 25  # how long a request is held, before who asks begins anew
 AWAY_S = 3  # between two requests, somebody who waits is not there for a moment

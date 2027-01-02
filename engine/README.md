@@ -502,8 +502,7 @@ in the same file. This one holds a close-up for 1.2 s of the recording, where th
 - A mistake stops the render, which says where it is. A shot for a moment that the reel doesn't play (its scene plays
   another take) is left out, with a warning, and is back as soon as that take is.
 
-The render, the sound effects' proposals and the page's preview all play your cuts and shots this way
-(`shared.with_own_shots`).
+The render and the page's preview both play your cuts and shots this way (`shared.with_own_shots`).
 
 ## Render
 

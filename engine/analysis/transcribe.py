@@ -32,9 +32,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-def plan_chunks(
-    env: np.ndarray, threshold: float, max_s: float, min_s: float = 3.0
-) -> list[tuple[float, float]]:
+def plan_chunks(env: np.ndarray, threshold: float, max_s: float) -> list[tuple[float, float]]:
     """Split the whole recording into chunks at the middle of silences.
 
     Every sample is inside exactly one chunk (nothing is left untranscribed even if the energy
@@ -55,7 +53,7 @@ def plan_chunks(
         else:
             k += 1
     chunks: list[tuple[int, int]] = []
-    start, max_f, min_f = 0, int(max_s / HOP_S), int(min_s / HOP_S)
+    start, max_f, min_f = 0, int(max_s / HOP_S), int(3.0 / HOP_S)
     for c in cuts + [n]:
         while c - start > max_f:  # no usable silence: cut at the quietest point
             lo, hi = start + min_f, start + max_f
