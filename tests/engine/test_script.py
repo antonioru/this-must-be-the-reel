@@ -202,6 +202,10 @@ def test_make_left_out() -> None:
         spoken((a, 0), (BREAD, 10), ("no wait", 20), (BREAD, 25), (b, 35), (BREAD, 45)), 1.5
     )
     assert f": {a}]" in md and f": {b}]" in md and md.count("Left out") == 2, md
+    # right after the last attempt
+    good = ("That one was good.", 27)
+    md = write_script.make(spoken((CAT, 0), (CAT, 10), (CAT, 20), good), 1.5)
+    assert passages(md) == [CAT] and "[Left out at 0:27: That one was good.]" in md, md
     # alike, but said in one breath: each is listed
     alike = spoken((CAT, 0), (CAT, 10), ("Nobody owns the plan. Nobody reads the plan.", 20))
     md = write_script.make(alike, 1.5)
@@ -279,13 +283,30 @@ def test_make_goes_back() -> None:
         assert passages(md) == [BREAD], md
 
 
-def test_make_passage_without_a_hole() -> None:
+def test_make_one_word_less() -> None:
+    """Said again with one word more or less, the last attempt goes, as with any other: also where
+    it corrects a sentence between two others. Not one that broke off before the last word, or
+    lacks more than one.
+    """
+    whole, less = "She sells warm bread.", "She sells bread."
+    for said, want in (
+        ([(CAT, 0), (less, 10), (whole, 20)], [CAT, whole]),
+        ([(CAT, 0), (whole, 10), (less, 20)], [CAT, less]),
+        ([(f"{CAT} {less}", 0), (f"{whole} {SONG}", 8)], [CAT, f"{whole} {SONG}"]),
+        ([(CAT, 0), (whole, 10), ("She sells warm", 20)], [CAT, whole]),
+        ([(CAT, 0), (whole, 10), ("Warm bread.", 20)], [CAT, whole]),
+    ):
+        md = write_script.make(spoken(*said), 1.5)
+        assert passages(md) == want, md
+
+
+def test_make_keeps_the_order() -> None:
     """The last attempt says the sentence in the middle only in part. What comes after it is not
     put before it.
     """
-    cat = CAT.split(". ")[0]
+    cat, heat = CAT.split(". ")
     md = write_script.make(spoken((CAT, 0), (f"{cat}. It does not mind. {BREAD}", 20)), 1.5)
-    assert passages(md) == [CAT, BREAD], md
+    assert passages(md) == [f"{cat}.", heat, BREAD], md
 
 
 def test_make_once() -> None:

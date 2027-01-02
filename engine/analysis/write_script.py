@@ -12,8 +12,7 @@ with remarks in between.
     Pieces in a row, up to a pause of gap_s or a line that this attempt has already said.
 4. passages
     The lines in the order they were first said, each taken from the last attempt that says it in
-    full, with the lines around it that this attempt says in full too, up to the first that it does
-    not.
+    full, with the lines around it that are taken from there too, up to the first that is not.
 
 What reads as a remark is left out, and stands in its place as a [direction] with its time: nothing
 is dropped silently, and without its brackets it is part of the script.
@@ -228,17 +227,22 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
     return out
 
 
-def _in_full(line: int, attempts: list[_Attempt]) -> list[_Attempt]:
-    """The attempts that say all of a line, and not much more.
+def _last_in_full(line: int, attempts: list[_Attempt]) -> _Attempt:
+    """The last attempt that says all of a line, and not much more.
 
-    All of it: as many different words as any other. More: one that goes back in itself says some
-    of them again ("The whole team just pull The whole team just bought…").
+    All of it: as many different words as any other, or one less, but not the one at the end: who
+    lacks that one broke off. More: one that goes back in itself says some of them again ("The
+    whole team just pull The whole team just bought…").
     """
     said = {a: [p.tokens for p in a.pieces if p.line == line] for a in attempts if line in a.lines}
     different = {a: len(set().union(*map(_pairs, its))) for a, its in said.items()}
     size = {a: sum(map(len, its)) for a, its in said.items()}
-    whole = [a for a in said if different[a] >= FULL * max(different.values())]
-    return [a for a in whole if FULL * size[a] <= min(size[b] for b in whole)]
+    end = {a: its[-1][-1:] for a, its in said.items()}
+    most = max(different.values())
+    ends = [end[a] for a in said if different[a] == most]
+    whole = [a for a in said if different[a] >= min(FULL * most, most - (end[a] in ends))]
+    least = min(size[a] for a in whole)
+    return [a for a in whole if min(FULL * size[a], size[a] - 1) <= least][-1]
 
 
 def make(words: list[Word], gap_s: float) -> str:
@@ -251,7 +255,7 @@ def make(words: list[Word], gap_s: float) -> str:
     _find_lines(pieces)
     attempts = _find_attempts(pieces, words, gap_s)
     remarks = _find_remarks(pieces, attempts, words)
-    in_full = {x: _in_full(x, attempts) for x in {p.line for p in pieces}}
+    last = {x: _last_in_full(x, attempts) for x in {p.line for p in pieces}}
     done = set(remarks)
     # said several times, it stands there once. Not once for each line: a line can have two
     # sentences, where a remark in both joined them
@@ -265,13 +269,9 @@ def make(words: list[Word], gap_s: float) -> str:
             passages.append([p])
         if p.line in done:
             continue
-        # of each attempt with this line: what it says in full, in a row, that no passage has yet
-        found = [
-            a.around(p.line, {x for x in a.lines - done if a in in_full[x]})
-            for a in in_full[p.line]
-        ]
-        sizes = [sum(len(q.tokens) for q in f) for f in found]
-        passages.append([f for f, n in zip(found, sizes) if n >= FULL * max(sizes)][-1])
+        attempt = last[p.line]
+        its = {x for x in attempt.lines - done if last[x] is attempt}
+        passages.append(attempt.around(p.line, its))
         done |= {q.line for q in passages[-1]}
     if sum(len(p.tokens) for f in passages for p in f if p.line not in remarks) < SCRIPT_MIN:
         raise ValueError(NO_SPEECH)

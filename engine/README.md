@@ -238,8 +238,9 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
    of their words are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
    second says all of the first.
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
-3. Each line is taken from the last attempt that says it in full, with the lines beside it that this attempt says in full too: a
-   paragraph. In full is with as many different words as any other attempt, and with few of them twice.
+3. Each line is taken from the last attempt that says it in full, with the lines beside it that are taken from there too: a
+   paragraph. In full is with as many different words as any other attempt, or one less (not the one at the end), and with few of
+   them twice.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
    that mostly repeats itself, or beside lines that two other attempts say without them. Each stands in its place in the file as a
    direction, once however often it was said: `[Left out at 0:56: That was the easy part.]`.
