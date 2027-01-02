@@ -12,7 +12,8 @@ with remarks in between.
     Pieces in a row, up to a pause of gap_s or a line that this attempt has already said.
 4. passages
     The lines in the order they were first said, each taken from the last attempt that says it in
-    full, with as many of the lines after it as that attempt has.
+    full, with the lines around it that this attempt says in full too, up to the first that it does
+    not.
 
 What reads as a remark is left out, and stands in its place as a [direction] with its time: nothing
 is dropped silently, and without its brackets it is part of the script.
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from itertools import groupby
 
 from engine import language
 from engine.script import ends_sentence, normalize
@@ -61,6 +63,11 @@ class _Piece:
 @dataclass(eq=False)
 class _Attempt:
     pieces: list[_Piece] = field(default_factory=list)
+
+    def around(self, line: int, lines: set[int]) -> list[_Piece]:
+        """The pieces in a row that say one of these lines, where this line is among them."""
+        runs = [list(run) for _, run in groupby(self.pieces, lambda p: p.line in lines)]
+        return next(run for run in runs if any(p.line == line for p in run))
 
     @property
     def lines(self) -> set[int]:
@@ -243,9 +250,9 @@ def make(words: list[Word], gap_s: float) -> str:
             passages.append([p])
         if p.line in done:
             continue
-        # of each attempt with this line: what it says in full that no passage has yet
+        # of each attempt with this line: what it says in full, in a row, that no passage has yet
         found = [
-            [q for q in a.pieces if q.line not in done and a in in_full[q.line]]
+            a.around(p.line, {x for x in a.lines - done if a in in_full[x]})
             for a in in_full[p.line]
         ]
         sizes = [sum(len(q.tokens) for q in f) for f in found]

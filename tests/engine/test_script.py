@@ -248,6 +248,15 @@ def test_make_goes_back() -> None:
         assert passages(md) == [BREAD], md
 
 
+def test_make_passage_without_a_hole() -> None:
+    """The last attempt says the sentence in the middle only in part. What comes after it is not
+    put before it.
+    """
+    cat = CAT.split(". ")[0]
+    md = write_script.make(spoken((CAT, 0), (f"{cat}. It does not mind. {BREAD}", 20)), 1.5)
+    assert passages(md) == [CAT, BREAD], md
+
+
 def test_make_once() -> None:
     """Nothing repeats: whatever is long enough is a passage, also sentences that are alike, and
     the short is listed.
