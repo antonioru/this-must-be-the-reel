@@ -295,17 +295,11 @@ def test_commands() -> None:
             ("render", {"size": "4k"}),
             ("analyze", {"--force": "asr"}),
         ):
-            try:
+            with pytest.raises(ValueError):
                 command(kind, p, options)
-            except ValueError:
-                continue
-            raise AssertionError(f"accepted: {kind} {options}")
         for kind, options in (("analyze", {}), ("export", {"size": "1080"})):
-            try:
+            with pytest.raises(ValueError):
                 command(kind, one, options)
-            except ValueError:
-                continue
-            raise AssertionError(f"accepted for one edit: {kind} {options}")
 
 
 def test_each_kind() -> None:

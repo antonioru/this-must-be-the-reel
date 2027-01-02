@@ -253,17 +253,13 @@ def test_wrong_script() -> None:
     found: left to run, the few words found by chance ("the lazy", "over", "my box") make scattered
     takes of passages nobody said.
     """
-    try:
+    with pytest.raises(ValueError, match=r"test\.md.*of its 19 words"):
         detect(
             "# Other\n"
             "\n"
             "The lazy cat sleeps over my box. It purrs, it eats, and then it leaves with a dozen "
             "mice.\n"
         )
-    except ValueError as e:
-        assert "test.md" in str(e) and "of its 19 words" in str(e), e
-    else:
-        raise AssertionError("another recording's script was analysed")
 
 
 def test_take_that_goes_back() -> None:
