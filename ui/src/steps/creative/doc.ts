@@ -132,6 +132,7 @@ export const cards = (d: Doc, check: Check | null): Card[] => {
     const keys = new Set(parts.map(x => x.key))
     const time = shown.get(main.key)
     const words = main.entry.words
+    const stands = parts.some(x => live.has(x.id) && x.entry.by === 'auto') ? 'todo' : 'kept'
     // the check says nothing of what was removed
     const about = !time && !here && words ? said(check?.lines ?? [], words)[main.entry.nth - 1]?.at ?? null : null
     return {
@@ -141,7 +142,7 @@ export const cards = (d: Doc, check: Check | null): Card[] => {
       gone: new Set(here ? sounds.filter(s => !live.has(s.id)).map(s => s.id) : []),
       start: time?.start ?? about,
       end: time?.end ?? about,
-      state: !here ? 'removed' : parts.some(x => live.has(x.id) && x.entry.by === 'auto') ? 'todo' : 'kept',
+      state: here ? stands : 'removed',
       leftOut: here ? check?.left_out.find(x => x.key === main.key)?.why ?? null : null,
       refused: here ? check?.refused.find(x => keys.has(x.key))?.error ?? null : null,
       note: main.entry.note
@@ -257,7 +258,10 @@ export const takeBack = (d: Doc, saved: Doc, which: Set<number>): Doc => {
 
   const on = goesWith(d)
   const before = goesWith(saved)
-  for (const id of which) before.has(id) ? on.set(id, before.get(id)!) : on.delete(id)
+  for (const id of which) {
+    if (before.has(id)) on.set(id, before.get(id)!)
+    else on.delete(id)
+  }
   return pointed({
     overlays: back(d.overlays, saved.overlays),
     effects: back(d.effects, saved.effects),
@@ -318,7 +322,8 @@ export const say = (note: string): string => note
 export const kindOf = (e: Overlay | SoundEffect, made: Set<string>): string => {
   if (!('type' in e)) return 'Sound'
   if (e.type === 'icon') return 'Icon'
-  if (e.type === 'meme') return isArticle(e) ? 'Article' : made.has(e.asset) || /\/scene[-_]/.test(e.asset) ? 'Animation' : 'Meme'
+  if (isArticle(e)) return 'Article'
+  if (e.type === 'meme') return made.has(e.asset) || /\/scene[-_]/.test(e.asset) ? 'Animation' : 'Meme'
   return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+$/u.test(e.text) ? 'Emoji' : 'Text'
 }
 
@@ -330,14 +335,17 @@ export const assetOf = ({ kind, file }: LibraryFile): string => {
 }
 
 /** Which folder of the library a file that Claude asked for goes into. */
-export const homeOf = ({ entry }: Wanted): LibraryFile['kind'] => (!('type' in entry) ? 'sfx' : entry.type === 'icon' ? 'logos' : 'memes')
+export const homeOf = ({ entry }: Wanted): LibraryFile['kind'] => {
+  if (!('type' in entry)) return 'sfx'
+  return entry.type === 'icon' ? 'logos' : 'memes'
+}
 
 /** Something that a run asked for, and what becomes of it once the user gives the file, where its words are said: a logo floats by the head, a
  *  sound is heard, any other picture takes the upper half. The server fills in the rest of the entry. */
 export const wantedOf = ({ kind, name, why, words }: Ask): Wanted => {
   const when = { words, nth: 1, by: 'user', note: why }
-  const entry = kind === 'sound' ? when : kind === 'logo' ? { type: 'icon', position: 'tracking', ...when } : { type: 'meme', layout: 'top-half', ...when }
-  return { do: 'picture', name, search: name, entry } as Wanted
+  const picture = kind === 'logo' ? { type: 'icon', position: 'tracking' } : { type: 'meme', layout: 'top-half' }
+  return { do: 'picture', name, search: name, entry: kind === 'sound' ? when : { ...picture, ...when } } as Wanted
 }
 
 /** The changes that put in a file that the user gave. An icon comes in with a sound, as the others do. */

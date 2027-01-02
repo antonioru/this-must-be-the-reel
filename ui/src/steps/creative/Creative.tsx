@@ -53,7 +53,9 @@ const At = ({ job, heard }: { job: Job, heard: boolean }) => {
   if (now === 'quiet') {
     return <Write why="Claude has been quiet for a while. It may still be thinking." say="How far are the ideas for my video?" />
   }
-  return now && <Text c="dimmed" aria-live="polite">{now === 'waiting for Claude' ? 'Asking Claude in the chat…' : /^Claude/.test(now) ? now : `Claude is ${now}`}</Text>
+  if (!now) return null
+  const does = /^Claude/.test(now) ? now : `Claude is ${now}`
+  return <Text c="dimmed" aria-live="polite">{now === 'waiting for Claude' ? 'Asking Claude in the chat…' : does}</Text>
 }
 
 /** Step 3: what goes on top. Claude proposes it, the user looks through it and says what to change. */
@@ -82,8 +84,11 @@ export const Creative = () => {
   }, [slug])
 
   useEffect(() => {
-    on ? setData(null) : read()
-    if (!on) news.read()
+    if (on) setData(null)
+    else {
+      read()
+      news.read()
+    }
   }, [on, read]) // what a run brought is another review
 
   const anew = !!data && detail.summary!.analysed_at > data.film.S.generated_at
@@ -402,7 +407,7 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       stage="creative"
       detail={detail}
       notice={wrongIn(detail, error, () => setError(null))}
-      title={here.length === 1 ? 'One idea' : here.length ? `${here.length} ideas` : 'No ideas yet'}
+      title={counted(here.length)}
       about={here.length
         ? 'Tap an idea to see its moment in the video. Keep what you like, and remove the rest.'
         : 'Have Claude look for some, or say in the chat what you want to see.'}
@@ -486,6 +491,12 @@ const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   )
 }
 
+/** The title over the ideas. */
+const counted = (n: number) => {
+  if (!n) return 'No ideas yet'
+  return n === 1 ? 'One idea' : `${n} ideas`
+}
+
 const Moment = ({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
   x: Idea
   kind: string
@@ -499,10 +510,11 @@ const Moment = ({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
   const e = (x.overlay ?? x.sounds[0]).entry
   const name = title(e)
   const wrong = x.refused ?? x.leftOut
+  const icon = x.overlay ? <IconBulb size={28} /> : <IconMusic size={28} />
   return (
     <Card component="li" id={`idea-${x.id}`} className={`idea${open ? ' open' : ''}${onBack ? ' out' : ''}`} padding="xs">
       <span className="shot">
-        {src ? <img src={src} alt="" loading="lazy" onError={noFrame} /> : x.overlay ? <IconBulb size={28} /> : <IconMusic size={28} />}
+        {src ? <img src={src} alt="" loading="lazy" onError={noFrame} /> : icon}
         <Badge variant="white" c="dimmed" fz={12} fw={600} tt="none">{kind}</Badge>
       </span>
       <UnstyledButton className="name" disabled={!onOpen} aria-pressed={open} onClick={onOpen}>{name}</UnstyledButton>

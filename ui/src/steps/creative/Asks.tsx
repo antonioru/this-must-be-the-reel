@@ -94,6 +94,7 @@ const Picture = ({ search, sound, onFile, onSkip }: {
     setBusy(false)
   }
 
+  const add = sound ? 'Add the sound' : 'Add the picture'
   return (
     <Group
       gap={6}
@@ -125,7 +126,7 @@ const Picture = ({ search, sound, onFile, onSkip }: {
       <Choose
         size="xs"
         variant="light"
-        text={busy ? 'Adding…' : sound ? 'Add the sound' : 'Add the picture'}
+        text={busy ? 'Adding…' : add}
         accept={sound ? 'audio/*' : 'image/*'}
         disabled={busy}
         onFile={take}

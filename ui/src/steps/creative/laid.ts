@@ -17,7 +17,8 @@ export const laidOut = (
   last = new Map<number, string>()
 ): Laid[] => overlays.flatMap(({ key, entry, id }) => {
   const shown = check?.overlays.find(x => x.key === key)
-  const src = entry.type === 'meme' ? at(slug, `media/${entry.asset}`) : shown?.media ? media(slug, check!, shown.media) : last.get(id ?? -1)
+  const drawn = shown?.media ? media(slug, check!, shown.media) : last.get(id ?? -1)
+  const src = entry.type === 'meme' ? at(slug, `media/${entry.asset}`) : drawn
   if (src && id !== undefined) last.set(id, src)
   return shown && src ? [{ entry, at: shown, src }] : []
 })
