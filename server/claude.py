@@ -475,9 +475,7 @@ def tell(request: Handler, word: str) -> None:
     if word == "ideas":
         return request.json({"text": _ideas(asked)})
     _spoke = time.monotonic()
-    text = _wish(
-        [{"do": "look"}] if word == "look" else asked if isinstance(asked, list) else [asked]
-    )
+    text = _wish({"do": "look"} if word == "look" else asked)
     with _turn:
         # also what nobody heard: the page has the user ask for it here then
         for name, words in _wants() if word == "look" else ():
@@ -553,12 +551,19 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
     return "\n".join(said)
 
 
-def _wish(asked: list) -> str:
-    """The answers to Claude's requests, in their order."""
+def _requests(sent: dict | list) -> list[dict]:
+    """What Claude asks for: one request or a list of them, each with a "do"."""
+    asked = sent if isinstance(sent, list) else [sent]
     if not all(isinstance(q, dict) and isinstance(q.get("do"), str) for q in asked) or not asked:
         raise RequestError(
             400, "invalid", 'A request is an object with a "do", or a list of them.'
         )
+    return asked
+
+
+def _wish(sent: dict | list) -> str:
+    """The answers to Claude's requests, in their order."""
+    asked = _requests(sent)
     # the page saves what is open: what is read then is what the user sees
     said, at = [], tell_page("look", LOOK_S)
     place, where = _where(at)
@@ -734,12 +739,7 @@ def _ideas(sent: dict | list) -> str:
 
     They are {"run": …, "ask": one or a list}, and at first {"do": "begin"}.
     """
-    asked = sent.get("ask", sent) if isinstance(sent, dict) else sent
-    asked = asked if isinstance(asked, list) else [asked]
-    if not all(isinstance(q, dict) and isinstance(q.get("do"), str) for q in asked) or not asked:
-        raise RequestError(
-            400, "invalid", 'A request is an object with a "do", or a list of them.'
-        )
+    asked = _requests(sent.get("ask", sent) if isinstance(sent, dict) else sent)
     begin, job = _work()
     run = sent.get("run") if isinstance(sent, dict) else None
     if not begin or asked[0]["do"] != "begin" and run != begin.parent.name:
