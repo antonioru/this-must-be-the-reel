@@ -17,7 +17,11 @@ pnpm mock                       # the page without a server, on the example answ
 pnpm test                       # checks: addresses, changes to the scenes and the ideas, what is sent and when, the example answers against types.ts,
                                 # and of theme.ts and styles.css (look.test.ts) that the colours can be read on all they stand on, that
                                 # the page is written for a phone first, and that a finger can press what it draws
+pnpm lint                       # checks how the code is written (eslint.config.js). `pnpm lint:fix` corrects what it can by itself
 ```
+
+There are two TypeScripts in `package.json`: `tsc`, which checks the types, is version 7 (`@typescript/native`). `typescript` is version 6, because ESLint
+cannot read the code with 7 yet.
 
 The page is written for a phone first ([design.md](../docs/design.md), "In one hand"); narrow the window to see how it is laid out on one.
 A phone itself cannot open it yet: the server answers only on this computer ([Security](../server/README.md#security)).

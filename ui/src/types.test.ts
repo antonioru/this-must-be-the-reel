@@ -15,7 +15,7 @@ function check(code: string): string { // what tsc says of it
   const dir = mkdtempSync(here("./.fixtures-")); // in src: an imported JSON has its strings widened, so the answers go in as literals
   try {
     writeFileSync(`${dir}/check.ts`, code);
-    const r = spawnSync(process.execPath, [here("../node_modules/typescript/bin/tsc"), "--noEmit", "--ignoreConfig", "--strict", "--skipLibCheck", "--module", "esnext",
+    const r = spawnSync(process.execPath, [here("../node_modules/@typescript/native/bin/tsc"), "--noEmit", "--ignoreConfig", "--strict", "--skipLibCheck", "--module", "esnext",
       "--moduleResolution", "bundler", "--target", "es2023", "--types", "", `${dir}/check.ts`], { encoding: "utf8" });
     return r.status === 0 ? "" : r.stdout + r.stderr || `tsc ended with ${r.status}`;
   } finally {
