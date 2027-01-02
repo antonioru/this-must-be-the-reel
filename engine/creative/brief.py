@@ -243,6 +243,63 @@ def _script(reel: Reel) -> Path:
     return f
 
 
+def _scene(
+    scene: str, said: list[dict], stills: Stills, heads: Drawer, storyboard: Path
+) -> list[str]:
+    """What the brief says of a scene: its lines, when their words start, the room above the head.
+
+    Writes the scene's picture into `storyboard`, with a frame for each line. `said` has the lines
+    of the whole reel.
+    """
+    tl = stills.tl
+    mine = [x for x in said if x["scene"] == scene]
+    spans = [
+        (a, b) for s, a, b in zip(tl.shots, stills.starts, stills.starts[1:]) if s.scene == scene
+    ]
+    md = [
+        f"### {scene}: {spans[0][0] / tl.fps:.2f}-{spans[-1][1] / tl.fps:.2f} s "
+        f"(`storyboard/{scene}.jpg`)",
+        "",
+    ]
+    pics = []
+    for x in mine:
+        md += [f"    ({'; '.join(x['before'])})"] * bool(x["before"] and x is not said[0])
+        when = ", ".join(f"{w.strip(',.')} {t:.2f}" for w, t in zip(x["words"], x["times"]))
+        room = (
+            f"; {max(0, round(min(heads.head_at(t)[3] for t in x['times']) * tl.height))} px "
+            "above the head"
+            if heads.faces.size
+            else ""
+        )
+        md += [
+            f"- {x['start']:.2f}-{x['end']:.2f} s: {' '.join(x['words'])}",
+            f"    ({when}{room})",
+        ]
+        pic = cv2.resize(
+            stills((x["start"] + x["end"]) / 2),
+            (THUMB, round(THUMB * tl.height / tl.width)),
+            interpolation=cv2.INTER_AREA,
+        )
+        for colour, thick in (((0, 0, 0), 5), ((255, 255, 255), 2)):
+            cv2.putText(
+                pic,
+                f"{x['start']:.1f} s",
+                (8, 28),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.75,
+                colour,
+                thick,
+                cv2.LINE_AA,
+            )
+        pics.append(pic)
+    write_picture(
+        storyboard / f"{scene}.jpg",
+        contact_sheet(pics),
+        [cv2.IMWRITE_JPEG_QUALITY, 88],
+    )
+    return [*md, ""]
+
+
 def brief(reel: Reel, library: Path) -> None:
     """Writes the brief for the reel's edit, with its pictures."""
     out = reel.creative
@@ -289,54 +346,7 @@ def brief(reel: Reel, library: Path) -> None:
         reel.edit,
     )
     for scene in dict.fromkeys(x["scene"] for x in said):
-        mine = [x for x in said if x["scene"] == scene]
-        spans = [
-            (a, b)
-            for s, a, b in zip(tl.shots, stills.starts, stills.starts[1:])
-            if s.scene == scene
-        ]
-        md += [
-            f"### {scene}: {spans[0][0] / tl.fps:.2f}-{spans[-1][1] / tl.fps:.2f} s "
-            f"(`storyboard/{scene}.jpg`)",
-            "",
-        ]
-        pics = []
-        for x in mine:
-            md += [f"    ({'; '.join(x['before'])})"] * bool(x["before"] and x is not said[0])
-            when = ", ".join(f"{w.strip(',.')} {t:.2f}" for w, t in zip(x["words"], x["times"]))
-            room = (
-                f"; {max(0, round(min(heads.head_at(t)[3] for t in x['times']) * tl.height))} px "
-                "above the head"
-                if heads.faces.size
-                else ""
-            )
-            md += [
-                f"- {x['start']:.2f}-{x['end']:.2f} s: {' '.join(x['words'])}",
-                f"    ({when}{room})",
-            ]
-            pic = cv2.resize(
-                stills((x["start"] + x["end"]) / 2),
-                (THUMB, round(THUMB * tl.height / tl.width)),
-                interpolation=cv2.INTER_AREA,
-            )
-            for colour, thick in (((0, 0, 0), 5), ((255, 255, 255), 2)):
-                cv2.putText(
-                    pic,
-                    f"{x['start']:.1f} s",
-                    (8, 28),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.75,
-                    colour,
-                    thick,
-                    cv2.LINE_AA,
-                )
-            pics.append(pic)
-        write_picture(
-            out / "storyboard" / f"{scene}.jpg",
-            contact_sheet(pics),
-            [cv2.IMWRITE_JPEG_QUALITY, 88],
-        )
-        md += [""]
+        md += _scene(scene, said, stills, heads, out / "storyboard")
     md += [
         f"The reel ends {total - said[-1]['end']:.2f} s after its last word.",
         "",
