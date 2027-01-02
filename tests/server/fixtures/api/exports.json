@@ -51,25 +51,6 @@
    "captions": null
   }
  ],
- "preview": {
-  "file": "reel.mp4",
-  "size": "preview",
-  "made_at": "2026-12-20T17:38:09+00:00",
-  "bytes": 7911300,
-  "stale": true,
-  "srt": "reel.srt",
-  "cover": null,
-  "captions": {
-   "words": 49,
-   "heard": 48,
-   "to_check": [
-    {
-     "at": 9.78,
-     "text": "\"Tidemark how\": captioned \"tidemark\", heard \"tide mark\" in the reel; the recording's transcription heard it as captioned"
-    }
-   ]
-  }
- },
  "credits": [
   {
    "file": "ferry-bell.wav",

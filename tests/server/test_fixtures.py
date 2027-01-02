@@ -58,7 +58,7 @@ ROUTES = {
     "library-file": "POST /api/library/logos",
     "exports": f"GET {P}/exports",
     "cover": f"GET {P}/cover",  # and PUT, and POST …/cover/auto
-    "error": f"POST {P}/jobs/render",  # any route's error: here 409
+    "error": f"POST {P}/jobs/creative",  # any route's error: here 409
     "error-refused": f"PUT {P}/creative",  # 400, with the entries
 }
 MAPS = ("options", "criteria", "languages")  # objects whose keys are data, not a format
@@ -187,10 +187,8 @@ def test_one_story() -> None:
         k == j["kind"] for k, j in jobs["jobs"].items()
     )
     assert {j["state"] for j in [*jobs["jobs"].values(), fixture("job-stop")]} == {
-        "idle",
         "running",
         "done",
-        "failed",
         "stopped",
         "interrupted",
     }

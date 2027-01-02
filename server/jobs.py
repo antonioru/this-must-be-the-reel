@@ -50,23 +50,21 @@ KINDS = {
     "analyze": Kind("The analysis", {}),
     "creative": Kind("The creative analysis", {"icons": get_args(IconStyle)}),
     "check": Kind("The check", {}),
-    "sfx": Kind("The search for sounds", {}),
-    "render": Kind("The preview", {}),
     "export": Kind("The export", {"size": ("4k", "1080")}),
 }
+
+
+def called(kind: str) -> str:
+    """A kind in a message to the user. A job of an earlier version can be of one that is gone."""
+    return KINDS[kind].name if kind in KINDS else "A job"
 
 
 class BusyError(RequestError):
     """Another job runs: one at a time on this computer."""
 
     def __init__(self, running: dict) -> None:
-        self.running = running
-        kind = KINDS.get(running["kind"])
         super().__init__(
-            409,
-            "busy",
-            job=kind.name if kind else "A job",
-            project=running["name"] or "the models",
+            409, "busy", job=called(running["kind"]), project=running["name"] or "the models"
         )
 
 

@@ -309,6 +309,9 @@ def test_wish() -> None:
         )
         assert "The analysis is at work for it" in tell(call, "look")
         call(f"{API}/jobs/analyze", "DELETE")
+        old = {"project": "a-reel", "kind": "sfx"}  # of an earlier version
+        with mock.patch.object(claude.jobs, "running", return_value=old):
+            assert "A job is at work for it" in tell(call, "look")
 
 
 def test_video() -> None:

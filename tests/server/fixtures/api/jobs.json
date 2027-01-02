@@ -68,34 +68,6 @@
    "options": {},
    "log": "18:12:21 INFO    check: step check 1/1"
   },
-  "sfx": {
-   "kind": "sfx",
-   "state": "idle",
-   "step": null,
-   "progress": null,
-   "detail": null,
-   "started": null,
-   "ended": null,
-   "error": null,
-   "options": {},
-   "log": ""
-  },
-  "render": {
-   "kind": "render",
-   "state": "failed",
-   "step": {
-    "name": "draw",
-    "i": 1,
-    "n": 3
-   },
-   "progress": 0.0,
-   "detail": null,
-   "started": "2026-12-20T17:45:10+00:00",
-   "ended": "2026-12-20T17:45:13+00:00",
-   "error": "ffmpeg could not write the video: No space left on device",
-   "options": {},
-   "log": "18:45:11 INFO    render: step draw 1/3\n18:45:13 ERROR   reel: ffmpeg could not write the video: No space left on device"
-  },
   "export": {
    "kind": "export",
    "state": "running",

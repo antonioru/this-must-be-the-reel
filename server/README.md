@@ -108,7 +108,7 @@ half-written file. What happens to the choices when the analysis runs again is i
 
 ## Jobs
 
-`models`, `analyze`, `creative`, `check`, `sfx`, `render` (the preview) and `export` run as processes of their own
+`models`, `analyze`, `creative`, `check` and `export` run as processes of their own
 (`python -m engine …`), **one at a time on a computer**: a job holds a lock on `projects/.lock` as long as it lives, so that a
 second server, or the next one after a crash, never runs two. Another start is refused, with what is running.
 - What a job says goes to `<reel>/jobs/<kind>.log`, how it stands to `<kind>.json`. The page asks once a second; the step, the

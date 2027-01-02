@@ -407,7 +407,7 @@ def test_refused() -> None:
 def test_waits() -> None:
     with studio() as (d, p, call):
         new = doc(call)
-        for kind, status in (("creative", 409), ("sfx", 409), ("analyze", 409), ("check", 200)):
+        for kind, status in (("creative", 409), ("analyze", 409), ("check", 200)):
             assert call(f"{API}/jobs/{kind}", "POST", {})[0] == 202
             answer = call(f"{API}/creative", "PUT", new)
             assert answer[0] == status and (
@@ -656,7 +656,6 @@ def test_exports() -> None:
         got = like("exports", call(f"{API}/exports"))
         assert (
             got["exports"] == []
-            and got["preview"] is None
             and got["open"]
             == [{"code": "not_reviewed", "text": "2 proposals not reviewed", "stage": "creative"}]
             and got["pictures"] == ["cat.gif"]
@@ -667,11 +666,12 @@ def test_exports() -> None:
             assert ended(call, f"{API}/jobs/export")["state"] == "done"
             time.sleep(0.02)
         (out / "reel.mp4").write_bytes(b"preview")
-        (out / "reel.captions.md").write_text("of the preview before")
-        os.utime(out / "reel.captions.md", (1, 1))
         (out / "reel-4k.mp4.txt").write_text("no")
         (out / "reel-4k-20260101-000000.mp4").write_text("old")
         os.utime(out / "reel-4k-20260101-000000.mp4", (1, 1))
+        # written before the video: of one that had its name before
+        (out / "reel-4k-20260101-000000.captions.md").write_text(os.environ["STAND_CAPTIONS"])
+        os.utime(out / "reel-4k-20260101-000000.captions.md", (0, 0))
         got = like("exports", call(f"{API}/exports"))
         assert [(x["size"], x["stale"], bool(x["srt"])) for x in got["exports"]] == [
             ("1080", False, True),
@@ -684,11 +684,6 @@ def test_exports() -> None:
             None,
         ]
         assert call(f"{API}/exports/{got['exports'][0]['cover']}") == (200, b"still")
-        assert (
-            got["preview"]["file"] == "reel.mp4"
-            and got["preview"]["size"] == "preview"
-            and got["preview"]["captions"] is None
-        )
         told = got["exports"][0]["captions"]
         assert (told["words"], told["heard"], [x["at"] for x in told["to_check"]]) == (
             3,
@@ -719,6 +714,7 @@ def test_exports() -> None:
             "../x.mp4",
             "..%2Fx.mp4",
             "%2e%2e/edit/cut.json",
+            "reel.mp4",
             "reel-4k.mp4.txt",
             "reel-4k.mp4",
             "reel-8k.mp4",

@@ -245,11 +245,6 @@ def test_commands() -> None:
         assert command("creative", p, {}) == [*run, "creative", "run", *of, "--icons", "hand"]
         assert command("creative", p, {"icons": "8-bit"})[-2:] == ["--icons", "8-bit"]
         assert command("check", p, {}) == [*run, "creative", "check", *of]
-        assert command("sfx", p, {}) == [*run, "sfx", *of] and command("render", p, {}) == [
-            *run,
-            "render",
-            *of,
-        ]
         for size in ("4k", "1080"):
             *cmd, out = command("export", p, {"size": size})
             assert cmd == [*run, "render", *of, f"--{size}", "--out"], cmd
@@ -264,7 +259,6 @@ def test_commands() -> None:
             ("creative", {"icons": True}),
             ("creative", {"model": "opus"}),
             ("export", {"size": "8k"}),
-            ("render", {"size": "4k"}),
             ("analyze", {"--force": "asr"}),
         ):
             with pytest.raises(ValueError):
@@ -323,8 +317,6 @@ def test_each_kind() -> None:
             "analyze",
             "creative",
             "creative",
-            "sfx",
-            "render",
             "render",
         ]
         assert json.loads(call(reel)[1])["jobs"]["creative"]["options"] == {"icons": "hand"}
@@ -391,7 +383,7 @@ def test_full_disk() -> None:
 
         for kind, how, why, *end in (
             ("analyze", "silent", errno.ENOSPC, "failed", TEXT["disk_full"]),
-            ("render", "silent", errno.EIO, "failed", TEXT["cut_off"]),
+            ("creative", "silent", errno.EIO, "failed", TEXT["cut_off"]),
             ("export", "ok", errno.ENOSPC, "done", None),
         ):
             os.environ["STAND"] = how
@@ -410,9 +402,9 @@ def test_full_disk() -> None:
             and ended(call, f"{path}/export")["ended"]
         )
         # its server was killed
-        real(reel / "jobs/sfx.json", jobs.State(kind="sfx", state="running", started="x"))
+        real(reel / "jobs/check.json", jobs.State(kind="check", state="running", started="x"))
         with full(lambda s: True):
-            assert look("sfx") == ["interrupted", TEXT["disk_full"]]
+            assert look("check") == ["interrupted", TEXT["disk_full"]]
             assert (
                 refused(call(f"{path}/check", "POST"), 507, "disk_full") == TEXT["disk_full"]
                 and free()
@@ -429,14 +421,14 @@ def test_full_disk() -> None:
 
         # it works already, but nobody can stop what has no number in the lock: it must not go on
         with mock.patch.object(jobs, "_write", no_room):
-            call(f"{path}/render", "POST")
-            assert ended(call, f"{path}/render")["state"] == "failed" and free()
+            call(f"{path}/export", "POST")
+            assert ended(call, f"{path}/export")["state"] == "failed" and free()
 
 
 def test_stop() -> None:
     with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
-        path = "/api/projects/a-reel/jobs/render"
+        path = "/api/projects/a-reel/jobs/analyze"
         # nothing runs: nothing happens
         assert like("job-stop", call(path, "DELETE"))["state"] == "idle"
         patience = jobs.TERM_S
@@ -507,7 +499,7 @@ def test_refused() -> None:
     with stand_in() as d, running() as call:
         folder = make(d / "projects", "a-reel")
         reel = "/api/projects/a-reel/jobs"
-        for kind in ("rm", "models"):
+        for kind in ("rm", "render", "models"):
             refused(call(f"{reel}/{kind}", "POST"), 400, "invalid")
             refused(call(f"{reel}/{kind}", "DELETE"), 400, "invalid")
         for kind, body in (
@@ -528,16 +520,41 @@ def test_refused() -> None:
         assert refused(call(f"{reel}/export", "POST"), 409, "scenes_first") == TEXT["scenes_first"]
         refused(call(f"{reel}/creative", "POST"), 409, "scenes_first")
         (d / "a-reel.mov").rename(d / "away.mov")
-        for kind in ("analyze", "check", "render"):
+        for kind in ("analyze", "check"):
             assert "not where it was" in refused(
                 call(f"{reel}/{kind}", "POST"), 409, "recording_moved"
             )
         (d / "a-reel.mov").write_bytes(b"12345")
         refused(call(f"{reel}/analyze", "POST"), 409, "recording_changed")
         (folder / "edit" / "cut.json").unlink()
-        for kind in ("creative", "check", "render", "sfx", "export"):
+        for kind in ("creative", "check", "export"):
             refused(call(f"{reel}/{kind}", "POST"), 409, "not_analysed")
         assert not runs(d) and not (d / "projects" / ".lock").exists()
+
+
+def test_an_earlier_version() -> None:
+    """What version 0.1.2 left of two kinds of jobs that are gone is in nobody's way, and one of
+    them that it still runs is waited for, as any other.
+    """
+    with stand_in() as d, running() as call:
+        folder, reel = make(d / "projects", "a-reel", scenes_saved_at="x"), "/api/projects/a-reel"
+        for kind in ("sfx", "render"):
+            old = jobs.State(kind=kind, state="running", started="x")
+            jobs.save(folder / f"jobs/{kind}.json", old)
+        (folder / "exports").mkdir()
+        (folder / "exports/reel.mp4").write_bytes(b"its preview")
+        held = {"project": "a-reel", "name": "A reel", "kind": "render", "started": "x"}
+        fd = jobs._take()
+        jobs._write(fd, held | {"pid": 1})
+        now = like("jobs", call(f"{reel}/jobs"))
+        assert now["running"] == held and {j["state"] for j in now["jobs"].values()} == {"idle"}
+        assert refused(call(f"{reel}/jobs/export", "POST"), 409, "busy").startswith(
+            'A job of "A reel" is running.'
+        )
+        os.close(fd)
+        assert call(f"{reel}/jobs/export", "POST")[0] == 202
+        assert ended(call, f"{reel}/jobs/export")["state"] == "done"
+        assert like("exports", call(f"{reel}/exports"))["exports"] == []
 
 
 def server(d: Path) -> tuple[subprocess.Popen, str]:
@@ -565,7 +582,7 @@ def test_servers_come_and_go() -> None:
     with stand_in() as d, running() as call:
         make(d / "projects", "a-reel")
         os.environ["STAND"] = "child"
-        path = "/api/projects/a-reel/jobs/render"
+        path = "/api/projects/a-reel/jobs/analyze"
 
         def begin() -> tuple[subprocess.Popen, int, int]:
             (d / "child").unlink(missing_ok=True)
@@ -590,7 +607,7 @@ def test_servers_come_and_go() -> None:
         p, pid, child = begin()
         p.kill()
         p.wait()
-        assert json.loads(call("/api/projects/a-reel/jobs")[1])["jobs"]["render"][
+        assert json.loads(call("/api/projects/a-reel/jobs")[1])["jobs"]["analyze"][
             "state"
         ] == "running" and not gone(pid)
         assert (
@@ -621,6 +638,6 @@ def test_servers_come_and_go() -> None:
         job = ended(call, path)
         assert job["state"] == "interrupted" and job["ended"], job
         assert (
-            json.loads((d / "projects/a-reel/jobs/render.json").read_text())["state"]
+            json.loads((d / "projects/a-reel/jobs/analyze.json").read_text())["state"]
             == "interrupted"
         )

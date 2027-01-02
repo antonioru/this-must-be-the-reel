@@ -188,7 +188,7 @@ def _sent(body: bytes) -> Edited:
 def _free(place: Place) -> None:
     r = jobs.running()
     # what else writes these files
-    if r and r["project"] == place.slug and r["kind"] in ("creative", "sfx", "analyze"):
+    if r and r["project"] == place.slug and r["kind"] in ("creative", "analyze"):
         raise BusyError(r)
 
 

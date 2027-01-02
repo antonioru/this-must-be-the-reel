@@ -97,13 +97,13 @@ def recording(place: Place) -> Path:
 def ready_for(place: Place, kind: str) -> None:
     """Fail with what a job still waits for: the analysis, the saved scenes, or the recording."""
     p = Project.load(place.root)
-    if kind not in ("models", "analyze"):
+    if kind != "analyze":
         if not place.cut.exists():
             raise RequestError(409, "not_analysed")
         if kind in ("creative", "export") and not p.scenes_saved_at:
             raise RequestError(409, "scenes_first")
     # an analysis makes the copy again
-    if kind != "sfx" and (wrong := p.problem() if kind == "analyze" else _problem(place, p)):
+    if wrong := p.problem() if kind == "analyze" else _problem(place, p):
         raise RequestError(409, *wrong)
 
 

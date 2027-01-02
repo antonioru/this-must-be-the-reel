@@ -502,7 +502,7 @@ def _look(place: Place, where: str, at: dict, step: str | None = None, rules: bo
     if held and held["project"] == place.slug:
         begin, _ = _work()
         said.append(
-            f"{jobs.KINDS[held['kind']].name} is at work for it, and the page shows how far it is."
+            f"{jobs.called(held['kind'])} is at work for it, and the page shows how far it is."
             if not begin or not QUIET_S < _quiet(begin) < float("inf")
             else (
                 f"The helper that makes its ideas has given no sign for {_quiet(begin) / 60:.0f} "

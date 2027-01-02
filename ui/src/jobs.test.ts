@@ -130,4 +130,5 @@ test("why nothing else can start", () => {
   expect([busy(null, project), busy(check, project)]).toEqual([null, null]); // its own check makes room
   expect(busy(running, project)).toBe("Making the final video for “Harbour walk”. This can start when that is done.");
   expect(busy(check, "another")).toBe("Refreshing the pictures for “Harbour walk”. This can start when that is done.");
+  expect(busy({ ...check, kind: "sfx" as Kind }, project)).toBe("Something is at work for “Harbour walk”. This can start when that is done.");
 });

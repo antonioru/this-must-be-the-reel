@@ -49,7 +49,7 @@ projects/                        git-ignored
       history/<stamp>/           overlays.json, sfx.json, report.json as they were before a run, and the files that it replaced
     jobs/<kind>.json  <kind>.log   C6
     exports/
-      reel.mp4 .srt .captions.md               the preview (720×1280): each replaces the last
+      reel.mp4 .srt .captions.md               the preview (720×1280) of a terminal's `reel render`: each replaces the last
       reel-4k-<stamp>.mp4 .srt .captions.md .jpg    an export, with its cover; `reel-1080-<stamp>…` the small one
     cover/
       cover.json cover.jpg       `shared.Cover`, and its picture; any .svg or .png here is a sticker for it
@@ -146,14 +146,13 @@ A count belongs to the last step before it. `draw` has one every 5 % of its fram
 | `analyze` | `copy` (a phone's recording only) `probe` `audio` `sound` `asr` `visual` `detect` `report` | `copy` and `asr` seconds, `visual` frames |
 | `creative` | `brief` `claude` `check` `finish` | in `claude`, what its last request was about; `now waiting for Claude` until it begins, `now quiet` when it gives no sign for long |
 | `check` | `check` | |
-| `sfx` | `sfx` | |
-| `render`, `export` | `draw` `sound` `captions` | `draw` frames |
+| `export` | `draw` `sound` `captions` | `draw` frames |
 
 A cached stage still logs its step. Steps are logged with and without `--project` (they are log lines, not files).
 
 ## C6. Jobs
 
-- **Kinds**: `models analyze creative check sfx render export`. The page has no button for `sfx` and `render`.
+- **Kinds**: `models analyze creative check export`.
 - **One at a time on the machine**, also between two servers: the runner holds `projects_dir()/.lock` (`shared.os_differences.take`: `flock`, and on Windows an open file that
   nobody else may write), writes `{"project", "name", "kind", "pid", "started"}` into it and passes the descriptor to the job (`os_differences.start`), then closes
   its own copy. The lock is free when the job's process has ended, whatever happened to the server. Not free: 409 `busy`.
@@ -171,8 +170,6 @@ A cached stage still logs its step. Steps are logged with and without `--project
 | `analyze` | `analyze --project P` | |
 | `creative` | `creative run --project P --icons I` | `icons`: **hand** 8-bit (bold: default) |
 | `check` | `creative check --project P` | |
-| `sfx` | `sfx --project P` | |
-| `render` | `render --project P` | |
 | `export` | `render --project P --4k --out P/exports/reel-4k-<stamp>.mp4` | `size`: **4k** 1080 |
 
 The page gets a `Job` for each kind, and the one that runs on this computer as `Running`.
@@ -216,7 +213,7 @@ They are in `creative/` of the reel. For an edit without a project, that folder 
 | `history/<stamp>/` | | `creative run`: what it replaced |
 
 - **`overlays.json` and `sfx.json`** have three writers, one at a time: the server (review), `creative run` and `reel sfx`. The server refuses a review save
-  (409 `busy`) while one of `creative`, `sfx`, `analyze` runs on that project.
+  (409 `busy`) while `creative` or `analyze` runs on that project.
 - **A check is out of date** (`check_stale`) with another cut, framing or colour, or when the edit has an entry that it says nothing of. So a save during a
   `check` can leave it out of date when that job ends. The page then starts one more, in Creative and in Export.
 

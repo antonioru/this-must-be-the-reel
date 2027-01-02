@@ -4,7 +4,7 @@
 
 // ---------- jobs (C6) ----------
 
-export type Kind = "models" | "analyze" | "creative" | "check" | "sfx" | "render" | "export";
+export type Kind = "models" | "analyze" | "creative" | "check" | "export";
 export type JobState = "idle" | "running" | "done" | "failed" | "stopped" | "interrupted";
 export type Job = {
   kind: Kind;
@@ -118,7 +118,7 @@ export type LibraryFile = { kind: "memes" | "logos" | "sfx"; file: string };
 
 export type Export = {
   file: string;
-  size: "4k" | "1080" | "preview";
+  size: "4k" | "1080";
   made_at: string;
   bytes: number;
   stale: boolean;
@@ -151,7 +151,6 @@ export type Credit = { file: string; licence: "none" | "credit" | "own" | "unkno
 export type Exports = {
   open: OpenItem[];
   exports: Export[];
-  preview: Export | null;
   credits: Credit[];
   pictures: string[]; // library memes and logos in the reel
 };

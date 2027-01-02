@@ -6,7 +6,7 @@ import type { Job, Jobs, Kind, Running } from "./types";
 
 const DOING: Record<Kind, string> = {
   models: "Getting the tools ready", analyze: "Finding the best takes", creative: "Looking for ideas", check: "Refreshing the pictures",
-  sfx: "Choosing sounds", render: "Making a preview", export: "Making the final video",
+  export: "Making the final video",
 };
 /** What the user sees of a job: its steps, each made of some of the log's, and the share of the time that each usually takes. */
 export const STEPS: Partial<Record<Kind, { text: string; of: string[]; takes: number }[]>> = {
@@ -102,7 +102,8 @@ export async function ended(slug: string, job: Job): Promise<Job> {
 export const busy = (running: Running | null, slug: string): string | null => {
   if (!running || (running.kind === "check" && running.project === slug)) return null;
   const whose = running.kind === "models" ? "" : ` for “${running.name}”`;
-  return `${DOING[running.kind]}${whose}. This can start when that is done.`;
+  // a job that an earlier version started can be of a kind that is gone
+  return `${DOING[running.kind] ?? "Something is at work"}${whose}. This can start when that is done.`;
 };
 
 // ---------- how they are going ----------

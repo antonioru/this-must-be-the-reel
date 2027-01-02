@@ -14,14 +14,14 @@ from . import files, ideas, library, projects
 from .errors import RequestError
 from .reel_folder import Place
 
-EXPORT = re.compile(r"(reel(?:-(4k|1080)(?:-\d{8}-\d{6})?)?)\.(mp4|srt|jpg)")
+EXPORT = re.compile(r"reel-(?:4k|1080)(?:-\d{8}-\d{6})?\.(mp4|srt|jpg)")
 TYPES = {"mp4": "video/mp4", "srt": "text/plain; charset=utf-8", "jpg": "image/jpeg"}
 
 
 def file(place: Place, name: str, *kinds: str) -> Path:
     """An export by its file's name, of one of these kinds (TYPES)."""
     m = EXPORT.fullmatch(name)
-    if not m or m[3] not in kinds:
+    if not m or m[1] not in kinds:
         raise RequestError(404, "invalid", "There is no such export.")
     return files.inside(place.root, "exports", name)
 
@@ -50,10 +50,9 @@ def _captions(video: Path) -> dict | None:
 
 def _shown(place: Place, video: Path) -> dict:
     at, srt, still = video.stat(), video.with_suffix(".srt"), video.with_suffix(".jpg")
-    size = EXPORT.fullmatch(video.name)
     return {
         "file": video.name,
-        "size": size[2] if size and size[2] else "preview",
+        "size": "4k" if video.name.startswith("reel-4k") else "1080",
         "made_at": iso(at.st_mtime),
         "bytes": at.st_size,
         "stale": projects.stale(place, video),
@@ -157,13 +156,9 @@ def _credits(place: Place, effects: list[SoundEffect]) -> list[dict]:
 def listing(place: Place) -> dict:
     """What the page shows in the step Export (Exports of C10)."""
     now, uses = ideas.current(place), library.uses(place)
-    preview = place.exports / "reel.mp4"
     return {
         "open": _open_items(place, now),
         "exports": [_shown(place, f) for f in projects.exports(place) if not f.is_symlink()],
-        "preview": _shown(place, preview)
-        if preview.is_file() and not preview.is_symlink()
-        else None,
         "credits": _credits(place, now.effects),
         "pictures": sorted(uses["logos"] | uses["memes"]),
     }

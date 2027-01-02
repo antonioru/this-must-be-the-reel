@@ -348,7 +348,7 @@ def test_list() -> None:
         told = {
             like("project", call("/api/projects/older"))["problem"]["text"],
             refused(call("/api/projects/older/video"), 409, "recording_moved"),
-            refused(call("/api/projects/older/jobs/render", "POST"), 409, "recording_moved"),
+            refused(call("/api/projects/older/jobs/check", "POST"), 409, "recording_moved"),
         }
         assert told == {TEXT["recording_moved"].format(path=copy)}, told
         projects.ready_for(place("older"), "analyze")  # this one makes the copy again
