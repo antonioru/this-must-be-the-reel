@@ -71,8 +71,8 @@ class Mark:
 
 
 @dataclass
-class Cut:
-    """A shot before framing."""
+class UnframedShot:
+    """Where a shot begins and ends, and why it is cut there. framing.py decides its picture."""
 
     start: float
     end: float
@@ -166,7 +166,7 @@ def plan(
     thr: float,
     mk: dict[int, Mark],
     end_s: float = END_S,
-) -> tuple[list[tuple[float, float]], list[Cut]]:
+) -> tuple[list[tuple[float, float]], list[UnframedShot]]:
     """Clips and shots of the words w0..w1 (one take's part of one scene)."""
     lead = 0.3 if w0 == 0 else min(0.3, max(0.0, words[w0].start - words[w0 - 1].end))
     tail = 0.5 if w1 + 1 >= len(words) else min(0.5, max(0.0, words[w1 + 1].start - words[w1].end))
@@ -194,9 +194,9 @@ def plan(
     b = round(min(b + end_s, max(b, nxt_start - 0.05)), 3)
     edges = [a] + [x for c in removed for x in c] + [b]
     clips = list(zip(edges[::2], edges[1::2]))
-    shots = [Cut(s, e, "start" if i == 0 else "pause") for i, (s, e) in enumerate(clips)]
+    shots = [UnframedShot(s, e, "start" if i == 0 else "pause") for i, (s, e) in enumerate(clips)]
 
-    def inside(c: Cut) -> list[int]:  # the words a shot plays (by their middle)
+    def inside(c: UnframedShot) -> list[int]:  # the words a shot plays (by their middle)
         return [
             k for k in range(w0, w1 + 1) if c.start <= (words[k].start + words[k].end) / 2 < c.end
         ]
@@ -208,8 +208,8 @@ def plan(
     def split_at(i: int, t: float, kind: str, beat: str = "", note: str = "") -> None:
         c = shots[i]
         shots[i : i + 1] = [
-            Cut(c.start, t, c.kind, c.beat, c.note),
-            Cut(t, c.end, kind, beat, note),
+            UnframedShot(c.start, t, c.kind, c.beat, c.note),
+            UnframedShot(t, c.end, kind, beat, note),
         ]
 
     # beats on stressed words: stressed capitals first, then words after a "...", BEAT_GAP_S apart

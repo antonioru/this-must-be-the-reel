@@ -553,10 +553,10 @@ def test_dots() -> None:
 def test_framing() -> None:
     fs = FramingSettings()
     shots = [
-        cuts.Cut(0, 2, "start"),
-        cuts.Cut(2, 4, "split"),
-        cuts.Cut(4, 6, "pause"),
-        cuts.Cut(6, 10, "pause"),
+        cuts.UnframedShot(0, 2, "start"),
+        cuts.UnframedShot(2, 4, "split"),
+        cuts.UnframedShot(4, 6, "pause"),
+        cuts.UnframedShot(6, 10, "pause"),
     ]
     still = framing.Faces(
         [FaceSample(t=k * 0.2, found=True, ex=0.45, ey=0.42, w=0.3) for k in range(51)]
@@ -583,7 +583,7 @@ def test_framing() -> None:
         and last.zoom_from == 10 - framing.ZOOM_S
     )
     assert not framing.frame(
-        shots[:3] + [cuts.Cut(6, 7, "pause")], still, fs, 1080, 1920, 1.0, []
+        shots[:3] + [cuts.UnframedShot(6, 7, "pause")], still, fs, 1080, 1920, 1.0, []
     )[-1].crop_end
     # the presenter shifts at 4 s: the next shot is reframed
     moved = framing.Faces(
@@ -602,11 +602,11 @@ def test_holds() -> None:
     No... | not at all.") does not punch in and straight out again.
     """
     shots = [
-        cuts.Cut(0, 3.8, "start"),
-        cuts.Cut(3.8, 4.4, "pause"),
-        cuts.Cut(4.4, 6.0, "pause"),
-        cuts.Cut(6.0, 11.2, "pause"),
-        cuts.Cut(11.2, 14.3, "pause"),
+        cuts.UnframedShot(0, 3.8, "start"),
+        cuts.UnframedShot(3.8, 4.4, "pause"),
+        cuts.UnframedShot(4.4, 6.0, "pause"),
+        cuts.UnframedShot(6.0, 11.2, "pause"),
+        cuts.UnframedShot(11.2, 14.3, "pause"),
     ]
     lv = framing.levels(shots)
     held = [

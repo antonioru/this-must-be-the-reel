@@ -38,7 +38,7 @@ import numpy as np
 from engine.config import FramingSettings
 from shared import Crop, FaceSample, PlannedShot
 
-from .cuts import HOLD_S, Cut
+from .cuts import HOLD_S, UnframedShot
 
 OUTPUT = (720, 1280)  # the references' canvas
 FACE = {"medium": 0.33, "close": 0.41, "tight": 0.50, "ecu": 0.60}  # face width / frame width
@@ -69,7 +69,7 @@ class Faces:
         return np.median(self.v[m], axis=0)
 
 
-def levels(shots: list[Cut]) -> list[str] | None:
+def levels(shots: list[UnframedShot]) -> list[str] | None:
     """Medium or close for each shot that is not a beat (beats are ecu or tight).
 
     None if the splits leave no way to open medium and end close.
@@ -159,7 +159,7 @@ def lands(face: np.ndarray, c: Crop, src_w: int, src_h: int) -> tuple[float, flo
 
 
 def frame(
-    shots: list[Cut],
+    shots: list[UnframedShot],
     faces: Faces,
     fs: FramingSettings,
     src_w: int,
@@ -180,7 +180,7 @@ def frame(
             break
         i = min(pairs, key=lambda i: shots[i].end - shots[i - 1].start)
         a, b = shots[i - 1], shots[i]
-        shots[i - 1 : i + 1] = [Cut(a.start, b.end, a.kind, a.beat, a.note)]
+        shots[i - 1 : i + 1] = [UnframedShot(a.start, b.end, a.kind, a.beat, a.note)]
     whole = faces.at(shots[0].start, shots[-1].end)
     if whole is None:
         whole = np.array([0.5, 0.45, FACE["medium"]])
