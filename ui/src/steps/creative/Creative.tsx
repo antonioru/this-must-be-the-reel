@@ -1,4 +1,5 @@
 import { Badge, Button, Card, Group, Modal, Stack, Text, Title, UnstyledButton } from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
 import { IconArrowBackUp, IconArrowLeft, IconArrowRight, IconBulb, IconCheck, IconMusic, IconPlus } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, at } from "../../api";
@@ -105,10 +106,7 @@ function Plain({ film: { S, edit }, onFail }: { film: Film; onFail: (text: strin
 
 const both = (d: Doc) => [...d.overlays, ...d.effects];
 /** A list that stays in this browser. */
-function useKept<T>(name: string): [T[], (list: T[]) => void] {
-  const [list, setList] = useState<T[]>(() => { try { return JSON.parse(localStorage.getItem(name) ?? "[]"); } catch { return []; } });
-  return [list, l => { setList(l); try { localStorage.setItem(name, JSON.stringify(l)); } catch { /* until the page closes */ } }];
-}
+const KEPT = { defaultValue: [], getInitialValueInEffect: false };
 
 function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, onAgain, onReload }: {
   film: Film; first: Answer; waits: string | null; wrong: string | null; style: IconStyle; news: ReturnType<typeof useNews>;
@@ -117,7 +115,8 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const { slug, detail, reload } = useReel(), { jobs, running, heard: hears, refresh } = useJobsNow();
   const [saved, setSaved] = useState(() => ({ c: first, doc: open(first) }));
   const asSaved = useRef(saved); // for what runs later than it was drawn
-  const [wants, setWants] = useKept<Wanted>(`wants:${slug}`), [given, setGiven] = useKept<string>(`given:${slug}`);
+  const [wants, setWants] = useLocalStorage<Wanted[]>({ key: `wants:${slug}`, ...KEPT });
+  const [given, setGiven] = useLocalStorage<string[]>({ key: `given:${slug}`, ...KEPT });
   const [current, setCurrent] = useState<number | null>(null), [again, setAgain] = useState(false);
   const viewer = useRef<Handle>(null!);
   const { c } = saved, { check, report } = c;
@@ -160,7 +159,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const due = useRef<number | null>(null); // what Claude changed: it is played once it is drawn
   const make = (changes: CreativeChange[]): Promise<string | null> => edits.told(() => {
     const was = both(edits.now), asks = changes.filter(c => c.do === "picture");
-    if (asks.length) setWants([...wants.filter(w => !asks.some(a => a.name === w.name)), ...asks]);
+    if (asks.length) setWants(list => [...list.filter(w => !asks.some(a => a.name === w.name)), ...asks]);
     if (changes.some(c => c.do === "undo")) undo();
     decide(made(edits.now, asSaved.current.c.check, changes.filter(c => c.do !== "undo" && c.do !== "picture")));
     const shows = changes.some(c => ["change", "add", "back"].includes(c.do));
@@ -214,7 +213,10 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   };
   // files that only the user has: what Claude asks for now, and what its last run did
   const asks = [...wants, ...(report?.asks ?? []).filter(a => a.kind !== "clip" && !given.includes(a.name)).map(wantedOf)];
-  const settle = (w: Wanted) => (wants.includes(w) ? setWants(wants.filter(x => x !== w)) : setGiven([...given, w.name]));
+  const settle = (w: Wanted) => { // of the lists as they are then: two files can be on their way at once
+    if (wants.includes(w)) setWants(list => list.filter(x => x.name !== w.name));
+    else setGiven(list => [...list, w.name]);
+  };
   const give = async (w: Wanted, f: File) => {
     try {
       const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name)), { overlays, effects } = edits.now;

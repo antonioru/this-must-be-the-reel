@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
     outDir: "../server/dist",
     emptyOutDir: true,
     assetsInlineLimit: 0, // the worklets stay files
+    chunkSizeWarningLimit: 1000, // kB. The page comes from this computer: its size does not matter
     rolldownOptions: { checks: { moduleLevelDirective: false } }, // the "use client" of each file of Mantine: for a server that draws the page, and there is none
   },
   test: { environment: "node", css: true }, // css: look.test.ts reads the stylesheet, which is left empty without it

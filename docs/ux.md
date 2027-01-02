@@ -67,9 +67,10 @@ The scenes in their order, beside the video, which stays while they move (in one
 - **Analyze**: Claude looks for the moments for memes, emojis, icons, animations and sounds, as the reference reels have them. 10 to 15 minutes,
   beside the conversation, which goes on meanwhile. The page says what Claude is at. *Skip this step* goes on without.
 - **Icon style**: a card for each, with a wand drawn in it, Hand-drawn (unless the other is chosen) and 8-bit.
-- **Do you talk about the news?**, optional: the links to the articles, pasted one by one or all together, 12 at the most. Each shows on
-  a split screen while the video speaks of it, with the words that matter marked. Later they are in the fold **News articles** above the ideas,
-  each with when it shows, or in a sentence why it does not. A link that is added there comes in with *Show it in my video*, without a new Analyze.
+- **Do you talk about the news?**, optional: the links to the articles, pasted one by one or all together, 12 at the most: one too many stays in
+  the field. Each shows on a split screen while the video speaks of it, with the words that matter marked. Later they are in the fold **News
+  articles** above the ideas, each with when it shows, or in a sentence why it does not. A link that is added there comes in with *Show it in my
+  video*, without a new Analyze.
 - Then the ideas, each with its picture in place, what it is and when it comes (in one hand: a row each, with a small picture). Tapping one plays its moment and says why it is there.
   **Keep** and **Remove** on each, **Keep all** above; going on keeps what was not decided. Removed ones stay in a fold, with **Put back**.
 - **Claude finds logos and memes on the web** by itself, and **asks you for a file** only where it found none: where to look for it, and a place to

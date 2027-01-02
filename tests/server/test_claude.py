@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import StringIO
 from pathlib import Path
@@ -527,6 +527,31 @@ def test_wait() -> None:
             [{"url": f"https://x.test/{i}"} for i in range(13)],
         ):
             refused(call(f"{API}/links", "PUT", {"links": wrong}), 400, "invalid")
+
+
+def test_news_links_at_once() -> None:
+    """The user and Claude change the list in the same moment, and nothing of either is lost."""
+    with desk() as (_, _, call), Tab(call):
+        one, two = [{"url": x} for x in NEWS[:2]]
+        call(f"{API}/links", "PUT", {"links": [one]})
+        now, both = claude.links, threading.Barrier(2)
+
+        def slowly(place):
+            found = now(place)
+            with suppress(threading.BrokenBarrierError):
+                both.wait(0.5)  # for the other to read it too, before this one saves
+            return found
+
+        with mock.patch.object(claude, "links", slowly):
+            leaves = {"do": "leave", "link": NEWS[0], "why": "No."}
+            said = beside(lambda: tell(call, "wish", leaves))
+            until(lambda: both.n_waiting)
+            call(f"{API}/links", "PUT", {"links": [one, two]})
+            said()
+        assert like("links", call(f"{API}/links"))["links"] == [
+            one | {"why": "No."},
+            two | {"why": None},
+        ]
 
 
 def test_ideas() -> None:

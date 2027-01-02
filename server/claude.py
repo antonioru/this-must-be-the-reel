@@ -420,9 +420,11 @@ def get_links(request: Handler) -> None:
 
 def put_links(request: Handler) -> None:
     """The user's list. A reason of Claude's stays with its link."""
-    new, why = request.model(Links), {x.url: x.why for x in links(request.place).links}
-    new.links = [Link(url=u, why=why.get(u)) for u in dict.fromkeys(x.url for x in new.links)]
-    save(_links_file(request.place), new)
+    new = request.model(Links)
+    with _turn:
+        why = {x.url: x.why for x in links(request.place).links}
+        new.links = [Link(url=u, why=why.get(u)) for u in dict.fromkeys(x.url for x in new.links)]
+        save(_links_file(request.place), new)
     get_links(request)
 
 
@@ -441,20 +443,22 @@ def show_links(request: Handler) -> None:
 
 def _leave(place: Place, link: str, why: str | None = None) -> None:
     """Keeps a link that the user gave Claude, or the reason why it is not shown."""
-    now = links(place)
-    if all(x.url != link for x in now.links):
-        if len(now.links) == MOST_LINKS:
-            raise ValueError(
-                f"their list has {MOST_LINKS} links already, the most that go in. Ask them to "
-                "take one out in the page."
-            )
-        now.links.append(Link(url=link))
-    now = Links(
-        links=[
-            Link(url=x.url, why=why[:300] if why and x.url == link else x.why) for x in now.links
-        ]
-    )
-    save(_links_file(place), now)
+    with _turn:
+        now = links(place)
+        if all(x.url != link for x in now.links):
+            if len(now.links) == MOST_LINKS:
+                raise ValueError(
+                    f"their list has {MOST_LINKS} links already, the most that go in. Ask them to "
+                    "take one out in the page."
+                )
+            now.links.append(Link(url=link))
+        now = Links(
+            links=[
+                Link(url=x.url, why=why[:300] if why and x.url == link else x.why)
+                for x in now.links
+            ]
+        )
+        save(_links_file(place), now)
 
 
 # ---------- Claude ----------
