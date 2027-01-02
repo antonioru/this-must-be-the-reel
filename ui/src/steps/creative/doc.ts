@@ -65,7 +65,7 @@ const mapped = (d: Doc, f: <T extends Overlay | SoundEffect>(x: Own<T>) => Own<T
 })
 
 /** What was decided while a save was on its way, with the keys that its answer gave to the entries that are as they were sent. */
-export function rekeyed(now: Doc, sent: Doc, answer: Doc): Doc {
+export const rekeyed = (now: Doc, sent: Doc, answer: Doc): Doc => {
   const was = new Map(all(sent).map(x => [x.id, x.entry]))
   const is = new Map(all(answer).map(x => [x.id, x.key]))
   return mapped(now, x => (was.get(x.id) === x.entry && is.get(x.id) !== x.key ? { ...x, key: is.get(x.id)! } : x))
@@ -75,7 +75,7 @@ export function rekeyed(now: Doc, sent: Doc, answer: Doc): Doc {
 
 /** By the sound's number. A sound counts the overlays of its name, those of the edit first, then the removed ones: so that a sound
  *  that was removed with its picture is still found with it the next time the page opens. */
-function goesWith(d: Doc): Map<number, number> {
+const goesWith = (d: Doc): Map<number, number> => {
   const out = new Map<number, number>()
   for (const s of [...d.effects, ...d.removed.effects]) {
     const o = s.entry.overlay === null ? undefined : both(d).filter(o => nameOf(o.entry) === s.entry.overlay)[s.entry.nth - 1]
@@ -85,7 +85,7 @@ function goesWith(d: Doc): Map<number, number> {
 }
 
 /** Moves the count of every sound so that it still means the overlay in `on`, whatever has come or gone before that. */
-function pointed(d: Doc, on: Map<number, number>): Doc {
+const pointed = (d: Doc, on: Map<number, number>): Doc => {
   const list = both(d)
 
   const move = (s: Own<SoundEffect>): Own<SoundEffect> => {
@@ -108,7 +108,7 @@ export const tokens = (s: string) => s
   .filter(Boolean)
 
 /** Every time the reel says these words one after the other: the line, and about when. The count is the render's. */
-export function said(lines: Line[], words: string): { line: number, at: number }[] {
+export const said = (lines: Line[], words: string): { line: number, at: number }[] => {
   const want = tokens(words)
 
   const has = lines.flatMap((l, line) => {
@@ -120,7 +120,7 @@ export function said(lines: Line[], words: string): { line: number, at: number }
 }
 
 /** The cards, in the reel's order; those without a time last. `d`: as decided, also since the last `check`. */
-export function cards(d: Doc, check: Check | null): Card[] {
+export const cards = (d: Doc, check: Check | null): Card[] => {
   const on = goesWith(d)
   const live = new Set(inEdit(d).map(x => x.id))
   const shown = new Map([...(check?.overlays ?? []), ...(check?.sounds ?? [])].map(x => [x.key, x]))
@@ -164,12 +164,12 @@ const partsOf = (c: Card) =>
   new Set([c.overlay?.id, ...c.sounds.filter(s => !c.gone.has(s.id)).map(s => s.id)].filter(x => x !== undefined))
 
 /** The card, or only that sound of it. */
-export function keep(d: Doc, card: Card, sound?: number): Doc {
+export const keep = (d: Doc, card: Card, sound?: number): Doc => {
   const which = sound === undefined ? partsOf(card) : new Set([sound])
   return mapped(d, x => (which.has(x.id) ? mine(x) : x))
 }
 
-export function remove(d: Doc, card: Card, sound?: number): Doc { // its sounds go too
+export const remove = (d: Doc, card: Card, sound?: number): Doc => { // its sounds go too
   const which = sound === undefined ? partsOf(card) : new Set([sound])
   const goes = (x: { id: number }) => which.has(x.id)
   const stays = (x: { id: number }) => !which.has(x.id)
@@ -184,7 +184,7 @@ export function remove(d: Doc, card: Card, sound?: number): Doc { // its sounds 
 }
 
 /** Comes back as kept, with its sounds. They are drawn in the order of the list, so it goes before the first one that starts later. */
-export function putBack(d: Doc, card: Card, deck: Card[], sound?: number): Doc {
+export const putBack = (d: Doc, card: Card, deck: Card[], sound?: number): Doc => {
   const which = sound === undefined ? partsOf(card) : new Set([sound])
   const back = (x: { id: number }) => which.has(x.id)
   const out = (x: { id: number }) => !which.has(x.id)
@@ -195,7 +195,7 @@ export function putBack(d: Doc, card: Card, deck: Card[], sound?: number): Doc {
   }, goesWith(d))
 }
 
-function placed(list: Own<Overlay>[], more: Own<Overlay>[], start: number | null, deck: Card[]): Own<Overlay>[] {
+const placed = (list: Own<Overlay>[], more: Own<Overlay>[], start: number | null, deck: Card[]): Own<Overlay>[] => {
   const later = new Set(start === null ? [] : deck.filter(c => c.start !== null && c.start > start).map(c => c.id))
   const i = list.findIndex(o => later.has(o.id))
   return i < 0 ? [...list, ...more] : [...list.slice(0, i), ...more, ...list.slice(i)]
@@ -205,14 +205,14 @@ function placed(list: Own<Overlay>[], more: Own<Overlay>[], start: number | null
 export const change = (d: Doc, id: number, patch: Partial<Icon> | Partial<Text> | Partial<Meme> | Partial<SoundEffect>): Doc =>
   mapped(d, x => (x.id === id ? { ...x, entry: { ...x.entry, ...patch, by: 'user' } } : x))
 
-export function add(d: Doc, entry: Overlay | SoundEffect, start: number | null, deck: Card[]): { doc: Doc, id: number } {
+export const add = (d: Doc, entry: Overlay | SoundEffect, start: number | null, deck: Card[]): { doc: Doc, id: number } => {
   const id = ++ids
   if (!('type' in entry)) return { id, doc: { ...d, effects: [...d.effects, { key: '', entry, id }] } }
   return { id, doc: pointed({ ...d, overlays: placed(d.overlays, [{ key: '', entry, id }], start, deck) }, goesWith(d)) }
 }
 
 /** Back to `before`; but what was added since goes to the removed ones, as nothing that was saved may vanish. */
-export function undone(now: Doc, before: Doc): Doc {
+export const undone = (now: Doc, before: Doc): Doc => {
   const had = new Set(all(before).map(x => x.id))
   const since = <T>(l: Own<T>[]) => l.filter(x => !had.has(x.id))
   const overlays = [...since(now.overlays), ...since(now.removed.overlays)]
@@ -231,14 +231,14 @@ export function undone(now: Doc, before: Doc): Doc {
 const plain = (e: object) => JSON.stringify({ ...e, by: '', note: '' })
 
 /** What the check looks at: the entries in the edit that are not in it as saved. */
-export function fresh(d: Doc, saved: Doc): Set<number> {
+export const fresh = (d: Doc, saved: Doc): Set<number> => {
   const was = new Map(inEdit(saved).map(x => [x.id, plain(x.entry)]))
   return new Set(inEdit(d).filter(x => was.get(x.id) !== plain(x.entry)).map(x => x.id))
 }
 
 /** The entries that the server refused, by number. One of a wrong format has no key, and a changed one has a key that the page does not
  *  know: those are found by their names among the changed ones. `old`: one that was there before, which stops every change until it is removed. */
-export function blamed(sent: Doc, saved: Doc, refused: Refused[]): { id: number, error: string, old: boolean }[] {
+export const blamed = (sent: Doc, saved: Doc, refused: Refused[]): { id: number, error: string, old: boolean }[] => {
   const now = fresh(sent, saved)
   const here = inEdit(sent)
   return refused.flatMap((r) => {
@@ -249,7 +249,7 @@ export function blamed(sent: Doc, saved: Doc, refused: Refused[]): { id: number,
 }
 
 /** Those entries as they were when last saved, where they were; what was never saved goes. */
-export function takeBack(d: Doc, saved: Doc, which: Set<number>): Doc {
+export const takeBack = (d: Doc, saved: Doc, which: Set<number>): Doc => {
   const back = <T>(now: Own<T>[], was: Own<T>[]) => now.flatMap(x => (which.has(x.id) ? was.filter(w => w.id === x.id) : [x]))
 
   const more = <T>(live: Own<T>[], now: Own<T>[], was: Own<T>[]) =>
@@ -270,13 +270,13 @@ export function takeBack(d: Doc, saved: Doc, which: Set<number>): Doc {
 
 /** What a refusal leaves of `now`: what it names goes back to what is saved (`which`), and the rest stays. When it
  *  names one that was there before, or none, all that was sent goes back. `why`: what the user reads. */
-export function refusal(
+export const refusal = (
   now: Doc,
   sent: Doc,
   saved: Doc,
   entries: Refused[],
   message: string
-): { doc: Doc, which: Set<number>, why: string } {
+): { doc: Doc, which: Set<number>, why: string } => {
   const changed = fresh(sent, saved)
   const found = blamed(sent, saved, entries)
   const old = found.find(f => f.old)
@@ -296,7 +296,7 @@ export function refusal(
 const NAMES = ['OpenAI', 'ChatGPT', 'GPT', 'AI', 'YouTube', 'TikTok', 'LinkedIn', 'WhatsApp', 'GitHub', 'iPhone', 'CEO', 'TV', 'USA']
 
 /** overlays/robot-sad.svg: Robot sad. */
-export function title(e: Overlay | SoundEffect): string {
+export const title = (e: Overlay | SoundEffect): string => {
   if ('text' in e) return e.text
   const s = e.asset
     .replace(/^.*\/|\.\w+$/g, '')
@@ -315,7 +315,7 @@ export const say = (note: string): string => note
   .replace(/;$/, '.')
 
 /** What people call it. `made`: the pictures that a run made itself. */
-export function kindOf(e: Overlay | SoundEffect, made: Set<string>): string {
+export const kindOf = (e: Overlay | SoundEffect, made: Set<string>): string => {
   if (!('type' in e)) return 'Sound'
   if (e.type === 'icon') return 'Icon'
   if (e.type === 'meme') return isArticle(e) ? 'Article' : made.has(e.asset) || /\/scene[-_]/.test(e.asset) ? 'Animation' : 'Meme'
@@ -323,7 +323,7 @@ export function kindOf(e: Overlay | SoundEffect, made: Set<string>): string {
 }
 
 /** Where the edit finds a file that the user added to the library: the check brings it there, a picture of another kind as a PNG. */
-export function assetOf({ kind, file }: LibraryFile): string {
+export const assetOf = ({ kind, file }: LibraryFile): string => {
   const [, name, ext] = /^(.*?)(\.\w+)?$/.exec(file)!
   const as = kind === 'logos' ? /^\.(svg|png)$/i : /^\.(svg|png|gif)$/i
   return kind === 'sfx' ? `sfx/${file}` : `overlays/${name}${as.test(ext ?? '') ? ext : '.png'}`
@@ -334,14 +334,14 @@ export const homeOf = ({ entry }: Wanted): LibraryFile['kind'] => (!('type' in e
 
 /** Something that a run asked for, and what becomes of it once the user gives the file, where its words are said: a logo floats by the head, a
  *  sound is heard, any other picture takes the upper half. The server fills in the rest of the entry. */
-export function wantedOf({ kind, name, why, words }: Ask): Wanted {
+export const wantedOf = ({ kind, name, why, words }: Ask): Wanted => {
   const when = { words, nth: 1, by: 'user', note: why }
   const entry = kind === 'sound' ? when : kind === 'logo' ? { type: 'icon', position: 'tracking', ...when } : { type: 'meme', layout: 'top-half', ...when }
   return { do: 'picture', name, search: name, entry } as Wanted
 }
 
 /** The changes that put in a file that the user gave. An icon comes in with a sound, as the others do. */
-export function putIn({ entry, sound }: Wanted, asset: string, { overlays, effects }: Doc): CreativeChange[] {
+export const putIn = ({ entry, sound }: Wanted, asset: string, { overlays, effects }: Doc): CreativeChange[] => {
   const like = effects.find(s => overlays.some(({ entry: o }) => o.type === 'icon' && o.asset === s.entry.overlay))
   const its = sound ?? ('type' in entry && entry.type === 'icon' ? like?.entry : undefined)
   const file = { do: 'add', entry: { ...entry, asset } } as CreativeChange
@@ -349,7 +349,7 @@ export function putIn({ entry, sound }: Wanted, asset: string, { overlays, effec
 }
 
 /** The links in what the user pastes: one in each line, or among other words. */
-export function linksIn(text: string): string[] {
+export const linksIn = (text: string): string[] => {
   const clean = (l: string): string => (/[.,;:!?\]]$/.test(l) || (l.endsWith(')') && l.split(')').length > l.split('(').length)
     ? clean(l.slice(0, -1))
     : l)
@@ -360,13 +360,13 @@ export function linksIn(text: string): string[] {
 }
 
 /** One change of something that is there. `id`: the card's own, or that of one of its sounds. */
-function decided(
+const decided = (
   d: Doc,
   c: Exclude<CreativeChange, { do: 'undo' | 'picture' | 'add' }>,
   id: number,
   card: Card,
   deck: Card[]
-): Doc {
+): Doc => {
   const sound = id === card.id ? undefined : id
   switch (c.do) {
     case 'change': return change(d, id, c.entry)
@@ -377,7 +377,7 @@ function decided(
 }
 
 /** What Claude changed, made in the edit. "undo" is the page's: it keeps the edits before. */
-export function made(d: Doc, check: Check | null, changes: Exclude<CreativeChange, { do: 'undo' | 'picture' }>[]): Doc {
+export const made = (d: Doc, check: Check | null, changes: Exclude<CreativeChange, { do: 'undo' | 'picture' }>[]): Doc => {
   // what the change before put on the picture: the sound after it, on its name, is its own, not an older one's of that name
   let last: Own<Overlay> | undefined
   for (const c of changes) {

@@ -147,12 +147,12 @@ export class Edits<T> {
 
 /** The edits of a step for as long as it is open: what it draws, and what changes them. `error`: what it says at
  *  first. */
-export function useEdits<T>(
+export const useEdits = <T>(
   first: T,
   save: () => Promise<unknown>,
   wait: number,
   error: string | null = null
-): [Look<T>, Edits<T>] {
+): [Look<T>, Edits<T>] => {
   const [look, draw] = useState<Look<T>>({ now: first, steps: 0, saving: false, error })
   const newest = useRef(save)
   const [edits] = useState(() => new Edits(look, () => newest.current(), wait, draw))

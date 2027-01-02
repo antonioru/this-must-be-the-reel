@@ -16,7 +16,7 @@ export const isArticle = (e: Overlay | SoundEffect): boolean =>
 const topHalf = (s: Shown) => s.entry.type === 'meme' && s.entry.layout === 'top-half'
 
 /** Where it is at second `t` of the reel; null: not on screen. `all`: what else is, as a top-half meme can take over from another. */
-export function poseAt(s: Shown, all: Shown[], t: number): Pose | null {
+export const poseAt = (s: Shown, all: Shown[], t: number): Pose | null => {
   const { start, end, track } = s.at
   const o = s.entry
   const i = track.findLastIndex(p => p[0] <= t + 1e-3)
@@ -45,7 +45,7 @@ const COLOURS = ['#26ccff', '#a25afd', '#ff5e7e', '#88ff5a', '#fcff42', '#ffa62d
 
 /** The burst behind an icon that has some, at second `t`: canvas-confetti's motion and colours, as the export's _confetti has them
  *  (https://github.com/catdad/canvas-confetti, ISC licence, (c) 2020 Kiril Vatev). The pieces are other ones, each frame the same. */
-export function confetti(c: CanvasRenderingContext2D, s: Shown, all: Shown[], t: number): void {
+export const confetti = (c: CanvasRenderingContext2D, s: Shown, all: Shown[], t: number): void => {
   const land = s.at.start + LANDED * s.entry.enter_dur
   const age = t - land
   const life = s.at.end - land

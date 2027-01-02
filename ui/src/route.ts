@@ -6,7 +6,7 @@ export const STAGES: Stage[] = ['analysis', 'scenes', 'creative', 'export']
 /** The wizard: `/` is its first step for a new video, `/p/<slug>/<stage>` a step of one. */
 export type Route = { at: 'home' } | { at: 'reel', slug: string, stage: Stage | null }
 
-export function parse(path: string): Route {
+export const parse = (path: string): Route => {
   const [, slug, stage] = /^\/p\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/([a-z]+))?\/?$/.exec(path) ?? []
   return slug ? { at: 'reel', slug, stage: STAGES.find(s => s === stage) ?? null } : { at: 'home' }
 }
@@ -14,7 +14,7 @@ export function parse(path: string): Route {
 export const stagePath = (slug: string, stage: Stage) => `/p/${slug}/${stage}`
 
 /** The step a video opens at: the first one that is not behind the user. The scenes are, once they are saved; Creative once it has run. */
-export function firstStage({ stages, summary }: Pick<Detail, 'stages' | 'summary'>): Stage {
+export const firstStage = ({ stages, summary }: Pick<Detail, 'stages' | 'summary'>): Stage => {
   if (!summary || stages.analysis === 'running') return 'analysis'
   if (stages.scenes !== 'done') return 'scenes'
   return stages.creative === 'done' || stages.export === 'done' ? 'export' : 'creative'
@@ -36,11 +36,11 @@ const show = (path: string) => {
 }
 
 /** Whoever has unsaved changes is asked before the page goes elsewhere, and calls `leave` if it may. One at a time; null: nobody. */
-export function setGuard(ask: typeof guard): void {
+export const setGuard = (ask: typeof guard): void => {
   guard = ask
 }
 
-export function go(path: string, { replace = false } = {}): void {
+export const go = (path: string, { replace = false } = {}): void => {
   if (path === here) return
 
   const leave = () => {
@@ -64,7 +64,7 @@ addEventListener('popstate', () => {
 export const useRoute = (): Route => parse(useSyncExternalStore(f => (listeners.add(f), () => listeners.delete(f)), () => here))
 
 /** For an <a href>: goes there without loading the page again; a click with a modifier stays the browser's. */
-export function follow(e: MouseEvent<HTMLAnchorElement>): void {
+export const follow = (e: MouseEvent<HTMLAnchorElement>): void => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return
   e.preventDefault()
   go(e.currentTarget.pathname)

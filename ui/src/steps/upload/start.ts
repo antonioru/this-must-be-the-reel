@@ -5,7 +5,7 @@ import type { Card, Script } from '../../types'
 const NEXT = { analysis: 'Ready to analyze', scenes: 'Next: scenes', creative: 'Next: creative', export: 'Next: export' }
 
 /** Where a video stands, in its card. */
-export function stands({ stages, problem }: Card): string {
+export const stands = ({ stages, problem }: Card): string => {
   if (problem) return 'Video file not found'
   if (Object.values(stages).includes('running')) return 'Working on it…'
   return stages.export === 'done'
@@ -16,7 +16,7 @@ export function stands({ stages, problem }: Card): string {
 export const isScript = (name: string) => /\.(md|markdown|txt|srt|vtt)$/i.test(name)
 
 /** A text file's contents: UTF-8, or else what Windows used to write (many subtitle files), as the engine reads them. */
-export function decode(data: ArrayBuffer): string {
+export const decode = (data: ArrayBuffer): string => {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(data)
   }

@@ -9,7 +9,7 @@ import { minutes } from '../../components/format'
 import { linksIn, type Card } from './doc'
 
 /** The links of a video, as the server has them, and what there is to say of the last change. */
-export function useNews(slug: string) {
+export const useNews = (slug: string) => {
   const { asked, refresh } = useJobsNow()
   const [links, setLinks] = useState<Links['links']>([])
   const [wrong, setWrong] = useState<string | null>(null)
@@ -45,12 +45,12 @@ export function useNews(slug: string) {
 
 /** The news that the user speaks about, by their links. Claude shows each on a split screen, where the video comes to it: along with its other
  *  ideas, or by itself once they press the button. `find`: the card that shows a link now; without it there are no ideas yet. */
-export function News({ news: { links, asked, wrong, setWrong, save, show }, heard, find, onWatch }: {
+export const News = ({ news: { links, asked, wrong, setWrong, save, show }, heard, find, onWatch }: {
   news: ReturnType<typeof useNews>
   heard: boolean
   find?: (url: string) => Card | undefined
   onWatch?: (card: Card) => void
-}) {
+}) => {
   const [text, setText] = useState('')
 
   const add = async (what: string) => {

@@ -19,7 +19,7 @@ export class ApiError extends Error {
 const OFFLINE = { code: 'offline', error: 'The app is not answering. Ask Claude to open it again, then try once more.' }
 const silent = (status: number) => new ApiError(status, { code: 'http', error: 'Something went wrong. Try once more.' })
 
-async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+const call = async <T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> => {
   let r: Response
   const raw = body instanceof Blob
   try {
@@ -44,7 +44,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 }
 
 /** Sends a recording. `sent`: how much of it has gone, 0 to 1, which fetch cannot tell. */
-function upload(file: File, sent: (share: number) => void): { done: Promise<RecordingCheck>, stop: () => void } {
+const upload = (file: File, sent: (share: number) => void): { done: Promise<RecordingCheck>, stop: () => void } => {
   const x = new XMLHttpRequest()
   const done = new Promise<RecordingCheck>((ok, no) => {
     x.open('POST', `/api/uploads?${query({ name: file.name })}`)

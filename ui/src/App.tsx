@@ -14,7 +14,7 @@ import { Opening } from './components/Wizard'
 
 const SCREENS: Record<Stage, ComponentType> = { analysis: Analysis, scenes: Scenes, creative: Creative, export: Export }
 
-export function App() {
+export const App = () => {
   const route = useRoute()
   return (
     <JobsContext value={useJobs(route.at === 'reel' ? route.slug : null)}>
@@ -24,7 +24,7 @@ export function App() {
 }
 
 /** One video: what every step needs of it, then the step. One that is not open yet leads to the one that is. */
-function Open({ slug, stage }: { slug: string, stage: Stage | null }) {
+const Open = ({ slug, stage }: { slug: string, stage: Stage | null }) => {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { running, error: offline } = useJobsNow()

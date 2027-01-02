@@ -32,7 +32,7 @@ const filmOf = (slug: string): Promise<[Film, string]> =>
   Promise.all([load(slug), api.script(slug).then(plain)])
 
 /** Step 2: which take of each scene plays, where it is cut, how fast it is, the colour and the smoothness. */
-export function Scenes() {
+export const Scenes = () => {
   const { slug, detail } = useReel()
   const [film, setFilm] = useState<[Film, string] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -60,12 +60,12 @@ export function Scenes() {
 }
 
 /** When each scene plays, in seconds of the video. */
-function spans(S: Takes, e: Edit): { scene: Scene, from: number, to: number }[] {
+const spans = (S: Takes, e: Edit): { scene: Scene, from: number, to: number }[] => {
   let t = 0
   return S.scenes.map(scene => ({ scene, from: t, to: (t += length(clipsOf(S, scene, e))) }))
 }
 
-function Editor({ first, written }: { first: Film, written: string }) {
+const Editor = ({ first, written }: { first: Film, written: string }) => {
   const { slug, detail, reload } = useReel()
   const { refresh, job, running } = useJobsNow()
   const [script, setScript] = useState(written) // the one that these scenes are made by
@@ -361,7 +361,7 @@ function Editor({ first, written }: { first: Film, written: string }) {
 }
 
 /** What the script leaves out, as it sounded like a remark or a repeat. `waits`: why none can be put back now. */
-function LeftOut({ all, waits, onBack }: { all: Remark[], waits: string | null, onBack: (x: Remark) => void }) {
+const LeftOut = ({ all, waits, onBack }: { all: Remark[], waits: string | null, onBack: (x: Remark) => void }) => {
   if (!all.length) return null
   const what = all.length === 1
     ? 'one sentence that sounded like a remark or a repeat'
@@ -395,7 +395,7 @@ function LeftOut({ all, waits, onBack }: { all: Remark[], waits: string | null, 
 
 const why = (t: SceneTake) => (!t.reason ? null : t.reason.startsWith('incomplete') ? 'Not complete' : t.reason[0].toUpperCase() + t.reason.slice(1))
 
-function SceneCard({ slug, n, S, scene, edit, here, seconds, onStep, onChange, onSpeed, onHear, onTake }: {
+const SceneCard = ({ slug, n, S, scene, edit, here, seconds, onStep, onChange, onSpeed, onHear, onTake }: {
   slug: string
   n: number
   S: Takes
@@ -408,7 +408,7 @@ function SceneCard({ slug, n, S, scene, edit, here, seconds, onStep, onChange, o
   onSpeed: (speed: number) => void
   onHear: () => void
   onTake: (t: SceneTake) => void
-}) {
+}) => {
   const t = chosen(scene, edit)
   const speed = speedOf(scene, edit)
   const out = !t.clips.length

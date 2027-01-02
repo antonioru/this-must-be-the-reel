@@ -8,12 +8,12 @@ import { load, type Film } from './edit'
  *  `onJob`: a job has begun, or ended. Gives the scenes as they are then, with the script that those are made by, and
  *  why the change is not in them (`wrong`); null where a tool is missing, which the first step fetches. Throws why it
  *  could not begin, or why the scenes do not come. */
-export async function remake(
+export const remake = async (
   slug: string,
   made: string,
   change: (script: string) => string,
   onJob: () => void
-): Promise<{ film: Film, script: string, wrong: string | null } | null> {
+): Promise<{ film: Film, script: string, wrong: string | null } | null> => {
   const was = plain(await api.script(slug))
   const now = change(was)
   // when the last analysis did not get to its end, it can be right already, and the scenes are not

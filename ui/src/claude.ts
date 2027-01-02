@@ -18,7 +18,7 @@ type Hands = {
 
 let hands: { current: Hands } | null = null
 
-export function useHands(mine: Hands): void {
+export const useHands = (mine: Hands): void => {
   const now = useRef(mine)
 
   useLayoutEffect(() => {
@@ -40,7 +40,7 @@ const where = () => {
   return r.at === 'reel' ? { reel: r.slug, stage: r.stage } : { reel: null, stage: 'analysis' as const }
 }
 
-async function make({ reel, stage, changes }: Extract<Told, { do: 'make' }>): Promise<string | null> {
+const make = async ({ reel, stage, changes }: Extract<Told, { do: 'make' }>): Promise<string | null> => {
   if (where().reel !== reel) return 'The page does not show that video any more, so nothing was changed.'
   if (where().stage !== stage) go(stagePath(reel, stage)) // what they are about to see is there
   for (let i = 0; i < 100; i++) {
@@ -52,7 +52,7 @@ async function make({ reel, stage, changes }: Extract<Told, { do: 'make' }>): Pr
   return 'That step takes no changes now, so nothing was changed.'
 }
 
-async function act(told: Told): Promise<Said> {
+const act = async (told: Told): Promise<Said> => {
   let wrong: string | null = null
   try {
     if (told.do === 'make') wrong = await make(told)
@@ -69,7 +69,7 @@ async function act(told: Told): Promise<Said> {
 }
 
 /** For as long as the page is open. Of several, the one that the user used last is meant. */
-export async function listen(): Promise<void> {
+export const listen = async (): Promise<void> => {
   const page = Math.random().toString(36).slice(2)
   let used = Date.now()
   let asked = 0

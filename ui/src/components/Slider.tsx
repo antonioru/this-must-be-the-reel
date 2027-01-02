@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 
 /** What a slider's events come to. In Chrome it jumps to a finger as soon as that touches it, also when the finger only wants to push the page. So
  *  the first change of a touch waits: the next one takes its place, letting go makes it count, and a page that moves instead drops it. */
-export function grip(set: (value: number) => void, letGo: () => void) {
+export const grip = (set: (value: number) => void, letGo: () => void) => {
   let first = false
   let waits: number | null = null
   let moved = false
@@ -36,7 +36,7 @@ export function grip(set: (value: number) => void, letGo: () => void) {
 
 /** The browser's own slider, with its name and words for its two ends. `says`: its value in words, where that is shown. `onLetGo`: it was moved,
  *  and is not held any more. */
-export function Slider({ name, says, from, to, value, onChange, onLetGo, ...range }: {
+export const Slider = ({ name, says, from, to, value, onChange, onLetGo, ...range }: {
   name: string
   says?: string
   from: string
@@ -47,7 +47,7 @@ export function Slider({ name, says, from, to, value, onChange, onLetGo, ...rang
   value: number
   onChange: (value: number) => void
   onLetGo?: () => void
-}) {
+}) => {
   const now = useRef({ onChange, onLetGo })
 
   useLayoutEffect(() => {

@@ -14,7 +14,7 @@ import { HowFar, Notice, Wizard } from '../../components/Wizard'
 type Video = { file: File, sent: number, check: RecordingCheck | null, error: string | null, stop: () => void }
 
 /** Step 1, a new video: it is uploaded as soon as it is chosen. */
-export function Upload() {
+export const Upload = () => {
   const [video, setVideo] = useState<Video | null>(null)
   const [script, setScript] = useState<NonNullable<NewProject['script']> | null>(null)
   const [pasting, setPasting] = useState(false)
@@ -247,7 +247,7 @@ export function Upload() {
 const VIDEO = 'video/*,.mov,.mkv'
 
 /** The chosen video's own picture; a browser that cannot play it shows a sign. */
-function Still({ file }: { file: File }) {
+const Still = ({ file }: { file: File }) => {
   const [src, setSrc] = useState<string | null>(null)
 
   useEffect(() => {

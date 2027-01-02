@@ -27,7 +27,7 @@ export type Spoken = { scene: string, start: number, end: number, speed: number,
 export type Page = { text: string, start: number, end: number }
 
 /** the clips that play, in order ({scene, start, end, speed, words}): the pages, in seconds of them */
-export function captionPages(clips: Spoken[]): Page[] {
+export const captionPages = (clips: Spoken[]): Page[] => {
   const r3 = (x: number) => Math.round(x * 1000) / 1000
   const spans: Record<string, [number, number, number, number][]> = {}
   const scenes: [string, Spoken['words']][] = []
@@ -82,7 +82,7 @@ export function captionPages(clips: Spoken[]): Page[] {
 }
 
 /** Draws the page on screen `at` seconds into what plays, as captions.Painter draws it on a reel of W by H. */
-export function drawCaption(el: SVGTextElement, pages: Page[], at: number, [W, H]: [number, number]): void {
+export const drawCaption = (el: SVGTextElement, pages: Page[], at: number, [W, H]: [number, number]): void => {
   const p = pages.find(p => p.start <= at && at < p.end)
   if ((p?.text ?? '') !== el.textContent) {
     el.textContent = p?.text ?? ''

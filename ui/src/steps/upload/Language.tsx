@@ -27,7 +27,7 @@ const remembered = () => {
 }
 
 /** The languages, and whether the tool that understands each is on this computer. */
-export function useLanguages(): Projects['languages'] {
+export const useLanguages = (): Projects['languages'] => {
   const { running } = useJobsNow()
   const [languages, set] = useState<Projects['languages']>({})
 
@@ -73,7 +73,7 @@ export const Download = ({ language, onYes, onNo }: { language: string | null, o
 
 /** What is spoken in the new video: English, or what was chosen last. A language whose tool is not on this computer yet is chosen once
  *  its download is agreed to. */
-export function useLanguage(onError: (text: string) => void) {
+export const useLanguage = (onError: (text: string) => void) => {
   const { running, job, refresh } = useJobsNow()
   const getting = running?.kind === 'models' && job?.options.language !== 'en' ? job : null
   const was = useRef(false)

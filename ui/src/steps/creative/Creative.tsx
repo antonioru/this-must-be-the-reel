@@ -47,7 +47,7 @@ const Style = ({ value, onChange }: { value: IconStyle, onChange: (style: IconSt
 )
 
 /** What Claude is at while it makes the ideas, as its requests say it. Until it has begun: how the user calls it, when nobody hears the page. */
-function At({ job, heard }: { job: Job, heard: boolean }) {
+const At = ({ job, heard }: { job: Job, heard: boolean }) => {
   const now = job.detail
   if (now === 'waiting for Claude' && !heard) return <Write why="Claude is not at work on this yet." say="Make the ideas for my video" />
   if (now === 'quiet') {
@@ -57,7 +57,7 @@ function At({ job, heard }: { job: Job, heard: boolean }) {
 }
 
 /** Step 3: what goes on top. Claude proposes it, the user looks through it and says what to change. */
-export function Creative() {
+export const Creative = () => {
   const { slug, detail } = useReel()
   const { jobs, running, heard, refresh } = useJobsNow()
   const [opened, setOpened] = useState(false)
@@ -215,14 +215,14 @@ const Lend = ({ open, reload }: { open: () => void, reload: () => unknown }) => 
 }
 
 /** The video as it is before any idea is in it. */
-function Plain({ film: { S, edit }, onFail }: { film: Film, onFail: (text: string) => void }) {
+const Plain = ({ film: { S, edit }, onFail }: { film: Film, onFail: (text: string) => void }) => {
   const viewer = useRef<Handle>(null)
   const list = useMemo(() => editList(S, edit), [S, edit])
   useKeys({ ' ': () => viewer.current?.toggle() })
   return <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} onFail={onFail} />
 }
 
-function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, onAgain, onReload }: {
+const Review = ({ film: { S, edit }, first, waits, wrong, style, news, onStyle, onAgain, onReload }: {
   film: Film
   first: Answer
   waits: string | null
@@ -232,7 +232,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   onStyle: (style: IconStyle) => void
   onAgain: () => Promise<string | null>
   onReload: (why: string) => void
-}) {
+}) => {
   const { slug, detail, reload } = useReel()
   const { jobs, running, heard: hears, refresh } = useJobsNow()
   const [saved, setSaved] = useState(() => ({ c: first, doc: open(first) }))
@@ -486,7 +486,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   )
 }
 
-function Moment({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
+const Moment = ({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
   x: Idea
   kind: string
   src: string | null
@@ -495,7 +495,7 @@ function Moment({ x, kind, src, open, onOpen, onKeep, onRemove, onBack }: {
   onKeep?: () => void
   onRemove?: () => void
   onBack?: () => void
-}) {
+}) => {
   const e = (x.overlay ?? x.sounds[0]).entry
   const name = title(e)
   const wrong = x.refused ?? x.leftOut

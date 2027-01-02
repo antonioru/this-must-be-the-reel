@@ -49,7 +49,7 @@ export const stepsOf = (job: Job) => {
 }
 
 /** Which of its steps a job is at, and how far it is in all, 0 to 1. */
-export function where(job: Job, now = Date.now()): { step: number, share: number } {
+export const where = (job: Job, now = Date.now()): { step: number, share: number } => {
   const steps = stepsOf(job)
   const name = job.step?.name ?? ''
   const step = steps.findIndex(s => s.of.includes(name))
@@ -64,7 +64,7 @@ export function where(job: Job, now = Date.now()): { step: number, share: number
 }
 
 /** How long something still takes, by how long it took so far; null: too early to tell. */
-export function left(started: string, share: number, now = Date.now()): string | null {
+export const left = (started: string, share: number, now = Date.now()): string | null => {
   const gone = (now - Date.parse(started)) / 1000
   const s = share > 0 ? (gone * (1 - share)) / share : 0
   if (share < 0.08 || gone < 10) return null
@@ -74,7 +74,7 @@ export function left(started: string, share: number, now = Date.now()): string |
 
 /** Why a job did not do it, for people: without folders, and without what kind of an error Python calls it. `titled`: a title
  *  above it says already that it did not work, so only the reason comes, or nothing where there is none. */
-export function failure(job: Job, titled = false): string {
+export const failure = (job: Job, titled = false): string => {
   if (job.state !== 'failed') return job.error ?? ''
   if (job.error?.startsWith(NO_MODELS)) { // seen only when `next` does not fetch them by itself
     return 'The tools for listening and seeing were fetched, but they are gone again. A virus scanner can do that. '
@@ -105,11 +105,11 @@ export const over = (job: Job): boolean => ['failed', 'stopped', 'interrupted'].
  *  `scenes`: when those that are there were made. `language`: the video's, as a fetch for English is none for the others,
  *  which have a tool of their own; `sure`: the user has said it, when asked. `wrong`: the job that failed, which the user
  *  starts again; `auto`: it goes on by itself. */
-export function next(analyze: Job, models: Job, scenes: string | null = null, language = 'en', sure = false): {
+export const next = (analyze: Job, models: Job, scenes: string | null = null, language = 'en', sure = false): {
   kind: 'models' | 'analyze'
   wrong: Job | null
   auto: boolean
-} {
+} => {
   if ((models.options.language ?? 'en') === 'en' !== (language === 'en')) models = { ...models, state: 'idle' }
   if (sure && analyze.state === 'failed' && analyze.error?.startsWith(OTHER_LANGUAGE)) { // answered
     [analyze, scenes] = [{ ...analyze, state: 'idle' }, null]
@@ -133,7 +133,7 @@ export const coming = (asked: string | boolean, ...jobs: (Job | undefined)[]): b
   typeof asked === 'string' ? !jobs.some(j => j?.started && j.started >= asked) : asked
 
 /** The job when it is over. A question that gets no answer is asked again, as the job goes on all the same. */
-export async function ended(slug: string, job: Job): Promise<Job> {
+export const ended = async (slug: string, job: Job): Promise<Job> => {
   while (job.state === 'running') {
     await new Promise(r => setTimeout(r, 700))
     job = await api.jobs(slug).then(({ jobs }) => jobs[job.kind], (e: ApiError) => {
@@ -170,7 +170,7 @@ export type JobsNow = {
 }
 
 /** Asks once a second while something runs, every 10 s otherwise, and not at all in a hidden tab with nothing running. */
-export function useJobs(slug: string | null): JobsNow {
+export const useJobs = (slug: string | null): JobsNow => {
   const [now, setNow] = useState<Omit<JobsNow, 'refresh'> & { of?: string | null }>({
     jobs: null,
     running: null,

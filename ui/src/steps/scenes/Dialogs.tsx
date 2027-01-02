@@ -12,32 +12,30 @@ import { Slider } from '../../components/Slider'
 
 type Bar<K> = { key: K, name: string, from: string, to: string, min: number, max: number }
 
-function Sliders<K extends string>({ bars, value, onChange }: {
+const Sliders = <K extends string>({ bars, value, onChange }: {
   bars: Bar<K>[]
   value: Record<K, number>
   onChange: (key: K, v: number) => void
-}) {
-  return (
-    <>
-      {bars.map(({ key, min, max, ...words }) => (
-        <Slider
-          key={key}
-          {...words}
-          min={Math.min(min, value[key])}
-          max={Math.max(max, value[key])}
-          step={(max - min) / 100}
-          value={value[key]}
-          onChange={v => onChange(key, Math.round(v * 1000) / 1000)}
-        />
-      ))}
-    </>
-  )
-}
+}) => (
+  <>
+    {bars.map(({ key, min, max, ...words }) => (
+      <Slider
+        key={key}
+        {...words}
+        min={Math.min(min, value[key])}
+        max={Math.max(max, value[key])}
+        step={(max - min) / 100}
+        value={value[key]}
+        onChange={v => onChange(key, Math.round(v * 1000) / 1000)}
+      />
+    ))}
+  </>
+)
 
 type Common = { opened: boolean, playing: boolean, onPlay: () => void, onClose: () => void }
 
 /** A dialog beside the video, which stays in sight and can be played: what is set here shows there. In one hand it is a sheet under it. */
-function Beside({ title, opened, playing, onPlay, onClose, children }: Common & { title: string, children: ReactNode }) {
+const Beside = ({ title, opened, playing, onPlay, onClose, children }: Common & { title: string, children: ReactNode }) => {
   const wide = useMediaQuery('(min-width: 720px)', true, { getInitialValueInEffect: false })
 
   useEffect(() => { // the video goes to the top, the sheet lies under it
@@ -98,13 +96,13 @@ const looks = (house: Color): [string, Color][] => [
 ]
 
 /** `still`: the picture the looks are shown on. */
-export function ColorDialog({ value, still, graded, onGraded, onChange, ...common }: Common & {
+export const ColorDialog = ({ value, still, graded, onGraded, onChange, ...common }: Common & {
   value: Color
   still: string
   graded: boolean
   onGraded: (on: boolean) => void
   onChange: (values: Partial<Color>, step: string) => void
-}) {
+}) => {
   const [house, setHouse] = useState<Color | null>(null)
   const same = (a: Color) => JSON.stringify(a) === JSON.stringify(value)
   const all = house ? looks(house) : []
@@ -130,7 +128,7 @@ export function ColorDialog({ value, still, graded, onGraded, onChange, ...commo
   )
 }
 
-function Look({ id, look, still }: { id: string, look: Color, still: string }) {
+const Look = ({ id, look, still }: { id: string, look: Color, still: string }) => {
   const grade = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
@@ -164,20 +162,18 @@ const FEELS: [string, string, Smoothness][] = [
   ['Lively', 'Bold close-ups and quick pauses', { closeups: 1.4, zooms: 1.6, pauses: -0.06 }]
 ]
 
-export function SmoothDialog({ value, onChange, ...common }: Common & {
+export const SmoothDialog = ({ value, onChange, ...common }: Common & {
   value: Smoothness
   onChange: (values: Partial<Smoothness>, step: string) => void
-}) {
-  return (
-    <Beside title="Smoothness" {...common}>
-      <OneOf
-        label="Feel"
-        cols={3}
-        value={FEELS.find(([, , feel]) => SMOOTH.every(({ key }) => feel[key] === value[key]))?.[0] ?? null}
-        onChange={name => onChange(FEELS.find(([n]) => n === name)![2], 'feel')}
-        of={FEELS.map(([name, text]) => ({ id: name, name, text }))}
-      />
-      <Sliders bars={SMOOTH} value={value} onChange={(key, v) => onChange({ [key]: v }, `smooth ${key}`)} />
-    </Beside>
-  )
-}
+}) => (
+  <Beside title="Smoothness" {...common}>
+    <OneOf
+      label="Feel"
+      cols={3}
+      value={FEELS.find(([, , feel]) => SMOOTH.every(({ key }) => feel[key] === value[key]))?.[0] ?? null}
+      onChange={name => onChange(FEELS.find(([n]) => n === name)![2], 'feel')}
+      of={FEELS.map(([name, text]) => ({ id: name, name, text }))}
+    />
+    <Sliders bars={SMOOTH} value={value} onChange={(key, v) => onChange({ [key]: v }, `smooth ${key}`)} />
+  </Beside>
+)

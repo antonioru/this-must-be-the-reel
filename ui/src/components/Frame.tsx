@@ -25,7 +25,7 @@ export const Frame = ({ picture, children }: { picture: ReactNode, children?: Re
 export const Thumb = ({ slug }: { slug: string }) => <Frame picture={<img src={at(slug, 'thumb.jpg')} alt="" onError={noFrame} />} />
 
 /** The line right under the video, at the same place in every step: the way to the other videos, and `children`, the player's time. */
-export function Under({ children }: { children?: ReactNode }) {
+export const Under = ({ children }: { children?: ReactNode }) => {
   const detail = useContext(ReelContext)?.detail // none: the page that has them all
   return (detail || children) && (
     <p className="time">

@@ -19,20 +19,20 @@ export const length = (clips: Clip[]) => clips.reduce((a, c) => a + out(c), 0)
 const round = (x: number) => (x % 1 === 0.5 ? 2 * Math.round(x / 2) : Math.round(x))
 
 /** A stretch of the recording as the export plays it (timeline.timeline): from the nearest frame on, for whole frames of the video, which has 25 a second. */
-export function onFrames(a: number, b: number, speed: number, fps: number): [number, number] {
+export const onFrames = (a: number, b: number, speed: number, fps: number): [number, number] => {
   const start = round(a * fps) / fps
   const frames = Math.max(1, round(((b - start) * 25) / speed))
   return [start, start + (frames * speed) / 25]
 }
 
 /** How much of the recording's width and height a reel of `output` shows at zoom 1: all of a 9:16 one, the middle of a wide one. */
-export function windowOf({ width, height }: { width: number, height: number }, [w, h]: [number, number]): [number, number] {
+export const windowOf = ({ width, height }: { width: number, height: number }, [w, h]: [number, number]): [number, number] => {
   const wide = Math.min(1, (height * w) / h / width)
   return [wide, (wide * width * h) / w / height]
 }
 
 /** When the reel shows a second of the recording, in seconds of the reel: the nearest that plays, of `scene` if that plays. */
-export function reelAt(list: Clip[], at: number, scene?: string): number {
+export const reelAt = (list: Clip[], at: number, scene?: string): number => {
   const mine = list.some(c => c.scene === scene)
   let t = 0
   let best = { off: Infinity, t: 0 }
@@ -45,7 +45,7 @@ export function reelAt(list: Clip[], at: number, scene?: string): number {
 }
 
 /** Where `t` seconds of the reel are: the clip, and how many seconds of the recording into it. */
-export function placeAt(list: Clip[], t: number): [number, number] {
+export const placeAt = (list: Clip[], t: number): [number, number] => {
   let i = 0
   while (i + 1 < list.length && t >= out(list[i]) - 1e-6) t -= out(list[i++]) // at a cut, what comes after it, however the sums round
   return [i, list[i] ? Math.max(0, Math.min(t * list[i].speed, span(list[i]) - 0.05)) : 0]

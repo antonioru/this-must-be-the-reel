@@ -12,7 +12,7 @@ export const Hint = ({ like }: { like: string[] }) => (
 
 /** Copies the .say beside it, without their looks. The pane beside the conversation refuses navigator.clipboard, so this is the old way. It leaves them
     marked: where it is refused too, the user's own keys copy them. */
-export function Copy() {
+export const Copy = () => {
   const [copied, setCopied] = useState(false)
   return (
     <Button

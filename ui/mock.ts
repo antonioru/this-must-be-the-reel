@@ -31,7 +31,7 @@ const STAGE = { analyze: 'analysis', export: 'export' } as Record<string, string
 /** `pnpm mock`: the page on the example answers, without the server. On the page's address, ?job=running|failed|done says how the
  *  last job stands and &kind=analyze|creative|… which one it is (else the export); both hold until others are asked for. Stop and
  *  start change them too. There are no videos, pictures or sounds: those answer 404. */
-export function mock(): Plugin {
+export const mock = (): Plugin => {
   let job = 'running'
   let kind = 'export'
   let since = new Date().toISOString()

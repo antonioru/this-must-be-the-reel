@@ -13,7 +13,7 @@ import { Notice, Wizard } from '../../components/Wizard'
 import { Working } from '../../components/Working'
 
 /** Step 1 of a video that is uploaded: the analysis at work, or what it found. */
-export function Analysis() {
+export const Analysis = () => {
   const { slug, detail, reload } = useReel()
   const { jobs, running, job: now, refresh } = useJobsNow()
   const { summary } = detail
@@ -152,7 +152,7 @@ export function Analysis() {
 
 /** It does not sound like the language that was chosen. So it asks, and never changes that by itself: a strong accent sounds much the same. The answer starts
  *  the analysis anew (jobs.ts, `next`), which fetches first what it needs. */
-function Which({ error, onError }: { error: string | null, onError: (text: string | null) => void }) {
+const Which = ({ error, onError }: { error: string | null, onError: (text: string | null) => void }) => {
   const { slug, detail, reload } = useReel()
   const all = useLanguages()
   const [language, setLanguage] = useState('en')
@@ -191,7 +191,7 @@ function Which({ error, onError }: { error: string | null, onError: (text: strin
 }
 
 /** The captions are written as the script has them: a misheard name is mended here, and the scenes are cut again by it. */
-function Captions({ slug, onAgain, waits }: { slug: string, onAgain: () => Promise<void>, waits: boolean }) {
+const Captions = ({ slug, onAgain, waits }: { slug: string, onAgain: () => Promise<void>, waits: boolean }) => {
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [was, setWas] = useState('')

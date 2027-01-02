@@ -20,7 +20,7 @@ export const speedOf = (s: Scene, e: Pick<Edit, 'picks' | 'speeds'>, t = chosen(
   (t.take === e.picks[s.id] ? e.speeds[s.id] : undefined) ?? t.speed
 
 /** A take plays as its clips (the recording with long pauses cut out), on the export's frames; each clip carries the shots framed in it. */
-export function clipsOf(S: Scenes, s: Scene, e: Pick<Edit, 'picks' | 'speeds'>, t = chosen(s, e)): Clip[] {
+export const clipsOf = (S: Scenes, s: Scene, e: Pick<Edit, 'picks' | 'speeds'>, t = chosen(s, e)): Clip[] => {
   const speed = speedOf(s, e, t)
   return t.clips.map(([a, b]) => {
     const [start, end] = onFrames(a, b, speed, S.source.fps)
@@ -45,7 +45,7 @@ export const auto = (scenes: Scene[]): Pick<Edit, 'picks' | 'speeds'> => ({
 
 /** Those of these sentences that are in no scene: not in its automatic take, whether the user has cut them out since or not, and
  *  not in the take in use, with what the user has added to it. */
-export function unheard<T extends { text: string }>(all: T[], S: Scenes, e: Pick<Edit, 'picks'>): T[] {
+export const unheard = <T extends { text: string }>(all: T[], S: Scenes, e: Pick<Edit, 'picks'>): T[] => {
   const takes = [auto(S.scenes), e].flatMap(by => S.scenes.map(s => chosen(s, by))) // their words are the script's, their text is as heard
   const plain = (said: { text: string }[]) => ` ${tokens(said.map(x => x.text).join(' ')).join(' ')} `
   const has = plain([...takes, ...takes.flatMap(t => t.words)])
@@ -53,7 +53,7 @@ export function unheard<T extends { text: string }>(all: T[], S: Scenes, e: Pick
 }
 
 /** The saved choices that still fit scenes.json; the others go back to automatic. */
-export function choices(S: Scenes, cut: Cut | null): Pick<Edit, 'picks' | 'speeds'> {
+export const choices = (S: Scenes, cut: Cut | null): Pick<Edit, 'picks' | 'speeds'> => {
   const { picks, speeds } = auto(S.scenes)
   for (const s of S.scenes) {
     const c = cut?.scenes.find(c => c.scene === s.id)
@@ -67,7 +67,7 @@ export function choices(S: Scenes, cut: Cut | null): Pick<Edit, 'picks' | 'speed
 
 export type Film = { S: Scenes, edit: Edit }
 
-export async function load(slug: string): Promise<Film> {
+export const load = async (slug: string): Promise<Film> => {
   const [S, cut, color, sound, shots] = await Promise.all([
     api.scenes(slug),
     api.cut(slug),
@@ -99,7 +99,7 @@ const edgeOf = (e: Edit, t: SceneTake) =>
 const levelOf = (zoom: number): PlannedShot['level'] => (zoom < 1.15 ? 'medium' : zoom < 1.45 ? 'close' : zoom < 1.8 ? 'tight' : 'ecu')
 
 /** The edit with a change made. "undo" is the page's: it keeps the edits before. So is a "word" of the script's, which is none of the edit. */
-export function apply(e: Edit, S: Scenes, c: Exclude<SceneChange, { do: 'undo' }>): Edit {
+export const apply = (e: Edit, S: Scenes, c: Exclude<SceneChange, { do: 'undo' }>): Edit => {
   const { shots } = e
   const own = (to: Partial<Shots>): Edit => ({ ...e, shots: { ...shots, ...to } })
   switch (c.do) {
@@ -158,7 +158,7 @@ export function apply(e: Edit, S: Scenes, c: Exclude<SceneChange, { do: 'undo' }
 }
 
 /** Leaves a scene out of the video, or brings back all that was left out of it. */
-export function leave(s: Scene, e: Edit): SceneChange {
+export const leave = (s: Scene, e: Edit): SceneChange => {
   const t = chosen(s, e)
   const out = !t.clips.length
   const all: Stretch[] = [t, ...(out ? e.shots.cuts.filter(c => touch(c, t)) : t.shots)]
@@ -166,7 +166,7 @@ export function leave(s: Scene, e: Edit): SceneChange {
 }
 
 /** Starts or ends a scene `by` seconds later (below 0: sooner); null: it cannot. As far as the server lets Claude go, too. */
-export function nudge(s: Scene, e: Edit, side: 'start' | 'end', by: number, duration: number): SceneChange | null {
+export const nudge = (s: Scene, e: Edit, side: 'start' | 'end', by: number, duration: number): SceneChange | null => {
   const t = chosen(s, e)
   const first = t.shots[0]?.start
   const last = t.shots.at(-1)?.end
@@ -197,12 +197,12 @@ export const snapshot = (e: Edit): Record<Part, string> => ({
 /** Saves each part that is not as it was `saved`, by its own way in `send`, in the order there, and notes in `saved`
  *  how it is now. Shots that cannot be made go back: `refused` hears why, and how they were saved. The rest is still
  *  saved. Whatever else goes wrong is thrown. */
-export async function saveChanged(
+export const saveChanged = async (
   e: Edit,
   saved: Record<Part, string>,
   send: Record<Part, (e: Edit) => Promise<unknown>>,
   refused: (why: string, shots: Shots) => void
-): Promise<void> {
+): Promise<void> => {
   const now = snapshot(e)
   for (const part of Object.keys(send) as Part[]) {
     if (now[part] === saved[part]) continue
@@ -221,7 +221,7 @@ export async function saveChanged(
 /** The scenes as they are `now`, while they are the ones `shown`. Others were worked out again since, in another window
  *  or by a command, and can have their takes numbered anew. Nothing more is saved by the old numbers then: `reopen`
  *  shows the new ones, and what this throws says so. */
-export async function stillShown(shown: Scenes, now: Scenes, reopen: () => Promise<void>): Promise<Scenes> {
+export const stillShown = async (shown: Scenes, now: Scenes, reopen: () => Promise<void>): Promise<Scenes> => {
   if (now.generated_at === shown.generated_at) return now
   await reopen()
   throw new Error('The scenes were worked out again since you opened them. '

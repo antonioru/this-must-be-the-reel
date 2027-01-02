@@ -16,7 +16,7 @@ const STEPS: Record<Stage, [name: string, sign: Icon]> = {
 /** The frame around every step, the same for each: the steps on top, the preview on the left, and beside it what there is to do (`title`, `about`)
  *  and its controls. `below` has the whole width. `back` and `next` are the footer's, a phone's bottom bar, with the `status` between them; a step
  *  without both has none. */
-export function Wizard({ stage, detail, title, about, preview, below, notice, back, status, next, busy, children, ...rest }: {
+export const Wizard = ({ stage, detail, title, about, preview, below, notice, back, status, next, busy, children, ...rest }: {
   stage: Stage
   detail?: Detail
   title?: ReactNode
@@ -29,7 +29,7 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
   next?: ReactNode
   busy?: boolean
   children?: ReactNode
-} & Omit<ComponentProps<'div'>, 'title'>) {
+} & Omit<ComponentProps<'div'>, 'title'>) => {
   const here = STAGES.indexOf(stage)
   return (
     <div className="wizard" {...rest}>

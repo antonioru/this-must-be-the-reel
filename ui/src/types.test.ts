@@ -33,7 +33,7 @@ const TYPES: Record<string, string> = {
   'error-refused': 'ApiFailure'
 }
 
-function check(code: string): string { // what tsc says of it
+const check = (code: string): string => { // what tsc says of it
   // in src: an imported JSON has its strings widened, so the answers go in as literals
   const dir = mkdtempSync(here('./.fixtures-'))
   try {

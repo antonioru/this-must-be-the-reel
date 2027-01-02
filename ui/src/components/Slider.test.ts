@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { grip } from './Slider'
 
 /** What comes of events, in the order in which Chrome sends them. */
-function after(...events: [name: 'down' | 'input' | 'cancel' | 'done', value?: unknown][]) {
+const after = (...events: [name: 'down' | 'input' | 'cancel' | 'done', value?: unknown][]) => {
   const came: unknown[] = []
   const hand = grip(v => came.push(v), () => came.push('let go'))
   for (const [name, value] of events) (hand[name] as (value?: unknown) => void)(value)

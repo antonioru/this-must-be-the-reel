@@ -43,7 +43,7 @@ const NONE: never[] = []
 
 /** The video as it will be, on a phone: the takes with their cuts, framing, colour, sound and captions, and what lies on it. Nothing is
  *  rendered for it: what plays is the recording. Drawn on every frame straight into the page, no React in there. */
-export function Viewer({ S, list, color, sound, graded = true, laid = NONE, heard = NONE, onNow, onFail, children, ref }: Props) {
+export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, heard = NONE, onNow, onFail, children, ref }: Props) => {
   const { slug, reload } = useReel()
   const [W, H] = S.output
   const va = useRef<HTMLVideoElement>(null)
@@ -311,7 +311,7 @@ export function Viewer({ S, list, color, sound, graded = true, laid = NONE, hear
 /** A GIF, or an article, from its first frame, as the export has it: another address for the same file starts it anew. */
 const files = new Map<string, Promise<Blob>>()
 
-function restart(img: HTMLImageElement, src: string): void {
+const restart = (img: HTMLImageElement, src: string): void => {
   if (!files.has(src)) files.set(src, fetch(src).then(r => r.blob()))
   files.get(src)!.then((b) => {
     const old = img.src

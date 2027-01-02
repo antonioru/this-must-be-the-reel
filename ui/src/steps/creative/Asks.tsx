@@ -12,7 +12,7 @@ import { assetOf, homeOf, putIn, wantedOf, type Doc } from './doc'
 const KEPT = { defaultValue: [], getInitialValueInEffect: false }
 
 /** The files that only the user has: what Claude asks for now, and what its last run did (`ran`). */
-export function useAsks(slug: string, ran: Ask[] = []) {
+export const useAsks = (slug: string, ran: Ask[] = []) => {
   const [wants, setWants] = useLocalStorage<Wanted[]>({ key: `wants:${slug}`, ...KEPT })
   const [given, setGiven] = useLocalStorage<string[]>({ key: `given:${slug}`, ...KEPT })
   const list = [...wants, ...ran.filter(a => a.kind !== 'clip' && !given.includes(a.name)).map(wantedOf)]
@@ -31,12 +31,12 @@ export function useAsks(slug: string, ran: Ask[] = []) {
 
 /** Shows them, and puts what the user gives into the edit with `make`. `ideas`: what is in it once the file is there.
  *  `onSay`: what went wrong, or where the file is. */
-export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
+export const Asks = ({ asks: { list, now, settle }, ideas, make, onSay }: {
   asks: ReturnType<typeof useAsks>
   ideas: () => Doc
   make: (changes: CreativeChange[]) => Promise<string | null>
   onSay: (text: string) => void
-}) {
+}) => {
   const give = async (w: Wanted, f: File) => {
     try {
       const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name))
@@ -77,12 +77,12 @@ export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
 }
 
 /** A picture (or a sound) that only the user can give: where to look for it, and a place to drop it. */
-function Picture({ search, sound, onFile, onSkip }: {
+const Picture = ({ search, sound, onFile, onSkip }: {
   search: string
   sound: boolean
   onFile: (f: File) => Promise<void>
   onSkip: () => void
-}) {
+}) => {
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
 

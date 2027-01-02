@@ -13,7 +13,7 @@ addEventListener('keydown', (e) => {
 }, true)
 
 /** Keys by name (`KeyboardEvent.key`; "mod+z": with ⌘ or Ctrl). They do nothing while typing in a field. */
-export function useKeys(keys: Record<string, () => void>): void {
+export const useKeys = (keys: Record<string, () => void>): void => {
   const down = useEffectEvent((e: KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey
     const run = keys[mod ? `mod+${e.key.toLowerCase()}` : e.key]

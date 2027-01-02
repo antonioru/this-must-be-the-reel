@@ -22,7 +22,7 @@ import { HowFar, Opening, Wizard, wrongIn } from '../../components/Wizard'
 const MAC = navigator.platform.startsWith('Mac') && !navigator.maxTouchPoints
 
 /** Step 4: the video in 4K, and its cover. */
-export function Export() {
+export const Export = () => {
   const { slug, detail } = useReel()
   const { jobs, running, refresh } = useJobsNow()
   const viewer = useRef<Handle>(null)
@@ -106,7 +106,7 @@ const Make = ({ sign: Sign, title, children }: { sign: Icon, title: string, chil
   </Card>
 )
 
-function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void, onPlay: (at: number) => void }) {
+const Finished = ({ onFail, onPlay }: { onFail: (text: string | null) => void, onPlay: (at: number) => void }) => {
   const { slug } = useReel()
   const { jobs, running, refresh } = useJobsNow()
   const job = jobs!.export
@@ -252,7 +252,7 @@ const Keep = ({ href, name, what, onReveal }: { href: string, name: string, what
   ? <Button onClick={onReveal} leftSection={<IconFolderOpen size={18} />}>Show in Finder</Button>
   : <Button component="a" href={href} download={name} leftSection={<IconDownload size={18} />}>{`Save the ${what}`}</Button>)
 
-function Cover({ onFail }: { onFail: (text: string | null) => void }) {
+const Cover = ({ onFail }: { onFail: (text: string | null) => void }) => {
   const { slug } = useReel()
   const { heard } = useJobsNow()
   const [c, setC] = useState<CoverState & { plain?: boolean } | null>(null)

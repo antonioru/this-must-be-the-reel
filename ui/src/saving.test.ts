@@ -71,7 +71,7 @@ test('the queue: a second after the last change, never two at once', async () =>
 })
 
 /** Edits of a number, and what a step would draw: the number, the steps back, what its bar says, the message. */
-function open(save: (e: Edit<number>) => unknown) {
+const open = (save: (e: Edit<number>) => unknown) => {
   const first: Look<number> = { now: 0, steps: 0, saving: false, error: null }
   let look = first
   const e: Edit<number> = new Edits(first, async () => save(e), 200, (l) => {

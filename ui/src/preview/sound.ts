@@ -93,7 +93,7 @@ export class SoundPreview {
   close(): void { this.ac?.close() }
 }
 
-function wire(ac: AudioContext) {
+const wire = (ac: AudioContext) => {
   const bq = (type: BiquadFilterType, o: BiquadFilterOptions = {}) => new BiquadFilterNode(ac, { type, ...o })
   const n = {
     hp: bq('highpass', { Q: 20 * Math.log10(0.7071) }), // a high-pass's Q in dB
