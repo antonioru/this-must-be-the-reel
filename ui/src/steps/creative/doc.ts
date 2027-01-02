@@ -185,6 +185,20 @@ export function takeBack(d: Doc, saved: Doc, which: Set<number>): Doc {
     removed: { overlays: more(d.overlays, d.removed.overlays, saved.removed.overlays), effects: more(d.effects, d.removed.effects, saved.removed.effects) },
   }, on);
 }
+/** What a refusal leaves of `now`: what it names goes back to what is saved (`which`), and the rest stays. When it
+ *  names one that was there before, or none, all that was sent goes back. `why`: what the user reads. */
+export function refusal(
+  now: Doc, sent: Doc, saved: Doc, entries: Refused[], message: string,
+): { doc: Doc; which: Set<number>; why: string } {
+  const changed = fresh(sent, saved), found = blamed(sent, saved, entries), old = found.find(f => f.old);
+  const which = old || !found.length ? changed : new Set(found.map(f => f.id));
+  const doc = takeBack(now, saved, which), name = (id: number) => title(all(sent).find(x => x.id === id)!.entry);
+  const stuck = !which.size || (old && fresh(doc, saved).size > 0); // what is left could not be saved either
+  return {
+    doc: stuck ? saved : doc, which,
+    why: old ? `“${name(old.id)}” does not work any more. Remove it first.` : found[0]?.error ?? message,
+  };
+}
 
 // ---------- the words for them, and an entry made by hand ----------
 

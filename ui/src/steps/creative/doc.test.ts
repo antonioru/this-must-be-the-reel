@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import file from "../../../../tests/server/fixtures/api/creative.json";
 import type { Check, Creative, Icon, Overlay, SoundEffect } from "../../types";
-import { add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, rekeyed, remove, said, same, say, takeBack, title,
-         undone, wantedOf, type Doc } from "./doc";
+import {
+  add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, refusal,
+  rekeyed, remove, said, same, say, takeBack, title, undone, wantedOf, type Doc,
+} from "./doc";
 
 const C = file as unknown as Creative, check = C.check!;
 const hello = (words: string): Overlay => ({ ...C.overlays[1].entry, text: "Hello", words, by: "user" }) as Overlay;
@@ -109,6 +111,24 @@ test("a refused save: that entry goes back to what it was, the other decisions s
   expect(same(takeBack(doc, d, new Set([id])), d)).toBe(true);
   const gone = open({ ...twins, ...remove(open(twins), cards(open(twins), twins.check)[0]) }), put = putBack(gone, cards(gone, twins.check)[0], cards(gone, twins.check));
   expect(same(takeBack(put, gone, fresh(put, gone)), gone)).toBe(true); // put back, and its file is no longer there
+});
+
+test("what a refusal takes back, and what the user reads", () => {
+  const d = open(C), [sun, seven] = d.overlays, ferry = at(d, "overlays/ferry.png");
+  const sent = change(change(d, sun.id, { width: 0.6 }), seven.id, { width: 0.7 });
+  const now = remove(sent, ferry); // while the save was on its way
+  const named = refusal(now, sent, d, [{ key: "", name: "overlays/sunrise.svg", error: "Too wide." }], "Not saved.");
+  expect([[...named.which], named.why]).toEqual([[sun.id], "Too wide."]);
+  expect(same(named.doc, remove(change(d, seven.id, { width: 0.7 }), ferry))).toBe(true);
+  const none = refusal(now, sent, d, [], "Not saved.");
+  expect([none.why, same(none.doc, remove(d, ferry))]).toEqual(["Not saved.", true]); // all that was sent
+  // one that was there before stops every change until it is removed, also those since
+  const gull = [{ key: "760e0534adfb", name: "overlays/gull.svg", error: "No file." }];
+  const old = refusal(now, sent, d, gull, "Not saved.");
+  expect(old.why).toBe("“Gull” does not work any more. Remove it first.");
+  expect(same(old.doc, remove(d, ferry))).toBe(true);
+  expect(refusal(change(now, d.overlays[2].id, { width: 0.8 }), sent, d, gull, "").doc).toBe(d);
+  expect(refusal(now, d, d, [], "").doc).toBe(d); // nothing of it was new, so what is left could not be saved either
 });
 
 test("when words are said", () => {

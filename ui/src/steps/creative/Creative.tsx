@@ -5,7 +5,10 @@ import { api, ApiError, at } from "../../api";
 import wand8bit from "../../art/wand-8-bit.png";
 import wand from "../../art/wand.svg";
 import { useHands } from "../../claude";
-import { assetOf, blamed, body, cards, fresh, homeOf, isArticle, keep, kindOf, made, open, putBack, rekeyed, remove, same, say, takeBack, title, undone, wantedOf, type Card as Idea, type Doc } from "./doc";
+import {
+  assetOf, body, cards, homeOf, isArticle, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say,
+  takeBack, title, undone, wantedOf, type Card as Idea, type Doc,
+} from "./doc";
 import { heardIn, laidOut } from "./laid";
 import { News, useNews } from "./News";
 import { busy, failure, useJobsNow } from "../../jobs";
@@ -124,13 +127,11 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const accept = (c: Answer, is: Doc) => setSaved(latest.current.saved = { c, doc: is });
   /** The server refused some of it: that goes back to what it was, and the rest is saved without it. */
   const refuse = (sent: Doc, e: ApiError) => {
-    const was = latest.current.saved.doc, found = blamed(sent, was, e.entries ?? []), old = found.find(f => f.old), now = fresh(sent, was);
-    const which = old || !found.length ? now : new Set(found.map(f => f.id));
-    let next = takeBack(latest.current.doc, was, which);
-    if (!which.size || (old && fresh(next, was).size)) next = was; // what is left could not be saved either
+    const { doc: now, saved: { doc: was } } = latest.current;
+    const { doc, which, why } = refusal(now, sent, was, e.entries ?? [], e.message);
     history.current = history.current.map(h => takeBack(h, was, which));
-    setError(refused.current = old ? `“${title(both(sent).find(x => x.id === old.id)!.entry)}” does not work any more. Remove it first.` : found[0]?.error ?? e.message);
-    show(next);
+    setError(refused.current = why);
+    show(doc);
   };
   const send = useRef(async () => true), queue = useRef<Queue>(null!);
   send.current = async () => {
