@@ -84,6 +84,11 @@ export const busy = (running: Running | null): string | null =>
 
 // ---------- how they are going ----------
 
+/** Whether anything in an answer is at work. A job ends a moment before that is written down: then nothing runs, and
+ *  its state still says so. */
+export const atWork = (running: Running | null, jobs: Jobs["jobs"] | null): boolean =>
+  !!running || Object.values(jobs ?? {}).some(j => j.state === "running");
+
 export type JobsNow = {
   jobs: Jobs["jobs"] | null; // the open video's; null without one, or until they are known
   running: Running | null; // on the whole computer
@@ -100,7 +105,7 @@ export function useJobs(slug: string | null): JobsNow {
   const poll = useRef(() => {});
 
   useEffect(() => {
-    let timer = 0, turn = 0, left = false, last: Running | null = null;
+    let timer = 0, turn = 0, left = false, on = false;
     const ask = async () => {
       const t = ++turn;
       clearTimeout(timer);
@@ -108,14 +113,14 @@ export function useJobs(slug: string | null): JobsNow {
         const mine = slug ? await api.jobs(slug) : null, running = mine ? mine.running : (await api.projects()).running;
         const job = !running ? null : running.kind === "models" ? await api.models() : (mine && running.project === slug ? mine : await api.jobs(running.project)).jobs[running.kind];
         if (left || t !== turn) return;
-        last = running;
+        on = atWork(running, mine?.jobs ?? null);
         setNow({ of: slug, jobs: mine?.jobs ?? null, running, job, heard: mine?.claude ?? true, asked: mine?.news ?? [], error: null });
       } catch (e) {
         if (left || t !== turn) return;
         const { status, message } = e as ApiError;
         setNow(n => ({ ...n, error: status ? null : message })); // what the server refuses, the screen says
       }
-      if (!document.hidden || last) timer = window.setTimeout(ask, last ? 1000 : 10000);
+      if (!document.hidden || on) timer = window.setTimeout(ask, on ? 1000 : 10000);
     };
     const seen = () => { if (!document.hidden) ask(); };
     poll.current = ask;

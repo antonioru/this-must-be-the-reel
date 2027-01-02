@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import file from "../../tests/server/fixtures/api/jobs.json";
 import rules from "../../engine/language.py?raw";
 import tools from "../../engine/download_models.py?raw";
-import { busy, coming, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where } from "./jobs";
+import { atWork, busy, coming, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where } from "./jobs";
 import type { Job, Jobs, Kind } from "./types";
 
 const { jobs, running } = file as unknown as Jobs;
@@ -44,6 +44,14 @@ test("how far a job is: the steps people see, by the time that they take", () =>
   expect([where({ ...jobs.models, step: { name: "speech", i: 1, n: 3 }, progress: 0.5 }).share, at("models", "person").step]).toEqual([0.47, 1]);
   const start = Date.parse("2026-12-20T10:00:00+00:00"), claude = [0, 5, 10, 40].map(min => at("creative", "claude", null, start + min * 60e3).share);
   expect(claude.every((s, i) => i === 0 || s > claude[i - 1]) && claude[0] < 0.04 && claude[3] < 0.98).toBe(true);
+});
+
+test("something is at work as long as anything in the answer says so", () => {
+  const idle = Object.fromEntries(
+    Object.entries(jobs).map(([kind, job]) => [kind, { ...job, state: "done" }])) as Jobs["jobs"];
+  expect([atWork(running, idle), atWork(null, idle), atWork(null, null)]).toEqual([true, false, false]);
+  // it has just ended, and that is not written down yet
+  expect(atWork(null, { ...idle, analyze: { ...idle.analyze, state: "running" } })).toBe(true);
 });
 
 test("what a new video waits for: the tools first, and a fetch of them that failed is not started again by itself", () => {
