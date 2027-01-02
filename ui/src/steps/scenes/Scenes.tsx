@@ -124,7 +124,9 @@ function Editor({ first, written }: { first: Film; written: string }) {
   const rewrite = async (says: string, change: (script: string) => string): Promise<string | null> => {
     setAgain(says);
     try {
-      if (!(await queue.current.flush())) return refused.current;
+      refused.current = null;
+      await queue.current.flush(); // false also when something new waits: that is no reason to stop
+      if (refused.current) return refused.current;
       const was = await api.script(slug).then(plain), now = change(was);
       // when the last analysis did not get to its end, it can be right already, and the scenes are not
       if (now === script && !over((await api.jobs(slug)).jobs.analyze)) return "That word is not in what is said.";
