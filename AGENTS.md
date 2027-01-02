@@ -74,6 +74,12 @@ uv run ruff check
 uv run mypy
 ```
 
+For the page, run this command in `ui/`. It corrects what it can by itself, and shows the rest:
+
+```bash
+pnpm lint:fix
+```
+
 ## Validation
 
 Run these commands after each change. All of them must pass.
@@ -87,6 +93,7 @@ uv run python tests/as_windows.py tests/server/test_jobs.py    # one file, as if
 Run these commands in `ui/`:
 
 ```bash
+pnpm lint                                      # after a change of the page
 pnpm test                                      # after each change. Some of these tests read files of the engine
 pnpm build                                     # after a change of the page. It writes server/dist/, which is not in git
 ```

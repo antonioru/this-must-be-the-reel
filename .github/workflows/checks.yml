@@ -105,6 +105,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes pnpm@12 install --frozen-lockfile
+      - run: npx --yes pnpm@12 lint
       - run: npx --yes pnpm@12 test
       - run: npx --yes pnpm@12 build
       - uses: actions/upload-artifact@v7 # for the other two jobs: what people get is what was tested
