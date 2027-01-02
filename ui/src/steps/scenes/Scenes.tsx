@@ -25,12 +25,7 @@ export function Scenes() {
   const { slug, detail } = useReel(), [film, setFilm] = useState<Film | null>(null), [error, setError] = useState<string | null>(null);
   const open = useCallback(() => { setError(null); load(slug).then(setFilm, e => setError(e.message)); }, [slug]);
   useEffect(open, [open]);
-  if (film) return <Editor first={film} />;
-  return (
-    <Wizard stage="scenes" detail={detail} notice={error && <Notice text={error}><Button variant="default" size="xs" onClick={open}>Try again</Button></Notice>}>
-      {!error && <Opening what="Opening your scenes…" />}
-    </Wizard>
-  );
+  return film ? <Editor first={film} /> : <Opening stage="scenes" detail={detail} error={error} onAgain={open}>Opening your scenes…</Opening>;
 }
 
 const PARTS: Part[] = ["shots", "cut", "color", "sound"];

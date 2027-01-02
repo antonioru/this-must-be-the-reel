@@ -23,24 +23,25 @@ const MAC = navigator.platform.startsWith("Mac") && !navigator.maxTouchPoints; /
 export function Export() {
   const { slug, detail } = useReel(), { jobs } = useJobsNow(), viewer = useRef<Handle>(null);
   const [film, setFilm] = useState<Film | null>(null), [c, setC] = useState<Creative | null>(null), [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const open = useCallback(() => {
+    setError(null);
     load(slug).then(setFilm, e => setError(e.message));
     if (!detail.single) api.creative(slug).then(setC, e => setError(e.message));
   }, [slug, detail.single]);
+  useEffect(open, [open]);
   const list = useMemo(() => (film ? editList(film.S, film.edit) : []), [film]);
   const laid = useMemo(() => (c ? laidOut(slug, c.overlays, c.check) : []), [slug, c]), heard = useMemo(() => (c ? heardIn(slug, c.effects, c.check) : []), [slug, c]);
   useKeys({ " ": () => viewer.current?.toggle() });
-  const back = detail.single ? "scenes" : "creative";
+  const back = <Button component="a" variant="default" href={stagePath(slug, detail.single ? "scenes" : "creative")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>;
+  if (!film || !jobs) return <Opening stage="export" detail={detail} back={back} error={error} onAgain={open} />;
   return (
     <Wizard stage="export" detail={detail} notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
       title="Your finished video"
       about={detail.single ? "Watch it once more. Then make the finished video in 4K." : "Watch it once more. Then make the finished video in 4K, and a cover that makes people stop."}
-      back={<Button component="a" variant="default" href={stagePath(slug, back)} onClick={follow} leftSection={<IconArrowLeft size={18} />}>{detail.single ? "Scenes" : "Creative"}</Button>}
-      preview={film && <Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />}>
-      {film && jobs ? <>
-        <Finished onFail={setError} onPlay={t => viewer.current?.play(Math.max(0, t - 0.7), t + 2)} />
-        {!detail.single && <Cover onFail={setError} />}
-      </> : !error && <Opening />}
+      back={back}
+      preview={<Viewer ref={viewer} S={film.S} list={list} color={film.edit.color} sound={film.edit.sound} laid={laid} heard={heard} onFail={setError} />}>
+      <Finished onFail={setError} onPlay={t => viewer.current?.play(Math.max(0, t - 0.7), t + 2)} />
+      {!detail.single && <Cover onFail={setError} />}
     </Wizard>
   );
 }

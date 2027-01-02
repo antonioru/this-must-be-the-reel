@@ -70,7 +70,7 @@ export function Creative() {
       <Working kind="creative" job={on ? job : null} label="Coming up with the fun part" usually="Usually 10 to 15 minutes" now={on && <At job={job} heard={heard} />} onStop={stop} />
     </Wizard>
   );
-  if (!data || !job) return <Wizard stage="creative" detail={detail} notice={notice} back={back}>{!error && <Opening />}</Wizard>;
+  if (!data || !job) return <Opening stage="creative" detail={detail} back={back} error={error} onAgain={() => { setError(null); read(); }} />;
   const { film, c } = data, waits = busy(running?.kind === "check" ? null : running);
   // "Claude stopped": of a version that started a Claude of its own, on an account that need not be the user's
   const wrong = ["failed", "interrupted"].includes(job.state) && !job.error?.startsWith("Claude stopped:") ? failure(job) : null;

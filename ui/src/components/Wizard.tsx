@@ -1,4 +1,4 @@
-import { Alert, Card, Group, Loader, Progress, Stepper, Text, Title } from "@mantine/core";
+import { Alert, Button, Card, Group, Loader, Progress, Stepper, Text, Title } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconDownload, IconMovie, IconUpload, IconWand, type Icon } from "@tabler/icons-react";
 import type { ComponentProps, ReactNode } from "react";
 import logo from "../art/logo.svg";
@@ -48,7 +48,14 @@ export const Notice = ({ text, onClose, children }: { text: string; onClose?: ()
   <Alert color="red" icon={<IconAlertCircle />} withCloseButton={!!onClose} closeButtonLabel="Close" onClose={onClose}><Group justify="space-between" gap="xs"><span>{text}</span>{children}</Group></Alert>
 );
 
+/** A step that is not open yet. What went wrong stays there until it is tried again: nothing else would say why the step does not open. */
+export const Opening = ({ error, onAgain, children = "Opening…", ...step }: {
+  stage: Stage; detail?: Detail; back?: ReactNode; error: string | null; onAgain: () => void; children?: string;
+}) => (
+  <Wizard {...step} notice={error && <Notice text={error}><Button variant="default" size="xs" onClick={onAgain}>Try again</Button></Notice>}>
+    {!error && <Text className="opening" c="dimmed"><Loader size="xs" />{children}</Text>}
+  </Wizard>
+);
+
 /** How far something is that takes a while: `share` 0 to 1. */
 export const HowFar = ({ share, label }: { share: number; label: string }) => <Progress w="100%" value={Math.max(3, Math.round(share * 100))} aria-label={label} transitionDuration={800} />;
-
-export const Opening = ({ what = "Opening…" }: { what?: string }) => <Text className="opening" c="dimmed"><Loader size="xs" />{what}</Text>;

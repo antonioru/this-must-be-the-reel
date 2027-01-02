@@ -1,4 +1,4 @@
-import { Alert, Button } from "@mantine/core";
+import { Alert } from "@mantine/core";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { api, ApiError } from "./api";
 import { JobsContext, useJobs, useJobsNow } from "./jobs";
@@ -9,7 +9,7 @@ import { Export } from "./steps/export/Export";
 import { Scenes } from "./steps/scenes/Scenes";
 import { Analysis, Upload } from "./steps/upload/Upload";
 import type { Detail, Stage } from "./types";
-import { Notice, Opening, Wizard } from "./components/Wizard";
+import { Opening } from "./components/Wizard";
 
 const SCREENS: Record<Stage, ComponentType> = { analysis: Analysis, scenes: Scenes, creative: Creative, export: Export };
 
@@ -43,11 +43,7 @@ function Open({ slug, stage }: { slug: string; stage: Stage | null }) {
   useEffect(() => { reload(); }, [reload, running?.started]); // a job's start and its end move the steps
   const at = detail && (stage && opens(detail, stage) ? stage : firstStage(detail));
   useEffect(() => { if (at && at !== stage) go(stagePath(slug, at), { replace: true }); }, [slug, stage, at]);
-  if (!detail || !at) return (
-    <Wizard stage={stage ?? "analysis"} notice={error && <Notice text={error}><Button variant="default" size="xs" onClick={reload}>Try again</Button></Notice>}>
-      {!error && <Opening />}
-    </Wizard>
-  );
+  if (!detail || !at) return <Opening stage={stage ?? "analysis"} error={error} onAgain={reload} />;
   const Screen = SCREENS[at];
   return (
     <ReelContext value={{ slug, detail, reload }}>

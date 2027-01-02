@@ -89,6 +89,7 @@ The scenes in their order, beside the video, which stays while they move (in one
 |---|---|
 | something else is running | the button waits, with what for; one thing at a time runs on the computer |
 | it failed, or was cut off | the sentence from the table below, and Try again; what was there before stays |
+| a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
 | one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |
 | no conversation hears the page | what needs Claude gives the sentence to write there, with Copy |
