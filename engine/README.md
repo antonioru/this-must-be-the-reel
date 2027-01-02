@@ -940,6 +940,9 @@ conversation hears the page, `reel cover --auto --project rec` gives plain ones,
      passage of their own.
    - Each of those passages has only its own part of the take. Off-script words that open the take are in
      its first passage. Words that the take goes back for over the edge of a passage count once.
+   - One take plays for a passage. So what no take says whole, though several together do (sentences 1 and 2, then
+     2 and 3), is divided between its sentences: into as few passages as can be, each with a take that leaves out no
+     more of it than any other. A small word by itself ("the") does not count: the recognition drops one now and then.
 9. **boundary confidence** (`boundaries.py`): a noisy-OR of the evidence: pause vs the take gap, restart distance,
    isolated remark, camera cut in the gap, and face shift. A decision below `review_below` (0.6)
    is flagged for review.
@@ -1155,7 +1158,10 @@ transcription. The figures of the three reference reels were measured the same w
   come out as English-looking nonsense. They are still kept out of takes, but their text is wrong.
 - **A script made from the recording can lose or invent a line.** In a recording that mostly repeats itself, a passage of up to 15 words
   said once, by itself, reads as a remark and is left out (and stands there in brackets). Two sentences a pause apart that share 70% of their
-  words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages).
+  words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages). A sentence said again in the
+  same breath (less than 0.5 s after) stands there twice, and plays twice.
+- **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
+  of a sentence each lack another word, one of the two words is gone.
 - **The captions trust the script.** A word said a little differently from the script is captioned
   as the script writes it, but for the few cases in [Captions](#captions), and a typo in the script is a
   typo in the captions. The check's own transcription mishears names ("cloth" for "Claude"), so it

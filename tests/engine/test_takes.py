@@ -10,7 +10,16 @@ from pathlib import Path
 import numpy as np
 
 from engine import language, script
-from engine.analysis import cuts, framing, match_script, rank_takes, report, scenes, takes
+from engine.analysis import (
+    cuts,
+    framing,
+    match_script,
+    rank_takes,
+    report,
+    scenes,
+    takes,
+    write_script,
+)
 from engine.config import FramingSettings, Settings
 from engine.video import render
 from engine.video.timeline import timeline
@@ -322,13 +331,55 @@ def test_part_of_a_take_over_several_passages() -> None:
     fox = "The quick brown fox jumps over the lazy dog."
     box = "Pack my box with five dozen liquor jugs."
     guess = "I guess the quick brown fox jumps over the lazy dog."
-    for first, between in ((guess, ""), (fox, "Pack my lazy dog.")):
+    for first, between, last in (
+        (guess, "", box),
+        (fox, "Pack my lazy dog.", box),
+        # half of the passage before it goes back, and half after: the later one
+        (fox, "Pack my box with over the lazy dog.", "five dozen liquor jugs."),
+    ):
         _, det, _ = detect(
             f"# Test\n\n{fox} {box}\n",
-            [(fox, 0.0), (f"{first} {between} {box}", 6.0), (box, 20.0)],
+            [(fox, 0.0), (f"{first} {between} {last}", 6.0), (box, 20.0)],
         )
         got = [[c.text for c in g.candidates] for g in det.groups]
-        assert got == [[fox, first], [box, box]], got
+        assert got == [[fox, first], [last, box]], got
+
+
+def test_attempts_that_together_say_all() -> None:
+    """Where no attempt says a passage whole and several together do, it is as few passages as can
+    be, each with an attempt that says it whole. One attempt plays for a passage, so a sentence was
+    gone. It stays one passage where an attempt says all but a small word.
+    """
+    fox = "The quick brown fox jumps over the lazy dog."
+    cat = "A small cat sleeps under the old table."
+    we = "And so do we."
+    box = "Pack my box with five dozen liquor jugs."
+    script = f"# Test\n\n{fox} {cat} {we} {box}\n"
+    nearly = f"{fox} {cat} {we} {box}".replace("over the", "over")
+    for spoken, want in (
+        # sentences 1 and 2, back, 2 and 3
+        ([f"{fox} {cat}", f"{cat} {we}"], [[fox], [cat, f"{cat} {we}"]]),
+        # the first attempt has too little of the first passage to be one of it
+        (
+            [f"{fox[26:]} {cat}", f"{fox} {cat} {we}", f"{cat} {we} {box}"],
+            [[fox], [cat, f"{cat} {we}", f"{cat} {we} {box}"]],
+        ),
+        (
+            [f"{fox} {cat} {we}", f"{cat} {we} {box}", nearly],
+            [[f"{fox} {cat} {we}", f"{cat} {we} {box}", nearly]],
+        ),
+    ):
+        said = [(text, 20.0 * i) for i, text in enumerate(spoken)]
+        a, given, _ = detect(script, said)
+        _, made, _ = detect(write_script.make(a.transcript.words, 1.5), said)
+        for det in (given, made):
+            got = [[c.text for c in g.candidates] for g in det.groups]
+            assert got == want, got
+    # What the first attempt says went to the last passage. It is still one of another: without
+    # any, the analysis stopped
+    spoken = [we, f"{cat} {we}", f"{fox} A small cat sleeps under the table.", f"{we} {box}"]
+    _, det, _ = detect(script, [(text, 20.0 * i) for i, text in enumerate(spoken)])
+    assert all(t.groups for t in det.takes), det.takes
 
 
 def test_acronyms() -> None:
