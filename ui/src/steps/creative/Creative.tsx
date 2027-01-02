@@ -60,6 +60,10 @@ export function Creative() {
     }
   }, [slug]);
   useEffect(() => { on ? setData(null) : read(); if (!on) news.read(); }, [on, read]); // what a run brought is another review
+  const anew = !!data && detail.summary!.analysed_at > data.film.S.generated_at;
+  useEffect(() => { // other scenes, by another window or since "Put it back": they play, and the ideas stay as they are
+    if (anew) load(slug).then(film => setData(d => d && { ...d, film }), () => {}); // if not now, with the next save
+  }, [anew, detail, slug]);
 
   const start = async (): Promise<string | null> => { // why it was refused, for the screen that asked
     setError(null);
@@ -170,8 +174,11 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
 
   const need = inEdit(doc).length > 0
     && (c.check_stale || !!check?.overlays.some(x => !x.frame) || !!check?.sounds.some(x => !x.media));
-  const looked = useRef(jobs!.check.ended), checked = useRef<string | null>(null), drawing = running?.kind === "check" && running.project === slug, ended = jobs!.check.ended;
-  useEffect(() => { // it has ended: how it stands now
+  const drawing = running?.kind === "check" && running.project === slug;
+  const ended = `${jobs!.check.ended} ${S.generated_at}`;
+  const rev = `${c.rev} ${S.generated_at}`;
+  const looked = useRef(ended), checked = useRef<string | null>(null);
+  useEffect(() => { // it has ended, or the scenes are others: how it stands now
     if (ended === looked.current) return;
     looked.current = ended;
     edits.queue.idle().then(() => api.creative(slug)).then(now => {
@@ -181,11 +188,11 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
       if (x && x.state !== "removed") watch(x);
     }).catch((e: ApiError) => setError(e.message));
   }, [ended, slug]);
-  useEffect(() => { // once for each edit: one that failed is not tried for ever
-    if (!need || running || saving || checked.current === c.rev || ended !== looked.current) return;
-    checked.current = c.rev;
+  useEffect(() => { // once for each edit of these scenes: one that failed is not tried for ever
+    if (!need || running || saving || checked.current === rev || ended !== looked.current) return;
+    checked.current = rev;
     api.start(slug, "check").then(refresh, (e: ApiError) => { if (e.code === "busy") checked.current = null; else setError(e.message); });
-  }, [need, running, saving, c.rev, ended, slug, refresh]);
+  }, [need, running, saving, rev, ended, slug, refresh]);
 
   // ---------- the page ----------
 

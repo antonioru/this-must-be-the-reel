@@ -96,6 +96,7 @@ The scenes in their order, beside the video, which stays while they move (in one
 | it failed, or was cut off | the sentence from the table below, and Try again; what was there before stays |
 | a sentence that is put back fits no scene | it says so, and that Claude in the chat can make the scene next to it longer |
 | the scenes were worked out again since the step Scenes was opened, in another window or by a command | the next change, or Next, shows the new ones and says so. What the user cut stays where it still fits, a take or a speed that they chose just then does not. Undo starts over |
+| the same since the step Creative was opened, also when the user went on there while a sentence is put back | the video goes on with the new ones by itself, or with the next change where the page did not see the work, as after a command. The ideas move along. Nothing else changes there, and Undo stays |
 | a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
 | one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |
