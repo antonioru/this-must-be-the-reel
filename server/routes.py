@@ -425,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_shots(self) -> None:
         """What the user cut and framed themself, as saved."""
-        self.json(edit.saved(self.place.shots, Shots) or Shots())
+        self.json(files.saved(self.place.shots, Shots) or Shots())
 
     def put_shots(self) -> None:
         """Save what the user cut, put back and framed."""
@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_color(self) -> None:
         """The colour as saved. None yet: the house look."""
-        self.json(edit.saved(self.place.color, Color) or house_look())
+        self.json(files.saved(self.place.color, Color) or house_look())
 
     def put_color(self) -> None:
         """Save the colour."""
@@ -454,7 +454,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def get_sound(self) -> None:
         """The sound as saved. None yet: the analysis's proposal (scenes.json)."""
-        self.json(edit.saved(self.place.sound, Sound) or edit.scenes(self.place).sound)
+        self.json(files.saved(self.place.sound, Sound) or edit.scenes(self.place).sound)
 
     def put_sound(self) -> None:
         """Save the sound."""

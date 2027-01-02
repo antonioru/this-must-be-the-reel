@@ -52,14 +52,6 @@ def scenes(place: Place) -> Scenes:
     return load(place.scenes, Scenes)
 
 
-def saved[M: Model](file: Path, kind: type[M]) -> M | None:
-    """A part of the edit as it was saved. None: it never was."""
-    try:
-        return load(file, kind) if file.exists() else None
-    except ValueError as e:
-        raise ValueError(f"{file}: {e}") from None
-
-
 def put[M: Model](file: Path, what: M) -> M:
     """Save a part of the edit."""
     save(file, what)
