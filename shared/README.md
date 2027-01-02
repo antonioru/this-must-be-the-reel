@@ -236,9 +236,6 @@ goes when something in it fails.
 The server and the engine both read these models, so a change reaches both: update them together. They keep the
 code they started with, so restart them. If old files can no longer be read, bump `SCHEMA_VERSION`.
 
-A program in Node would get its types from the models' JSON Schema (`Scenes.model_json_schema()`). Only
-`Color`'s and `Sound`'s are served so far, by `reel-ui` (`/api/color/schema`, `/api/sound/schema`).
-
 ## Layout
 
 Each module of `shared/` has one format, or a few that belong together: the first lines of [`__init__.py`](__init__.py) list them.
