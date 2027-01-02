@@ -178,6 +178,12 @@ def test_make() -> None:
     assert passages(md) == [CAT, BREAD, SONG]
 
 
+def test_make_short_sentence() -> None:
+    """Two words in the same breath as a sentence stay with it, and are in the script."""
+    md = write_script.make(spoken((f"{CAT} It purrs.", 0), (BREAD, 20)), 1.5)
+    assert passages(md) == [f"{CAT} It purrs.", BREAD], md
+
+
 def test_make_left_out() -> None:
     """A line of the script that reads as a remark: it stands where it was first said in full, once
     however often that was, and is in the script without its brackets.

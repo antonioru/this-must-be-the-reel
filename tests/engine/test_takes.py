@@ -786,14 +786,14 @@ def test_pick_says_most() -> None:
     """The automatic pick leaves out nothing that another take says, though it ranks lower: for a
     take without a pause, a short sentence was gone.
     """
-    fox = "The quick brown fox jumps over the lazy dog."
-    box = "Pack my box with five dozen liquor jugs."
-    whole = f"{fox} They do not agree. {box}"
+    whole = f"{FOX} They do not agree. {BOX}"
     no_the, no_lazy = whole.replace("the ", ""), whole.replace("lazy ", "")
-    slow = [(fox, 0.0), (f"They do not agree. {box}", 4.9)]
-    back = [(fox[:-5], 0.0), (f"over the lazy dog. They do not agree. {box}", 4.0)]  # in itself
+    slow = [(FOX, 0.0), (f"They do not agree. {BOX}", 4.9)]
+    back = [(FOX[:-5], 0.0), (f"over the lazy dog. They do not agree. {BOX}", 4.0)]  # in itself
     for spoken, want in (
-        ([*slow, (f"{fox} {box}", 20.0)], whole),
+        ([*slow, (f"{FOX} {BOX}", 20.0)], whole),
+        # one word that says something is enough
+        ([*slow, (no_lazy, 20.0)], whole),
         # the recognition drops a small word now and then: the better one stays
         ([*slow, (no_the, 20.0)], no_the),
         # without "not", it says the opposite
@@ -803,7 +803,7 @@ def test_pick_says_most() -> None:
         # or for one word, where the other one says something between that is in no script
         ([(whole.replace("dog", "sorry, let me see, dog"), 0.0), (no_lazy, 20.0)], no_lazy),
         # nor does it lose by what it says twice itself
-        ([*back, *((text, t + 20) for text, t in slow)], f"{fox[:-5]} over the {whole[35:]}"),
+        ([*back, *((text, t + 20) for text, t in slow)], f"{FOX[:-5]} over the {whole[35:]}"),
     ):
         a, det, env = detect(f"# Test\n\n{whole}\n", spoken)
         rank_takes.rank(det.groups, det.takes, Settings().scoring)
