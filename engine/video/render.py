@@ -40,7 +40,7 @@ import logging
 import re
 import subprocess
 from collections.abc import Callable, Generator, Iterator
-from contextlib import ExitStack, contextmanager, suppress
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 
 import cv2
@@ -53,6 +53,8 @@ from shared import (
     SKIN_BLUR,
     Color,
     Crop,
+    Sound,
+    Source,
     color_tables,
     os_differences,
     put,
@@ -61,7 +63,7 @@ from shared import (
 )
 
 from . import captions, check_captions
-from .timeline import Timeline, clips, crop_at
+from .timeline import Timeline, TimelineShot, clips, crop_at
 
 log = logging.getLogger(__name__)
 
@@ -155,6 +157,29 @@ def read_frames(path: str, start: float, count: int, w: int, h: int) -> Generato
         proc.wait()
 
 
+def _pictures(
+    src: Source, clip: list[TimelineShot], fps: float
+) -> Generator[tuple[TimelineShot, float, np.ndarray]]:
+    """What each frame of a clip shows: its shot, the recording's second and its picture there.
+
+    Where the recording ends, its last picture stays.
+    """
+    start, total = clip[0].start, sum(s.frames for s in clip)
+    count = int(np.ceil(total * clip[0].speed * src.fps / fps)) + 2
+    with closing(read_frames(src.path, start, count, src.width, src.height)) as recorded:
+        picture: np.ndarray | None = None
+        have = -1  # its number among the recorded ones
+        for shot in clip:
+            for frame in range(shot.frames):
+                second = shot.start + frame * shot.speed / fps
+                want = int(round((second - start) * src.fps))
+                while have < want and (following := next(recorded, None)) is not None:
+                    picture, have = following, have + 1
+                if picture is None:
+                    raise ValueError(f"there is no picture at {start:.2f} s of the recording")
+                yield shot, second, picture
+
+
 @contextmanager
 def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Popen[bytes]]:
     """An ffmpeg that makes `video` of the frames written to its stdin.
@@ -182,10 +207,13 @@ def _encoder(video: Path, tl: Timeline, preset: str) -> Iterator[subprocess.Pope
         enc.wait()
 
 
-def _sound(path: str, start: float, dur: float, speed: float, samples: int) -> np.ndarray:
+def _sound(path: str, clip: list[TimelineShot], fps: float) -> np.ndarray:
+    """What is heard in a clip: as long as its pictures, and faded at both ends."""
+    start, speed, frames = clip[0].start, clip[0].speed, sum(s.frames for s in clip)
+    seconds, samples = frames * speed / fps, int(round(frames * (RATE / fps)))
     data = ffmpeg.run(
-        *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path, "-t", f"{dur + 0.2:.4f}"),
-        *("-map", "0:a:0", "-af", f"atempo={speed}", *STEREO, "-"),
+        *("ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", path),
+        *("-t", f"{seconds + 0.2:.4f}", "-map", "0:a:0", "-af", f"atempo={speed}", *STEREO, "-"),
     ).stdout
     x = np.frombuffer(data, np.float32).reshape(-1, 2)[:samples]
     x = np.pad(x, ((0, samples - len(x)), (0, 0)))
@@ -209,6 +237,34 @@ def loudness(raw: Path, af: str) -> float:
     if not found:
         raise RuntimeError("ffmpeg measured no loudness")
     return float(found[-1])
+
+
+def _finish_sound(
+    sound: Path, settings: Sound, effects: Callable[[np.ndarray], np.ndarray] | None
+) -> str:
+    """The filters that make the reel's sound of its voice, at its loudness.
+
+    Effects go over the finished voice, which stays what it is without them. `sound` has both then,
+    and nothing is left to filter.
+    """
+    filters = f"{MIX},{sound_filters(settings)}"
+    level = loudness(sound, filters)
+    gain = settings.loudness - level
+    log.info(
+        "sound: %.1f LUFS after the EQ, gate and compressor, %+.1f dB to %.1f LUFS",
+        level,
+        gain,
+        settings.loudness,
+    )
+    filters += f",volume={gain:.2f}dB,alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:latency=1"
+    if not effects:
+        return filters
+    voice = ffmpeg.run(
+        *("ffmpeg", "-v", "error", *STEREO, "-i", str(sound)),
+        *("-af", filters, "-f", "f32le", "-"),
+    ).stdout
+    sound.write_bytes(effects(np.frombuffer(voice, np.float32).reshape(-1, 2)).tobytes())
+    return "anull"
 
 
 def render(
@@ -237,11 +293,9 @@ def render(
     with (
         os_differences.making(out.parent) as d,
         _encoder(video := Path(d) / "video.mp4", tl, preset) as enc,
-        ExitStack() as stopped,
     ):
         assert enc.stdin  # it is a pipe
         sound = Path(d) / "sound.f32"
-        per_frame = RATE / tl.fps
         grade, skin = grader(tl.color), skinner(tl.color)
         count = sum(s.frames for s in tl.shots)
         # n: frames written
@@ -249,42 +303,19 @@ def render(
         page = next(pages, None)
         with sound.open("wb") as snd:
             for clip in clips(tl):
-                a, speed = clip[0].start, clip[0].speed
-                total = sum(s.frames for s in clip)
-                frames = read_frames(
-                    src.path,
-                    a,
-                    int(np.ceil(total * speed * src.fps / tl.fps)) + 2,
-                    src.width,
-                    src.height,
-                )
-                stopped.callback(frames.close)  # its ffmpeg too, when the render is stopped midway
-                have, shown = -1, -1
-                cur: np.ndarray | None = None  # the source's frame `have`
-                pic: np.ndarray | None = None  # what is drawn of frame `shown`
-                for s in clip:
-                    smooth = s.crop_end is not None
-                    for k in range(s.frames):
-                        t = s.start + k * s.speed / tl.fps
-                        want = int(round((t - a) * src.fps))
-                        while have < want:
-                            nxt = next(frames, None)
-                            if nxt is None:
-                                break  # past the end of the source: hold the last frame
-                            cur, have = nxt, have + 1
-                        if cur is None:
-                            raise ValueError(f"there is no picture at {a:.2f} s of the recording")
-                        if pic is None or shown != have:
-                            pic, shown = cur, have
-                            if up:  # this source frame smoothed and graded, once
-                                pic = grade(skin(cur, SKIN_BLUR * src.width) if skin else cur)
-                        c = crop_at(s, t)
-                        img = draw(pic, c, tl.width, tl.height, smooth)
+                last: np.ndarray | None = None  # the recording's picture on the frame before
+                # the ffmpeg that reads them ends with this block, also when the render is stopped
+                with closing(_pictures(src, clip, tl.fps)) as pictures:
+                    for shot, second, picture in pictures:
+                        if up and picture is not last:  # once, however many frames show it
+                            last = picture
+                            graded = grade(skin(last, SKIN_BLUR * src.width) if skin else last)
+                        crop, zooms = crop_at(shot, second), shot.crop_end is not None
+                        img = draw(graded if up else picture, crop, tl.width, tl.height, zooms)
                         if not up:
                             # its blur is a share of the source's width, zoomed with the picture
-                            if skin:
-                                img = skin(img, SKIN_BLUR * tl.width * c.zoom / bw)
-                            img = grade(img)
+                            blur = SKIN_BLUR * tl.width * crop.zoom / bw
+                            img = grade(skin(img, blur) if skin else img)
                         # the caption, by a meme up there
                         higher = overlays(img, n / tl.fps) if overlays else 0
                         # the page on screen mid-frame
@@ -303,39 +334,16 @@ def render(
                         # every 5% (the page's export shows it)
                         if n % max(1, count // 20) == 0 or n == count:
                             log.info("drawn %d of %d frames", n, count)
-                frames.close()
-                snd.write(
-                    _sound(
-                        src.path, a, total * speed / tl.fps, speed, int(round(total * per_frame))
-                    ).tobytes()
-                )
+                snd.write(_sound(src.path, clip, tl.fps).tobytes())
         enc.stdin.close()
         if enc.wait():
             raise subprocess.CalledProcessError(enc.returncode, enc.args)
         log.info("step sound 2/3")
-        af = f"{MIX},{sound_filters(tl.sound)}"
-        level = loudness(sound, af)
-        log.info(
-            "sound: %.1f LUFS after the EQ, gate and compressor, %+.1f dB to %.1f LUFS",
-            level,
-            tl.sound.loudness - level,
-            tl.sound.loudness,
-        )
-        af += (
-            f",volume={tl.sound.loudness - level:.2f}dB,"
-            f"alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:latency=1"
-        )
-        if effects:  # over the finished voice, which stays what it is without them
-            voice = ffmpeg.run(
-                *("ffmpeg", "-v", "error", *STEREO, "-i", str(sound)),
-                *("-af", af, "-f", "f32le", "-"),
-            ).stdout
-            sound.write_bytes(effects(np.frombuffer(voice, np.float32).reshape(-1, 2)).tobytes())
-            af = "anull"
+        filters = _finish_sound(sound, tl.sound, effects)
         tmp = Path(d) / "whole.mp4"
         ffmpeg.run(
             *("ffmpeg", "-v", "error", "-y", "-i", str(video), *STEREO, "-i", str(sound)),
-            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af),
+            *("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", filters),
             *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(tmp)),
         )
         put(tmp, out)
