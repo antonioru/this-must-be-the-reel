@@ -16,6 +16,7 @@ from shared import (
     Color,
     Crop,
     Cut,
+    CutScene,
     NothingLeftError,
     PlannedShot,
     Played,
@@ -316,40 +317,50 @@ def test_own_cuts(caplog) -> None:
         played((12, 12))
 
 
-def test_edges_and_smoothness() -> None:
+def word(text: str, start: float, end: float) -> CaptionWord:
+    return CaptionWord(text=text, start=start, end=end)
+
+
+def plan() -> Scenes:
+    """One take over both scenes (10-15 and, right after it, 15-20), and another of the first."""
+
     def crop(zoom: float) -> Crop:
         """This close, and the eyes stay at 0.44 of the height."""
         return Crop(zoom=zoom, x=0.5, y=0.5 + 0.06 * (1 / zoom - 1))
 
-    def word(text: str, start: float, end: float) -> CaptionWord:
-        return CaptionWord(text=text, start=start, end=end)
+    sc = scenes()
+    sc.source = sc.source.model_copy(update=dict(width=1080, height=1920))
+    sc.eye_target = (0.5, 0.44)
+    a, b = sc.scenes[0].takes[0], sc.scenes[1].takes[0]
+    a.shots = [
+        shot(10, 12, cut="start"),
+        shot(12, 13, crop=crop(1.4)),
+        shot(13.4, 15, cut="pause", crop=crop(1.2), crop_end=crop(1.5), zoom_from=13.4),
+    ]
+    a.words = [word("one", 10.1, 11), word("two", 12, 12.9), word("three", 13.5, 14.8)]
+    b.start = 15
+    b.end = 20
+    b.shots = [shot(15, 20, cut="start")]
+    b.words = [word("four", 15.1, 16)]
+    return sc
 
-    # one take over both scenes (10-15 and, right after it, 15-20), and another of the first
-    def plan() -> Scenes:
-        sc = scenes()
-        sc.source = sc.source.model_copy(update=dict(width=1080, height=1920))
-        sc.eye_target = (0.5, 0.44)
-        a, b = sc.scenes[0].takes[0], sc.scenes[1].takes[0]
-        a.shots = [
-            shot(10, 12, cut="start"),
-            shot(12, 13, crop=crop(1.4)),
-            shot(13.4, 15, cut="pause", crop=crop(1.2), crop_end=crop(1.5), zoom_from=13.4),
-        ]
-        a.words = [word("one", 10.1, 11), word("two", 12, 12.9), word("three", 13.5, 14.8)]
-        b.start = 15
-        b.end = 20
-        b.shots = [shot(15, 20, cut="start")]
-        b.words = [word("four", 15.1, 16)]
-        return sc
 
-    def played(**own):
-        with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "shots.json"
-            save(f, Shots(**own))
-            sc = with_own_shots(plan(), f)
-        return sc.scenes[0].takes[0], sc.scenes[1].takes[0], sc.scenes[0].takes[1]
+def played(**own) -> tuple[SceneTake, SceneTake, SceneTake]:
+    """What the user changed, over the plan: its take in each scene, and the other of the first."""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "shots.json"
+        save(f, Shots(**own))
+        sc = with_own_shots(plan(), f)
+    return sc.scenes[0].takes[0], sc.scenes[1].takes[0], sc.scenes[0].takes[1]
 
-    spans = lambda t: [(s.start, s.end) for s in t.shots]
+
+def spans(of: SceneTake | CutScene) -> list[tuple[float, float]]:
+    """From when to when each of its shots plays."""
+    return [(s.start, s.end) for s in of.shots]
+
+
+def test_edges_and_pauses() -> None:
+    """A scene that begins or ends elsewhere, and a pause inside it that comes back."""
     as_planned = plan().scenes[0].takes[0]
     a, b, other = played()
     assert (a.shots, a.words) == (as_planned.shots, as_planned.words)
@@ -406,6 +417,9 @@ def test_edges_and_smoothness() -> None:
         and spans(b) == [(15, 20)]
     )
 
+
+def test_smoothness() -> None:
+    """How close the closer shots and the zooms come, and how long the pauses are."""
     # closer shots less close: the eyes stay where they were on screen. None closer: one framing,
     # and no zoom
     # where the point y of the recording shows
