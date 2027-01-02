@@ -26,7 +26,7 @@ reel-1080.mp4 (--1080)
 reel.srt
     The same captions, to upload as the platform's own captions too.
 reel.captions.md
-    The captions checked against a fresh transcription of the finished reel.
+    The captions checked against a fresh transcription of the finished reel (check_captions.py).
 
 Every shot is cut on the output's frame grid, so picture and sound stay in sync across any number
 of cuts. A static shot is cropped to whole pixels and scaled with an area filter; a digital zoom is
@@ -70,7 +70,7 @@ from shared import (
     zoom_at,
 )
 
-from . import captions
+from . import captions, check_captions
 
 log = logging.getLogger(__name__)
 
@@ -547,7 +547,7 @@ def render(
     # the video is made and good: whatever is wrong with this check, its export does not fail for
     # that
     try:
-        captions.check(out, tl.pages, tl.words)
+        check_captions.check(out, tl.pages, tl.words)
     except Exception as e:
         # no speech model, no memory for it, an ffmpeg that ended, or no word was heard
         log.warning("captions not checked: %r", e)

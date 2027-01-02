@@ -1,5 +1,6 @@
-"""Captions (engine/video/captions.py): a take's words, their pages and times in the reel, how
-they are drawn, the .srt, and the check against a fresh transcription (no media needed).
+"""The captions: a take's words (engine/analysis/caption_words.py), their pages and times in the
+reel, how they are drawn, the .srt (engine/video/captions.py), and the check against a fresh
+transcription (engine/video/check_captions.py). No media needed.
 """
 
 from pathlib import Path
@@ -8,9 +9,9 @@ import numpy as np
 from test_takes import detect  # the take tests' synthetic recording
 
 from engine import script
-from engine.analysis import match_script, rank_takes, scenes
+from engine.analysis import caption_words, loudness, match_script, rank_takes, scenes
 from engine.config import FramingSettings, Settings
-from engine.video import captions, render
+from engine.video import captions, check_captions, render
 from engine.video.captions import Page
 from shared import (
     Analysis,
@@ -47,7 +48,7 @@ def caption(written: str, said: str) -> list[CaptionWord]:
         transcript=Transcript.model_construct(words=words),
         audio=AudioAnalysis.model_construct(speech_threshold_db=-60.0),
     )
-    return captions.words(analysis, 0, len(words) - 1, env)
+    return caption_words.words(analysis, 0, len(words) - 1, env)
 
 
 def shown(written: str, said: str) -> str:
@@ -81,7 +82,7 @@ def test_as_said() -> None:
     they were said. Not so "work" for "I've worked", nor a name that was misheard ("eye").
     """
     assert shown("I feel fine.", "I feels fine.") == "I feels fine."
-    assert captions._form("reason", "reasoning") and not captions._form("is", "i")
+    assert caption_words._form("reason", "reasoning") and not caption_words._form("is", "i")
     written = "So what would you play? I'd play, and I've worked with an AI that didn't."
     said = "Now, what would you play? I would play, and I work with an eye that did not."
     assert shown(written, said) == (
@@ -109,7 +110,7 @@ def test_on_voice() -> None:
         ((1.9, 2.1), (1.45, 1.5)),
         ((2.6, 2.8), (2.6, 2.8)),
     ):
-        assert captions.on_voice(env, -60.0, *heard) == moved
+        assert loudness.on_voice(env, -60.0, *heard) == moved
 
 
 def test_end_misheard() -> None:
@@ -334,11 +335,11 @@ def test_check() -> None:
     def heard(*ws):
         return [Word(i=k, text=t, start=a, end=b, conf=1) for k, (t, a, b) in enumerate(ws)]
 
-    ok, similar, again, problems, lead = captions.compare(
+    ok, similar, again, problems, lead = check_captions.compare(
         pages, placed, heard(("hello", 0.05, 0.4), ("their", 0.45, 0.8), ("world", 1.05, 1.5))
     )
     assert (ok, similar, again, problems) == (3, 1, 0, []) and np.allclose(lead, [0.05, 0.05])
-    ok, _, _, problems, _ = captions.compare(
+    ok, _, _, problems, _ = check_captions.compare(
         pages,
         placed,
         heard(("hello", 0.05, 0.4), ("there", 0.45, 0.8), ("world", 2.5, 2.9), ("again", 3, 3.2)),
@@ -346,14 +347,14 @@ def test_check() -> None:
     # late
     assert ok == 2 and len(problems) == 2 and "is heard at 2.50-2.90 s" in problems[0], problems
     assert 'heard "again", which no caption shows' in problems[1], problems
-    ok, _, _, problems, _ = captions.compare(
+    ok, _, _, problems, _ = check_captions.compare(
         pages, placed, heard(("hello", 0.05, 0.4), ("there", 0.45, 0.8))
     )
     assert ok == 2 and problems == [
         '1.00 s "world.": captioned "world", not heard in the reel; the recording\'s '
         'transcription heard "word" for "world."'
     ], problems
-    ok, _, again, problems, _ = captions.compare(
+    ok, _, again, problems, _ = check_captions.compare(
         pages,
         placed,
         heard(("hello", 0.05, 0.4), ("there", 0.45, 0.8)),

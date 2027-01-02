@@ -91,7 +91,7 @@ def zoom_at(crop: Crop, end: Crop, u: float) -> Crop:
 
 
 class CaptionWord(Model):
-    """One word of the captions (engine/video/captions.py), timed on the voice.
+    """One word of the captions (engine/analysis/caption_words.py), timed on the voice.
 
     It is spelled as the script writes it (as heard, when it was said off-script).
     """

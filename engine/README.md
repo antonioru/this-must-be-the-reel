@@ -776,8 +776,9 @@ them. [SFX.md](video/SFX.md) says how to add one, field by field, how they are m
 
 ### Captions
 
-The captions are the script's words, timed on the voice and drawn like the reference reels' captions.
-`engine/video/captions.py` says how each step works.
+The captions are the script's words, timed on the voice and drawn like the reference reels' captions. How each step works is in
+`engine/analysis/caption_words.py` (the words), `engine/video/captions.py` (the pages and the look) and
+`engine/video/check_captions.py` (the check).
 
 - **The words**, worked out by `reel analyze` for every take of every scene (`scenes.json`) and copied
   into `cut.json` with the picked take:
@@ -1221,6 +1222,7 @@ engine/
     scenes.py          scenes.json and the automatic cut.json: usable takes, their cuts, framing and speeds
     cuts.py            clips (pauses shortened) and shots (beats, splits) of a take
     framing.py         static crops at framing levels, holds, push-in zooms
+    caption_words.py   the words of the captions: which ones, how they are spelled, and when they are heard
     voice_sound.py     the sound proposal: EQ and compressor fitted to the references, the gate; voice.wav
     report.py          CSV / Markdown / contact sheets / review.html
     evaluate.py        comparison with a ground truth, or with another analysis
@@ -1238,7 +1240,8 @@ engine/
     skill/             what Claude works by when it makes the ideas: the instructions (SKILL.md), and the pens (hand.py, styles.py)
   video/               what an edit looks and sounds like, and the final video
     render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the timeline (in memory), the skin smoothing, the colour, the sound, the overlays, the captions
-    captions.py        the captions: their words and times, pages, drawing, .srt and the check
+    captions.py        the captions: their pages, the drawing and the .srt
+    check_captions.py  the check of the captions: a fresh transcription of the finished reel
     overlays.py        the overlays: their pictures and GIFs, places by the head, entrances and confetti, as overlays.json says
     sfx.py             the sound effects: what the library's sounds go with, proposing them (`reel sfx`), and mixing them over the voice, as sfx.json says
     OVERLAYS.md        how to write an overlay, how they are drawn, and what the reference reels do

@@ -3,9 +3,9 @@
 How its words are compared, which of them say little, and how fast people talk.
 
 English has rules of its own, tuned on real recordings: here, in script.normalize and in
-captions.words. All the other languages share one set, made for no one of them, and Italian has a
-few more: its numbers, which people write in words and the recognition in digits, its everyday
-words and its pace.
+caption_words.words. All the other languages share one set, made for no one of them, and Italian
+has a few more: its numbers, which people write in words and the recognition in digits, its
+everyday words and its pace.
 """
 
 from __future__ import annotations

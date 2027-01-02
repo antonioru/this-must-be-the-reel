@@ -4,7 +4,7 @@ scenes.json (output/analysis)
     Every scene (a passage of the script, as attempted in the recording) with its usable takes;
     false starts and incomplete attempts are listed apart under `excluded`. Each take carries its
     own cut and framing: clips (long pauses shortened), shots (where the picture cuts and how each
-    is framed), its automatic speed and its words for the captions (captions.py). With them, the
+    is framed), its automatic speed and its captions' words (caption_words.py). With them, the
     sound the analysis proposes (voice_sound.py), which the edit starts with.
 cut.json (output/edit)
     The take and speed of each scene, with the take's shots and words: what the render plays.
@@ -27,7 +27,6 @@ import numpy as np
 
 from engine import language
 from engine.config import FramingSettings
-from engine.video import captions
 from shared import (
     Analysis,
     Cut,
@@ -45,7 +44,7 @@ from shared import (
     select,
 )
 
-from . import cuts, framing
+from . import caption_words, cuts, framing
 from .takes import COMPLETE
 
 log = logging.getLogger(__name__)
@@ -105,7 +104,7 @@ def build(
                     speed=speed,
                     clips=clips,
                     shots=framing.frame(plan, seen, fs, w, h, speed, flags),
-                    words=captions.words(a, c.words[0], c.words[1], env),
+                    words=caption_words.words(a, c.words[0], c.words[1], env),
                     flags=flags,
                 )
             )

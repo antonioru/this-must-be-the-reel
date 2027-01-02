@@ -298,7 +298,6 @@ class StageRunner:
     ) -> Analysis:
         """The takes and the scenes, from what the stages before found. Writes the edit too."""
         from engine import script
-        from engine.video import captions
 
         from . import match_script, rank_takes, scenes, takes, write_script
 
@@ -314,7 +313,7 @@ class StageRunner:
                         update=dict(
                             zip(
                                 ("start", "end"),
-                                captions.on_voice(env, aud.speech_threshold_db, w.start, w.end),
+                                loudness.on_voice(env, aud.speech_threshold_db, w.start, w.end),
                             )
                         )
                     )

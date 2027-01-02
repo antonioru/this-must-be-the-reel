@@ -103,6 +103,31 @@ def refine_edges(
     return round(a * HOP_S, 3), round((b + 1) * HOP_S, 3)
 
 
+def on_voice(env: np.ndarray, thr: float, start: float, end: float) -> tuple[float, float]:
+    """A word's times moved onto its sound: from where the voice starts to where it stops.
+
+    A word heard wholly in silence moves to the voice that follows it (within 0.5 s); with none,
+    onto the end of the voice before it, where cuts.snap ends the take; with neither, it stays.
+    """
+    a, b = int(start / HOP_S), min(len(env), int(np.ceil(end / HOP_S)))
+    lim = min(len(env), b + int(0.5 / HOP_S))
+    while a < lim and env[a] <= thr:
+        a += 1
+    if a >= lim:
+        i = int(start / HOP_S)
+        k = np.flatnonzero(env[max(0, i - int(LATE_S / HOP_S)) : i][::-1] > thr)
+        return (
+            (round((i - k[0]) * HOP_S - 0.05, 2), round((i - k[0]) * HOP_S, 2))
+            if len(k)
+            else (start, end)
+        )
+    if a >= b:
+        return round(a * HOP_S, 2), round(a * HOP_S + 0.05, 2)
+    while b > a + 1 and env[b - 1] <= thr:
+        b -= 1
+    return round(a * HOP_S, 2), round(b * HOP_S, 2)
+
+
 def level_metrics(
     env: np.ndarray, start: float, end: float, threshold: float, floor: float
 ) -> tuple[float | None, float | None]:

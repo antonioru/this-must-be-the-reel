@@ -696,31 +696,31 @@ def captions_md(d: Path) -> str:
     """
     from engine import ffmpeg
     from engine.analysis import transcribe
-    from engine.video import captions
+    from engine.video import check_captions
     from engine.video.captions import Page
 
     words = [
         CaptionWord(text=t, start=i, end=i + 0.5)
         for i, t in enumerate(("Hello", "harbour", "again"))
     ]
-    was = transcribe.transcribe, captions.models_dir, ffmpeg.extract_audio
+    was = transcribe.transcribe, check_captions.models_dir, ffmpeg.extract_audio
     heard = [("Hello", 0), ("zebra", 1), ("again", 2), ("goodbye", 3)]
     transcribe.transcribe = lambda *_, **__: Transcript(
         model="",
         chunks=[],
         words=[Word(i=i, text=t, start=i, end=i + 0.5, conf=1) for t, i in heard],
     )
-    captions.models_dir = lambda: d
+    check_captions.models_dir = lambda: d
     ffmpeg.extract_audio = lambda _, wav: beep(wav)
     (d / speech_model("en")).mkdir(parents=True, exist_ok=True)
     try:
-        captions.check(
+        check_captions.check(
             d / "reel.mp4",
             [Page(text=w.text, start=w.start, end=w.end) for w in words],
             [(w, w.start, w.end, "G01") for w in words],
         )
     finally:
-        transcribe.transcribe, captions.models_dir, ffmpeg.extract_audio = was
+        transcribe.transcribe, check_captions.models_dir, ffmpeg.extract_audio = was
     return (d / "reel.captions.md").read_text()
 
 

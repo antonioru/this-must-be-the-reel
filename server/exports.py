@@ -35,7 +35,7 @@ def file(place: Place, name: str, *kinds: str) -> Path:
 
 
 def _captions(video: Path) -> dict | None:
-    """What the engine's check of the captions found (captions.check).
+    """What the engine's check of the captions found (check_captions.check).
 
     None when this video's were not checked.
     """
