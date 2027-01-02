@@ -277,7 +277,7 @@ def _said(place: Place, kind: str) -> dict:
 
 
 def read(place: Place, kind: str) -> dict:
-    """The job's last run (Job of C10), or idle."""
+    """The job's last run (Job of C6), or idle."""
     # another server's job may have ended a moment ago, its state not written yet
     for patience in (0.3, 0):
         with guard:

@@ -133,9 +133,9 @@ second server, or the next one after a crash, never runs two. Another start is r
   through a link. Pictures and sounds go out with headers that let an SVG opened by itself run nothing.
 - A file for the library must be what its name says, by its content; it never replaces one that is there.
 - A reel's name in an address is checked (small letters, digits, single dashes) before it becomes a path.
-- It runs the engine's commands, ffmpeg and ffprobe, curl to fetch these two when they are missing, and on a Mac `open -R`, which shows a file in the
-  Finder. Of what the page sends, only the reel's slug, options from fixed lists (`KINDS` in `jobs.py`), numbers that were checked and the path of a
-  file that is there reach a command line, never through a shell.
+- It runs the engine's commands, ffmpeg and ffprobe, curl to fetch these two when they are missing, on a Mac `open -R`, which shows a file in the
+  Finder, and on Windows `taskkill`, which stops a job. Of what the page sends, only the reel's slug, options from fixed lists (`KINDS` in `jobs.py`),
+  numbers that were checked and the path of a file that is there reach a command line, never through a shell.
 - What Claude asks for (`tell`) is data in a fixed form, checked like what the page sends: it reaches `reel ask` on its standard input, a drawing in it may hold
   shapes and nothing else, and no address in it is opened but those of the user's own news links. Every request under `/api/claude/` is a POST, which another site
   cannot send.

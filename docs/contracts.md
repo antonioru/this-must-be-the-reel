@@ -135,7 +135,7 @@ Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads four f
 | a line for the user | `now drawing a coffee mug` | `^now (.+)$` |
 | the command ended well, always its last message | `done` | `^done$` |
 
-A count belongs to the last step before it. At most one count a second, at least one every 5 % of the work.
+A count belongs to the last step before it. `draw` has one every 5 % of its frames, the others one a second at most.
 
 | kind | steps, in order | counts |
 |---|---|---|
@@ -171,18 +171,7 @@ A cached stage still logs its step. Steps are logged with and without `--project
 | `render` | `render --project P` | |
 | `export` | `render --project P --4k --out P/exports/reel-4k-<stamp>.mp4` | `size`: **4k** 1080 |
 
-```ts
-type Kind = "models" | "analyze" | "creative" | "check" | "sfx" | "render" | "export";
-type JobState = "idle" | "running" | "done" | "failed" | "stopped" | "interrupted";
-type Job = { kind: Kind; state: JobState;
-  step: { name: string; i: number; n: number } | null;      // the last step started
-  progress: number | null;                                  // 0 to 1 WITHIN that step; null when it has no count
-  detail: string | null;                                    // the last "now …" line
-  started: string | null; ended: string | null;             // ISO
-  error: string | null;                                     // failed, interrupted: a sentence
-  options: Record<string, string | number>; log: string };  // its last 40 lines
-type Running = { project: string; name: string; kind: Kind; started: string };
-```
+The page gets a `Job` for each kind, and the one that runs on this computer as `Running`.
 
 `models` is not about one project: its state and log are in `projects_dir()/.jobs/`, its routes below. `error` of a failed job: the message of the last
 `ERROR` line, else the last line, at most 300 characters. In four cases it is a sentence of ux.md:
