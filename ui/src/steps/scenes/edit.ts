@@ -155,7 +155,7 @@ export const apply = (e: Edit, S: Scenes, c: Exclude<SceneChange, { do: 'undo' }
     case 'sound': return { ...e, sound: { ...e.sound, ...c.values } }
     case 'word': {
       if (!c.own) return e
-      const others = (shots.spelled ?? []).filter(s => s.wrong !== c.wrong) // ??: a server from before it
+      const others = shots.spelled.filter(s => s.wrong !== c.wrong)
       return own({ spelled: [...others, { wrong: c.wrong, right: c.right }] })
     }
   }

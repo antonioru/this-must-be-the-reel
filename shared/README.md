@@ -141,7 +141,7 @@ The sound of the reel, in `output/edit/`: `highpass`, a low shelf
 (`low_freq`, `low_gain`), a peaking band (`mid_freq`, `mid_gain`, `mid_q`), a high shelf
 (`high_freq`, `high_gain`), a gate (`gate_threshold`, `gate_range`), a compressor (`threshold`,
 `ratio`, `attack`, `release`) and the reel's
-`loudness`. Each is within its range and has a unit (`Sound.model_json_schema()`). `by` says whose it is: `auto`, the analysis's proposal, or `user`, changed
+`loudness`. Each is within its range (`Sound.model_json_schema()`). `by` says whose it is: `auto`, the analysis's proposal, or `user`, changed
 in the page. The defaults change nothing but the level.
 
 `sound_filters(sound)` is the ffmpeg filter chain of the EQ, the gate (its slope and timing: `GATE`)

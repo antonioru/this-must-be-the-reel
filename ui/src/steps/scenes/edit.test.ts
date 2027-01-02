@@ -101,9 +101,6 @@ test('a caption word: the script\'s is none of the edit, one that was only heard
   expect(snapshot(e).shots).not.toBe(snapshot(edit()).shots) // so it is saved with the shots, and taken back with them
   expect(apply(e, S, { do: 'word', wrong: 'eyes lop', right: 'A.I. slop', own: true }).shots.spelled)
     .toEqual([{ wrong: 'eyes lop', right: 'A.I. slop' }]) // said again: the last one
-  const { spelled: _, ...old } = none // a server from before it knows no such thing
-  expect(apply({ ...edit(), shots: old as Shots }, S, { do: 'word', wrong: 'a', right: 'b', own: true }).shots.spelled)
-    .toEqual([{ wrong: 'a', right: 'b' }])
 })
 
 test('a speed is the chosen take\'s, and another take has its own; one step sooner or later stays within reach', () => {
