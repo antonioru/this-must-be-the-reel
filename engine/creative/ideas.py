@@ -601,6 +601,34 @@ def _unread(got: Proposal, tl: Timeline) -> list[Refused]:
     return out
 
 
+def _into_edit(got: Proposal, pictures: Path, reel: Reel) -> list[Path]:
+    """Put what the check let through into the edit. Returns what Claude made its files with.
+
+    What was there before goes into the history first, so the user loses nothing.
+    """
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    history = next(
+        h
+        for n in count(1)
+        if not (h := reel.creative / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
+    )
+    history.mkdir(parents=True)
+    for f in (reel.overlays, reel.sfx, reel.report):
+        if f.exists():
+            shutil.copy2(f, history)
+    # the files first: the edit never names one that is not there
+    for e in (*got.overlays, *got.sounds):
+        if not isinstance(e, Text):
+            _put(pictures / e.asset, reel.edit / e.asset, history)
+    made = [reel.creative / "make" / f.name for f in got.make]
+    for f, to in zip(got.make, made):
+        _put(f, to, history)
+    ovl, sfx = got.both()
+    save(reel.overlays, ovl, exclude_none=True)
+    save(reel.sfx, sfx, exclude_none=True)
+    return made
+
+
 def run(reel: Reel, icons: IconStyle = "hand") -> Report:
     """The whole creative analysis of a project, into its edit and creative/report.json.
 
@@ -698,26 +726,7 @@ def _run(s: Path, reel: Reel, icons: IconStyle) -> Report:
             *read(reel.overlays, Overlays).overlays,
             *read(reel.sfx, SoundEffects).effects,
         ]
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        history = next(
-            h
-            for n in count(1)
-            if not (h := reel.creative / "history" / (stamp + (f"-{n}" if n > 1 else ""))).exists()
-        )
-        history.mkdir(parents=True)
-        for f in (reel.overlays, reel.sfx, reel.report):
-            if f.exists():
-                shutil.copy2(f, history)
-        # the files first: the edit never names one that is not there
-        for e in (*got.overlays, *got.sounds):
-            if not isinstance(e, Text):
-                _put(pictures / e.asset, reel.edit / e.asset, history)
-        made = [reel.creative / "make" / f.name for f in got.make]
-        for f, to in zip(got.make, made):
-            _put(f, to, history)
-        ovl, sfx = got.both()
-        save(reel.overlays, ovl, exclude_none=True)
-        save(reel.sfx, sfx, exclude_none=True)
+        made = _into_edit(got, pictures, reel)
         web_search.keep(
             s / "library", library, [e.asset for e in got.overlays if not isinstance(e, Text)]
         )
