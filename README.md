@@ -2,12 +2,14 @@
   <img src="docs/readme/logo.svg" width="100%" alt="This must be the reel">
 </p>
 
-<h1 align="center">Talk to your camera. Post a finished reel.</h1>
+<!-- An h2 on purpose: at the size of an h1, the first line is wider than GitHub's column, and its last word wraps. -->
+<h2 align="center">One talking-head video, with every take and every mistake.<br>One polished reel, with graphics, ready to post.</h2>
 
 <p align="center">
-  Film yourself talking, with every stumble and every "sorry, once more".<br>
-  Get back a vertical video for Instagram, TikTok or YouTube Shorts:<br>
-  cut, framed and captioned, with pictures, sounds and a cover.
+  <b>This must be the reel</b> is a plugin for Claude Code that edits your video for you.<br>
+  It picks your best takes, cuts pauses and stumbles, frames you, and writes the captions.<br>
+  The graphics fit your words: drawings with sounds, memes, real logos and news articles.<br>
+  You get a vertical video in 4K and a cover, for Instagram, TikTok or YouTube Shorts.
 </p>
 
 <p align="center">
