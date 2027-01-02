@@ -1,5 +1,6 @@
-"""What is in the video that `reel render` makes: the zoom of a shot, and a sound effect. And what
-is left of an export that fails. The recording is made with ffmpeg.
+"""What is in the video that `reel render` makes: the zoom of a shot, a sound effect, and the
+pictures of a recording that is smaller and shorter than the reel. And what is left of an export
+that fails. The recording is made with ffmpeg.
 """
 
 import os
@@ -71,6 +72,32 @@ def test_sound_effect(video: Path) -> None:
     assert heard(sound[:, 0]) == [voice, effect]
     after = sound[round(1.25 * ffmpeg.RATE) :]
     assert sfx._loudest(after) == pytest.approx(Sound().loudness - 10, abs=0.5)
+
+
+def test_larger_than_recorded(
+    video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drawn larger than it was recorded, each picture of the recording is graded once, however
+    many frames show it. Where the recording ends, its last picture stays.
+    """
+    cut = film(scene("G1", [shot(0, 3)]), source=ffmpeg.probe(video))  # 1 s longer than it is
+    cut.output = (1080, 1920)
+    graded, drawn = 0, []  # drawn: how bright each frame is
+
+    def grade(picture: np.ndarray) -> np.ndarray:
+        nonlocal graded
+        graded += 1
+        return 255 - picture  # the white square that grows is black now
+
+    def overlay(picture: np.ndarray, second: float) -> float:
+        drawn.append(picture.mean())
+        return 0
+
+    monkeypatch.setattr("engine.video.render.grader", lambda color: grade)
+    monkeypatch.setenv("REEL_MODELS_DIR", str(tmp_path))  # its captions are not checked
+    render(timeline(cut), tmp_path / "reel.mp4", overlay)
+    assert graded == 50 and len(drawn) == 75
+    assert drawn[10] > drawn[25] > drawn[49] == drawn[74]
 
 
 def test_fails_midway(video: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
