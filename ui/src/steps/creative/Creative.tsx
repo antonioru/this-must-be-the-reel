@@ -62,9 +62,15 @@ export function Creative() {
   }, [slug]);
   useEffect(() => { on ? setData(null) : read(); if (!on) news.read(); }, [on, read]); // what a run brought is another review
 
-  const start = async () => {
+  const start = async (): Promise<string | null> => { // why it was refused, for the screen that asked
     setError(null);
-    try { setAsked((await api.start(slug, "creative", { icons: style })).started); refresh(); } catch (e) { setError((e as ApiError).message); }
+    try {
+      setAsked((await api.start(slug, "creative", { icons: style })).started);
+      refresh();
+      return null;
+    } catch (e) {
+      return (e as ApiError).message;
+    }
   };
   const stop = async () => { try { await api.stop(slug, "creative"); } catch (e) { setError((e as ApiError).message); } refresh(); };
   const notice = error && <Notice text={error} onClose={() => setError(null)} />, back = <Button component="a" variant="default" href={stagePath(slug, "scenes")} onClick={follow} leftSection={<IconArrowLeft size={18} />}>Scenes</Button>;
@@ -82,7 +88,10 @@ export function Creative() {
   if (!opened && !c.report && !c.overlays.length && !c.effects.length) return (
     <Wizard stage="creative" detail={detail} notice={notice || (wrong && <Notice text={wrong} />)} back={back} title="Now comes the fun part" preview={<Plain film={film} onFail={setError} />}
       about="Claude watches your video and finds the moments for memes, emojis, icons, animations and sounds. You see every idea before it goes in."
-      next={<Group gap="xs" justify="flex-end"><Button component="a" variant="default" href={stagePath(slug, "export")} onClick={follow}>Skip this step</Button><Button size="md" disabled={!!waits} onClick={start}>Analyze</Button></Group>}>
+      next={<Group gap="xs" justify="flex-end">
+        <Button component="a" variant="default" href={stagePath(slug, "export")} onClick={follow}>Skip this step</Button>
+        <Button size="md" disabled={!!waits} onClick={async () => setError(await start())}>Analyze</Button>
+      </Group>}>
       <Lend open={() => setOpened(true)} reload={news.read} />
       <Card><Style value={style} onChange={setPicked} /></Card>
       <Card>
@@ -110,7 +119,7 @@ const KEPT = { defaultValue: [], getInitialValueInEffect: false };
 
 function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, onAgain, onReload }: {
   film: Film; first: Answer; waits: string | null; wrong: string | null; style: IconStyle; news: ReturnType<typeof useNews>;
-  onStyle: (style: IconStyle) => void; onAgain: () => void; onReload: (why: string) => void;
+  onStyle: (style: IconStyle) => void; onAgain: () => Promise<string | null>; onReload: (why: string) => void;
 }) {
   const { slug, detail, reload } = useReel(), { jobs, running, heard: hears, refresh } = useJobsNow();
   const [saved, setSaved] = useState(() => ({ c: first, doc: open(first) }));
@@ -211,6 +220,10 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     setGuard(null);
     go(stagePath(slug, "export"));
   };
+  const more = async () => {
+    setAgain(false);
+    if (await edits.queue.flush()) setError(await onAgain());
+  };
   // files that only the user has: what Claude asks for now, and what its last run did
   const asks = [...wants, ...(report?.asks ?? []).filter(a => a.kind !== "clip" && !given.includes(a.name)).map(wantedOf)];
   const settle = (w: Wanted) => { // of the lists as they are then: two files can be on their way at once
@@ -267,7 +280,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
           <Text>What you kept stays. The ideas you did not decide on make room for new ones. It takes 10 to 15 minutes, and Claude works on it beside your chat.</Text>
           <Style value={style} onChange={onStyle} />
           <Group justify="space-between"><Button variant="default" data-autofocus onClick={() => setAgain(false)}>Not now</Button>
-            <Button onClick={async () => { setAgain(false); if (await edits.queue.flush()) onAgain(); }}>Analyze again</Button></Group>
+            <Button onClick={more}>Analyze again</Button></Group>
         </Stack>
       </Modal>
     </Wizard>
