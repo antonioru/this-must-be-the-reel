@@ -50,6 +50,9 @@ Without this step, the editor opens with no page. Do it again each time that you
 
 Linux without a desktop also needs `libGL.so.1`, `libxcb.so.1` and `libgthread-2.0.so.0` for OpenCV.
 
+On Windows, type `$env:PYTHONUTF8 = '1'` in a terminal before you use `uv run` there. Without it, Python does not read text files as UTF-8.
+`start.ps1` sets it by itself.
+
 ## Run
 
 ```bash
@@ -86,6 +89,7 @@ Run these commands after each change. All of them must pass.
 
 ```bash
 uv run pytest                                  # all tests: 4 minutes. They need no video, no network and no Claude
+ls tests/*/test_*.py | xargs -P 4 -n 1 uv run pytest -q    # the same in less than 2 minutes: four files at a time
 uv run pytest tests/server/test_jobs.py        # one file
 uv run python tests/as_windows.py tests/server/test_jobs.py    # one file, as if on Windows
 ```
