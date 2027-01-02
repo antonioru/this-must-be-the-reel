@@ -51,8 +51,10 @@ function upload(file: File, sent: (share: number) => void): { done: Promise<Reco
 const get = <T>(path: string) => call<T>("GET", path);
 const query = (values: object) => new URLSearchParams(Object.entries(values).map(([k, v]) => [k, String(v)]));
 
-/** The address of something of a reel: `at("harbour-walk", "video")`. */
-export const at = (slug: string, path: string) => `/api/projects/${slug}/${path}`;
+/** The address of something of a reel: `at("harbour-walk", "video")`. `made`: when that file was made, so that the
+ *  browser does not show an older one of the same name. */
+export const at = (slug: string, path: string, made?: string) =>
+  `/api/projects/${slug}/${path}${made ? `?made=${encodeURIComponent(made)}` : ""}`;
 const name = encodeURIComponent;
 
 export const api = {

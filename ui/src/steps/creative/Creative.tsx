@@ -197,7 +197,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const frame = (x: Idea): string | null => {
     const key = x.overlay?.key, shown = check?.overlays.find(o => o.key === key);
     const f = x.overlay && isArticle(x.overlay.entry) ? shown?.frame_end ?? shown?.frame : shown?.frame; // once it is marked
-    if (f) frames.current.set(x.id, at(slug, `media/${f}?made=${encodeURIComponent(check!.made_at)}`));
+    if (f) frames.current.set(x.id, at(slug, `media/${f}`, check!.made_at));
     else if (key && x.state === "removed" && !frames.current.has(x.id)) frames.current.set(x.id, at(slug, `media/check/${key}.jpg`));
     return frames.current.get(x.id) ?? null;
   };

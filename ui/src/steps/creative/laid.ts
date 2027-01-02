@@ -2,7 +2,7 @@ import { at } from "../../api";
 import type { Check, Item, Overlay, SoundEffect } from "../../types";
 import type { Heard, Laid } from "../../components/Viewer";
 
-const media = (slug: string, check: Check, file: string) => at(slug, `media/${file}?made=${encodeURIComponent(check.made_at)}`);
+const media = (slug: string, check: Check, file: string) => at(slug, `media/${file}`, check.made_at);
 /** What lies on the video, for the preview: where and when the last check has it. `last`: the picture that each showed before, until a
  *  changed one is drawn again. */
 export function laidOut(slug: string, overlays: (Item<Overlay> & { id?: number })[], check: Check | null, last = new Map<number, string>()): Laid[] {

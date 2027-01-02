@@ -81,7 +81,7 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
   const wrong = !on && ["failed", "interrupted"].includes(job.state) && !(made && Date.parse(made.made_at) > Date.parse(job.ended!)) ? failure(job) : null;
   const { step, share } = where(job), of = (code: string) => data?.open.filter(o => o.code === code).length ?? 0, stops = of("refused"), lost = of("left_out"), paste = toPaste(data?.credits ?? []), whose = unknown(data?.credits ?? []);
   const look = <Anchor href={stagePath(slug, "creative")} onClick={follow}>Look at {stops + lost === 1 ? "it" : "them"}</Anchor>;
-  const file = made && `${at(slug, `exports/${encodeURIComponent(made.file)}`)}?made=${encodeURIComponent(made.made_at)}`;
+  const file = made && at(slug, `exports/${encodeURIComponent(made.file)}`, made.made_at);
   return (
     <Make sign={fresh && !on ? IconCheck : IconMovie} title={on ? "Making your video" : fresh ? "Your video is ready" : "The video"}>
       {on ? <>
@@ -124,7 +124,7 @@ function Cover({ onFail }: { onFail: (text: string | null) => void }) {
   useHands({ stage: "export", reload: read }); // one that they asked Claude for in the chat
   const act = async (says: string, what: () => Promise<CoverState>) => { onFail(null); setBusy(says); try { setC(await what()); setTyped(null); } catch (e) { onFail((e as ApiError).message); } setBusy(null); };
   const made = c?.made_at ?? null, auto = () => act(heard ? "Claude is on it…" : "Making it…", () => api.autoCover(slug));
-  const cover = made && `${at(slug, "cover/cover.jpg")}?made=${encodeURIComponent(made)}`;
+  const cover = made && at(slug, "cover/cover.jpg", made);
   return (
     <Make sign={made ? IconCheck : IconPhoto} title={made ? "Your cover" : "The cover"}>
       {cover ? <img className={busy ? "cover busy" : "cover"} src={cover} alt="The cover" /> : <Text c="dimmed">A picture that makes people stop: your best face, big words, a sticker or two.</Text>}
