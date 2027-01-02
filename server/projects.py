@@ -135,39 +135,6 @@ def stale(place: Place, video: Path) -> bool:
     return int(_newest(*place.edit.glob("*.json"))) > begun
 
 
-def undecided(place: Place) -> tuple[int, int]:
-    """How many entries the overlays and the sounds have, and how many cards wait for a decision.
-
-    The cards of the review, as the page counts them (doc.ts, `cards`): a picture with its sounds
-    is one, and waits while any of them is `by: auto`.
-    """
-    every = []
-    for f, part in ((place.overlays, "overlays"), (place.sfx, "effects")):
-        try:
-            every += [
-                (part, e if isinstance(e, dict) else {}) for e in json.loads(f.read_text())[part]
-            ]
-        except FileNotFoundError:
-            pass
-        except (ValueError, KeyError, TypeError) as wrong:
-            # a mistake made by hand: the review says it, the list goes on
-            log.warning("%s: %s", f, wrong)
-    names = [e.get("text") or e.get("asset") for part, e in every if part == "overlays"]
-    waits = set()
-    for i, (part, e) in enumerate(every):
-        # a sound goes with the nth overlay of the name it gives; one whose overlay is not in the
-        # edit is a card of its own
-        same = (
-            [k for k, name in enumerate(names) if name == e.get("overlay")]
-            if part == "effects" and e.get("overlay")
-            else []
-        )
-        nth = e.get("nth", 1)
-        if e.get("by") == "auto":
-            waits.add(same[nth - 1] if isinstance(nth, int) and 0 < nth <= len(same) else i)
-    return len(every), len(waits)
-
-
 def script_source(place: Place) -> str:
     """Where the reel's script is from: "given", "generated" by the analysis, or "none" yet."""
     if Project.load(place.root).script:
@@ -175,76 +142,49 @@ def script_source(place: Place) -> str:
     return "generated" if place.made_script.exists() else "none"
 
 
-def _stages(place: Place) -> dict:
+def _stages(place: Place) -> dict[str, str]:
     """The table of C11, the first row that fits."""
-
-    def is_(state: str, note: str = "") -> dict:
-        return {"state": state, "note": note}
-
-    done = exports(place)
-    export = jobs.read(place, "export")["state"]
-    ex = (
-        is_("running", "Exporting")
-        if export == "running"
-        else is_("attention", "The export failed")
-        if export == "failed"
-        else is_("ready", "Not exported yet")
-        if not done
-        else is_("attention", "Changed since the last export")
-        if stale(place, done[0])
-        else is_("done")
-    )
-    saved, found = Project.load(place.root).scenes_saved_at, place.scenes
+    found, saved = place.scenes, Project.load(place.root).scenes_saved_at
     job = jobs.read(place, "analyze")
-    wrong = {
-        "failed": "The analysis failed",
-        "stopped": "The analysis was stopped",
-        "interrupted": "The analysis was cut off",
-    }
     late = (
         found.exists()
         and job["ended"]
         and datetime.fromisoformat(job["ended"]).timestamp() < int(found.stat().st_mtime)
     )
     an = (
-        is_("running", "Analysing")
+        "running"
         if job["state"] == "running"
-        else is_("attention", wrong[job["state"]])
-        if job["state"] in wrong and not late
-        else is_("ready", "Not analysed yet")
-        if not found.exists()
-        else is_("attention", "Script not confirmed")
-        if script_source(place) == "generated"
-        else is_("done")
+        else "done"
+        if found.exists()
+        and (late or job["state"] in ("idle", "done"))
+        and script_source(place) != "generated"
+        else "ready"
     )
-    sc = (
-        is_("blocked", TEXT["not_analysed"])
-        if not found.exists()
-        else is_("done")
-        if saved
-        else is_("ready", "Choose the takes")
-    )
-    creative, (every, todo) = jobs.read(place, "creative")["state"], undecided(place)
-    wait = is_("blocked", TEXT["scenes_first"])
+    sc = "blocked" if not found.exists() else "done" if saved else "ready"
+    creative = jobs.read(place, "creative")["state"]
+    entries = files.rows(place.overlays, "overlays") + files.rows(place.sfx, "effects")
     cr = (
-        is_("running", "Claude is at work")
+        "running"
         if creative == "running"
-        else wait
+        else "blocked"
         if not saved
-        else is_("attention", f"{todo} to review")
-        if todo
-        else is_("attention", "The creative analysis failed")
-        if creative == "failed"
-        else is_("done")
-        if every or place.report.exists()
-        else is_("ready", "Not run yet")
+        else "done"
+        if (entries or place.report.exists())
+        and creative != "failed"
+        and all(e.get("by") != "auto" for e in entries)
+        else "ready"
     )
-    return {
-        "analysis": an,
-        "scenes": sc,
-        "creative": cr,
-        "export": ex if saved or export == "running" else wait,
-    }
+    export, done = jobs.read(place, "export")["state"], exports(place)
+    ex = (
+        "running"
+        if export == "running"
+        else "blocked"
+        if not saved
+        else "done"
+        if done and export != "failed" and not stale(place, done[0])
+        else "ready"
+    )
+    return {"analysis": an, "scenes": sc, "creative": cr, "export": ex}
 
 
 def card(place: Place) -> dict:
@@ -263,7 +203,7 @@ def card(place: Place) -> dict:
         "name": place.name,
         "duration_s": p.recording.duration_s,
         "changed_at": iso(changed),
-        "problem": problem and dict(zip(("code", "text"), problem)),
+        "problem": problem and problem[1],
         "stages": _stages(place),
     }
 
@@ -284,7 +224,7 @@ def cards() -> list[dict]:
 
 
 def detail(place: Place) -> dict:
-    """A reel as its own page shows it: its card, its script and its recording."""
+    """A reel as its own page shows it: its card, what was found in it, and its language."""
     summary = None
     # the page analyses a reel without scenes again
     if sc := files.made(place.scenes, Scenes):
@@ -295,13 +235,10 @@ def detail(place: Place) -> dict:
             "analysed_at": sc.generated_at,
         }
     p = Project.load(place.root)
-    r = p.recording
     return card(place) | {
-        "script": script_source(place),
         "summary": summary,
         "language": p.language,
         "language_sure": p.language_sure,
-        "recording": {"path": r.path, "width": r.width, "height": r.height, "fps": r.fps},
     }
 
 

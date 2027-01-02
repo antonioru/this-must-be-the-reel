@@ -156,7 +156,7 @@ def test_new() -> None:
             "a-reel",
             "--name of mine",
             9.5,
-        ) and card["stages"]["analysis"]["state"] == "ready"
+        ) and card["stages"]["analysis"] == "ready"
         cmd = runs(d)[-1]
         # no word of the user's
         assert (
@@ -210,9 +210,8 @@ def test_stages() -> None:
         folder = make(d / "projects", "a-reel")
         (folder / "edit" / "cut.json").unlink()
 
-        def stage(name: str) -> tuple[str, str]:
-            s = like("project", call("/api/projects/a-reel"))["stages"][name]
-            return s["state"], s["note"]
+        def stage(name: str) -> str:
+            return like("project", call("/api/projects/a-reel"))["stages"][name]
 
         def job(kind: str, state: str, ended: str = "2026-01-01T10:00:00+00:00") -> None:
             (folder / "jobs").mkdir(exist_ok=True)
@@ -229,74 +228,61 @@ def test_stages() -> None:
         def save(**kw: object) -> None:
             Project.load(folder).model_copy(update=kw).save(folder)
 
-        assert stage("analysis") == ("ready", "Not analysed yet") and stage("scenes") == (
-            "blocked",
-            TEXT["not_analysed"],
-        )
-        assert stage("creative") == stage("export") == ("blocked", TEXT["scenes_first"])
-        for state, note in (
-            ("failed", "The analysis failed"),
-            ("stopped", "The analysis was stopped"),
-            ("interrupted", "The analysis was cut off"),
-        ):
-            job("analyze", state)
-            assert stage("analysis") == ("attention", note)
+        assert stage("analysis") == "ready" and stage("scenes") == "blocked"
+        assert stage("creative") == stage("export") == "blocked"
         write_scenes(folder)
         scenes = folder / "analysis" / "scenes.json"
-        # analysed since it failed
-        assert stage("analysis") == ("done", "") and stage("scenes") == (
-            "ready",
-            "Choose the takes",
-        )
-        os.utime(scenes, (1000, 1000))
-        assert stage("analysis")[0] == "attention"  # it failed since it was analysed
+        for state in ("failed", "stopped", "interrupted"):
+            job("analyze", state)
+            assert stage("analysis") == "done", "it was analysed since"
+            os.utime(scenes, (1000, 1000))
+            assert stage("analysis") == "ready", state
+            scenes.touch()
+        assert stage("scenes") == "ready"
         job("analyze", "done")
         (folder / "analysis" / "script.generated.md").write_text("Hi.")
-        assert stage("analysis") == ("attention", "Script not confirmed")
+        assert stage("analysis") == "ready"  # nobody has confirmed the script
         save(script="script.md", scenes_saved_at="2026-01-01T00:00:00+00:00")
-        assert stage("analysis") == stage("scenes") == ("done", "")
-        assert stage("creative") == ("ready", "Not run yet") and stage("export") == (
-            "ready",
-            "Not exported yet",
-        )
+        assert stage("analysis") == stage("scenes") == "done"
+        assert stage("creative") == stage("export") == "ready"
+        edit("overlays.json", {"overlays": [{"by": "user"}, {}]})
+        assert stage("creative") == "done"
         job("creative", "failed")
-        assert stage("creative") == ("attention", "The creative analysis failed")
-        edit("overlays.json", {"overlays": [{"by": "auto"}, {"by": "user"}, {}]})
-        edit("sfx.json", {"effects": [{"by": "auto"}]})
-        assert stage("creative") == ("attention", "2 to review")
+        assert stage("creative") == "ready"
         job("creative", "done")
+        edit("sfx.json", {"effects": [{"by": "auto"}]})
+        assert stage("creative") == "ready"  # nobody has looked at this one
         edit("sfx.json", "{ not json")
-        edit("overlays.json", {"overlays": [{}]})
-        assert stage("creative") == ("done", "")
+        assert stage("creative") == "done"
         edit("overlays.json", {"overlays": []})
-        assert stage("creative")[0] == "ready"
+        assert stage("creative") == "ready"
         (folder / "creative").mkdir()
         (folder / "creative" / "report.json").write_text("{}")
-        assert stage("creative") == ("done", "")
+        assert stage("creative") == "done"
         (folder / "exports").mkdir()
         # the preview, and what is no export
         for name in ("reel.mp4", "reel-4k-draft.mp4", "reel-4k-20260101-120000.srt"):
             (folder / "exports" / name).write_bytes(b"x")
-        assert stage("export")[0] == "ready"
+        assert stage("export") == "ready"
         video = folder / "exports" / "reel-4k-20260101-120000.mp4"
         video.write_bytes(b"x")
-        assert stage("export") == ("done", "")
+        assert stage("export") == "done"
         edit("color.json", {}, video.stat().st_mtime - 5)  # changed while it was being made
-        assert stage("export") == ("attention", "Changed since the last export")
+        assert stage("export") == "ready"
         edit("color.json", {})
         job("export", "failed")
-        assert stage("export") == ("attention", "The export failed")
+        assert stage("export") == "ready"
         job("export", "stopped")
-        assert stage("export") == ("done", "")
+        assert stage("export") == "done"
         edit("cut.json", {})
         os.environ.update(STAND="long")
-        for kind, name, note in (
-            ("analyze", "analysis", "Analysing"),
-            ("creative", "creative", "Claude is at work"),
-            ("export", "export", "Exporting"),
+        for kind, name in (
+            ("analyze", "analysis"),
+            ("creative", "creative"),
+            ("export", "export"),
         ):
             assert call(f"/api/projects/a-reel/jobs/{kind}", "POST")[0] == 202
-            assert stage(name) == ("running", note)
+            assert stage(name) == "running"
             assert json.loads(call("/api/projects")[1])["running"]["kind"] == kind
             call(f"/api/projects/a-reel/jobs/{kind}", "DELETE")
 
@@ -323,15 +309,11 @@ def test_list() -> None:
         cards = like("projects", call("/api/projects"))["projects"]
         # the broken one does not hide the others
         assert [c["slug"] for c in cards] == ["newer", "moved", "older"], cards
-        assert [c["problem"] and c["problem"]["code"] for c in cards] == [
-            None,
-            "recording_moved",
-            None,
-        ]
+        moved = TEXT["recording_moved"].format(path=d / "moved.mov")
+        assert [c["problem"] for c in cards] == [None, moved, None]
         assert cards[0]["changed_at"] == "1970-01-01T00:16:42+00:00"
         one = like("project", call("/api/projects/moved"))
-        assert (one["script"], one["summary"]) == ("none", None)
-        assert {k: one[k] for k in cards[1]} == cards[1]
+        assert one["summary"] is None and {k: one[k] for k in cards[1]} == cards[1]
         refused(call("/api/projects/moved/video"), 409, "recording_moved")
         refused(call("/api/projects/newer/thumb.jpg"), 404, "invalid")
         (d / "projects/newer/thumb.jpg").write_bytes(b"jpg")
@@ -346,7 +328,7 @@ def test_list() -> None:
         )
         copy.unlink()
         told = {
-            like("project", call("/api/projects/older"))["problem"]["text"],
+            like("project", call("/api/projects/older"))["problem"],
             refused(call("/api/projects/older/video"), 409, "recording_moved"),
             refused(call("/api/projects/older/jobs/check", "POST"), 409, "recording_moved"),
         }
@@ -411,7 +393,6 @@ def test_script() -> None:
         assert (folder / "script.md").read_text() == "Héllo." and Project.load(
             folder
         ).script == "script.md"
-        assert json.loads(call("/api/projects/a-reel")[1])["script"] == "given"
 
 
 def test_edit() -> None:
@@ -435,7 +416,7 @@ def test_edit() -> None:
             "left_out": 0,
             "analysed_at": "2026-01-01T00:00:00+00:00",
         }
-        assert one["stages"]["scenes"]["state"] == "done" and Project.load(folder).scenes_saved_at
+        assert one["stages"]["scenes"] == "done" and Project.load(folder).scenes_saved_at
         video = d / "a-reel.mov"
         assert video.read_bytes() == bytes(range(256)) * 4
         video.write_bytes(b"another one")

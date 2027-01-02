@@ -31,9 +31,9 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
               onStepClick={i => go(stagePath(detail!.slug, STAGES[i]))} wrap={false}>
               {STAGES.map((s, i) => {
                 const [name, Sign] = STEPS[s], now = s === stage, can = !now && !!detail && opens(detail, s);
-                const done = can && detail.stages[s].state === "done"; // those before it are done all the same
+                const done = can && detail.stages[s] === "done"; // those before it are done all the same
                 return <Stepper.Step key={s} className={done ? "done" : ""} label={<>{now && <small>Step {i + 1} of {STAGES.length}</small>}{name}</>} icon={done ? <IconCheck /> : <Sign />} progressIcon={<Sign />} completedIcon={<IconCheck />}
-                  loading={detail?.stages[s].state === "running"} allowStepSelect={can} disabled={!can && !now} aria-current={now ? "step" : undefined} aria-label={now ? undefined : name /* in one hand only its sign shows */} />;
+                  loading={detail?.stages[s] === "running"} allowStepSelect={can} disabled={!can && !now} aria-current={now ? "step" : undefined} aria-label={now ? undefined : name /* in one hand only its sign shows */} />;
               })}
             </Stepper>
           </nav>
@@ -58,7 +58,7 @@ export const Notice = ({ text, onClose, children }: { text: string; onClose?: ()
 
 /** What a step says went wrong. That the video's file is gone comes first, and stays. */
 export const wrongIn = ({ problem }: Detail, error: string | null, onClose: () => void) =>
-  problem ? <Notice text={problem.text} /> : error && <Notice text={error} onClose={onClose} />;
+  problem ? <Notice text={problem} /> : error && <Notice text={error} onClose={onClose} />;
 
 /** A step that is not open yet. What went wrong stays there until it is tried again: nothing else would say why the step does not open. */
 export const Opening = ({ error, onAgain, children = "Opening…", ...step }: {

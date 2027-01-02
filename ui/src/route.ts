@@ -14,13 +14,13 @@ export const stagePath = (slug: string, stage: Stage) => `/p/${slug}/${stage}`;
 
 /** The step a video opens at: the first one that is not behind the user. The scenes are, once they are saved; Creative once it has run. */
 export function firstStage({ stages, summary }: Pick<Detail, "stages" | "summary">): Stage {
-  if (!summary || stages.analysis.state === "running") return "analysis";
-  if (stages.scenes.state !== "done") return "scenes";
-  return stages.creative.state === "done" || stages.export.state === "done" ? "export" : "creative";
+  if (!summary || stages.analysis === "running") return "analysis";
+  if (stages.scenes !== "done") return "scenes";
+  return stages.creative === "done" || stages.export === "done" ? "export" : "creative";
 }
 /** Whether a step can be opened now. */
 export const opens = ({ stages, summary }: Pick<Detail, "stages" | "summary">, s: Stage): boolean =>
-  s === "analysis" || (!!summary && stages[s].state !== "blocked");
+  s === "analysis" || (!!summary && stages[s] !== "blocked");
 
 // ---------- history ----------
 

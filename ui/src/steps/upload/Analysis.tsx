@@ -63,7 +63,7 @@ export function Analysis() {
     <Wizard stage="analysis" detail={detail} title={found(summary.scenes, summary.takes + summary.left_out).join(" ")} preview={preview}
       about="Your scenes are ready: look through them next. If a name or a word is spelled wrong in the captions, correct it here first."
       notice={(wrong || detail.problem) && (
-        <Notice text={wrong ?? detail.problem!.text} onClose={error ? () => setError(null) : undefined}>
+        <Notice text={wrong ?? detail.problem!} onClose={error ? () => setError(null) : undefined}>
           <Button variant="default" size="xs" disabled={!free} onClick={start}>Try again</Button>
         </Notice>
       )}

@@ -6,9 +6,8 @@ const NEXT = { analysis: "Ready to analyze", scenes: "Next: scenes", creative: "
 /** Where a video stands, in its card. */
 export function stands({ stages, problem }: Card): string {
   if (problem) return "Video file not found";
-  const at = Object.values(stages).find(s => s.state === "running");
-  if (at) return "Working on it…";
-  return stages.export.state === "done" ? "Finished" : NEXT[firstStage({ stages, summary: stages.scenes.state === "blocked" ? null : ({} as never) })];
+  if (Object.values(stages).includes("running")) return "Working on it…";
+  return stages.export === "done" ? "Finished" : NEXT[firstStage({ stages, summary: stages.scenes === "blocked" ? null : ({} as never) })];
 }
 
 export const isScript = (name: string) => /\.(md|markdown|txt|srt|vtt)$/i.test(name);

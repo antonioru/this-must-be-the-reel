@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import project from "../../tests/server/fixtures/api/project.json";
-import type { Detail, StageState } from "./types";
+import type { StageState } from "./types";
 
 const location = { pathname: "/" }, on: Record<string, () => void> = {};
 const history = { pushState: (_: unknown, __: string, p: string) => { location.pathname = p; }, replaceState: (_: unknown, __: string, p: string) => { location.pathname = p; } };
@@ -19,16 +19,13 @@ test("addresses", () => {
 });
 
 test("a video opens at the first step that is not behind the user", () => {
-  const as = (analysis: string, scenes: string, creative: string, exported: string, more = {}) => ({
-    summary: project.summary,
-    stages: Object.fromEntries(Object.entries({ analysis, scenes, creative, export: exported }).map(([k, state]) => [k, { state, note: "" } as StageState])), ...more,
-  } as Pick<Detail, "stages" | "summary">);
+  const as = (analysis: StageState, scenes: StageState, creative: StageState, exported: StageState, more = {}) => (
+    { summary: project.summary, stages: { analysis, scenes, creative, export: exported }, ...more });
   const none = { summary: null };
   expect(firstStage(as("ready", "blocked", "blocked", "blocked", none))).toBe("analysis");
-  expect(firstStage(as("attention", "blocked", "blocked", "blocked", none))).toBe("analysis"); // it failed
   expect(firstStage(as("running", "done", "done", "done"))).toBe("analysis");
-  expect(firstStage(as("attention", "ready", "blocked", "blocked"))).toBe("scenes"); // the script it wrote itself is nobody's matter here
-  expect(firstStage(as("done", "done", "attention", "ready"))).toBe("creative");
+  expect(firstStage(as("ready", "ready", "blocked", "blocked"))).toBe("scenes"); // the script it wrote itself is nobody's matter here
+  expect(firstStage(as("done", "done", "ready", "ready"))).toBe("creative");
   expect(firstStage(as("done", "done", "done", "ready"))).toBe("export");
   const early = as("done", "ready", "blocked", "blocked");
   expect((["analysis", "scenes", "creative", "export"] as const).map(s => opens(early, s))).toEqual([true, true, false, false]);

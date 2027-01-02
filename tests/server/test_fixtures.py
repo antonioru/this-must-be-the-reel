@@ -5,13 +5,10 @@ compare what it really answers with them (same_shape).
 
 import json
 import re
-import tempfile
 from pathlib import Path
 
 import pytest
 
-from server.projects import undecided
-from server.reel_folder import Place
 from shared import (
     Check,
     Color,
@@ -192,8 +189,8 @@ def test_one_story() -> None:
         "stopped",
         "interrupted",
     }
-    states = {s["state"] for x in cards["projects"] for s in x["stages"].values()}
-    assert states == {"blocked", "ready", "running", "attention", "done"} and any(
+    states = {s for x in cards["projects"] for s in x["stages"].values()}
+    assert states == {"blocked", "ready", "running", "done"} and any(
         x["problem"] for x in cards["projects"]
     )
     takes = {s["id"]: [t["take"] for t in s["takes"] + s["excluded"]] for s in scenes["scenes"]}
@@ -231,15 +228,6 @@ def test_one_story() -> None:
     assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"} and c[
         "seconds"
     ] == check["amount"]["seconds"]
-    # counted as the server counts them: a picture and its sounds are one
-    with tempfile.TemporaryDirectory() as d:
-        (Path(d) / "edit").mkdir()
-        for name, part in (("overlays", "overlays"), ("sfx", "effects")):
-            (Path(d) / f"edit/{name}.json").write_text(
-                json.dumps({part: [x["entry"] for x in c[part]]})
-            )
-        _, todo = undecided(Place(slug, "", Path(d)))
-    assert one["stages"]["creative"]["note"] == f"{todo} to review"
     assert {x["licence"] for x in exports["credits"]} == {
         "none",
         "credit",

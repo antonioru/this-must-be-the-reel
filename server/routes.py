@@ -38,7 +38,6 @@ from typing import get_args
 from urllib.parse import parse_qsl, unquote
 
 from shared import (
-    ROOT,
     SKIN_BLUR,
     Color,
     Cover,
@@ -344,7 +343,6 @@ class Handler(BaseHTTPRequestHandler):
         self.json(
             {
                 "projects": projects.cards(),
-                "output": (ROOT / "output/edit/cut.json").exists(),
                 "running": jobs.running(),
                 "languages": {x: understands(x) for x in get_args(Language)},
             },
@@ -366,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
         self.json(projects.upload(self.query.get("name", ""), self.unread, chunks()), 201)
 
     def get_project(self) -> None:
-        """One reel, with its script's source and its recording."""
+        """One reel, with what was found in it and its language."""
         self.json(projects.detail(self.place))
 
     def get_thumb(self) -> None:

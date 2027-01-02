@@ -32,8 +32,8 @@ export function mock(): Plugin {
       if (started && method !== "GET") set(method === "POST" ? "running" : "stopped", started);
 
       const all = read("projects"), jobs = read("jobs"), on = job === "running";
-      Object.assign(all.projects[0].stages[STAGE[kind] ?? "creative"], { state: on ? "running" : job === "done" ? "done" : "attention", note: "" });
-      if (kind !== "export") all.projects[0].stages.export = { state: "ready", note: "" };
+      all.projects[0].stages[STAGE[kind] ?? "creative"] = on ? "running" : job === "done" ? "done" : "ready";
+      if (kind !== "export") all.projects[0].stages.export = "ready";
       jobs.jobs.export = { ...jobs.jobs.export, state: "done" };
       Object.assign(jobs.jobs[kind], { state: job, started: since, ended: on ? null : since, error: job === "failed" ? "The example of what went wrong." : null });
       all.running = jobs.running = on ? { ...jobs.running, kind, started: since } : null;

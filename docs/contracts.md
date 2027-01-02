@@ -241,7 +241,7 @@ failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`d
 
 | method and path | body → answer |
 |---|---|
-| GET `/api/projects` | → `Projects` (`output`: an edit is in `output/edit/`; `languages`: all 25, and whether the speech model for each is on this computer). Its header `Reels-Folder` is the system's number for the folder of the reels: a second start shows the editor that is open only when both have the same |
+| GET `/api/projects` | → `Projects` (`languages`: all 25, and whether the speech model for each is on this computer). Its header `Reels-Folder` is the system's number for the folder of the reels: a second start shows the editor that is open only when both have the same |
 | POST `/api/projects` | `NewProject` → 201 `Card`. Starts nothing |
 | GET `/api/projects/<p>` | → `Detail` |
 | GET `/api/projects/<p>/thumb.jpg` | image |
@@ -289,18 +289,16 @@ Worked out by the server from files alone, first row that fits:
 | stage | state | when |
 |---|---|---|
 | any | running | its job (`analyze`; `creative`; `export`) runs on this project |
-| analysis | attention | its last job failed, was stopped or interrupted, and is newer than `scenes.json`; or `script` is generated |
-| | done | `analysis/scenes.json` exists |
+| analysis | done | `analysis/scenes.json` exists, no later job failed, was stopped or interrupted, and `script` is not generated |
 | | ready | otherwise |
 | scenes | blocked `not_analysed` | no `scenes.json` |
 | | done / ready | `scenes_saved_at` set / not |
 | creative | blocked `scenes_first` | `scenes_saved_at` not set |
-| | attention | there are `auto` entries ("9 to review"), or the last `creative` job failed |
-| | done | a report exists, or any entry |
+| | done | a report exists, or any entry; none is `auto`, and the last `creative` job did not fail |
 | | ready | otherwise |
 | export | blocked `scenes_first` | `scenes_saved_at` not set |
-| | attention | the newest export is older than the newest change of `edit/*.json`; or the last job failed |
-| | done / ready | an export exists / none |
+| | done | an export exists, `edit/*.json` was not changed since the newest one, and the last job did not fail |
+| | ready | otherwise |
 
 The stage that a project opens at is `firstStage` in `ui/src/route.ts`. A request for a stage that is blocked is answered 409 with that reason.
 

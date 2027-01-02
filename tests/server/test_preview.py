@@ -4,7 +4,6 @@ node, as it is in ui/src/, on the same input as the engine's own, or as ffmpeg (
 
 import json
 import math
-import random
 import re
 import shutil
 import subprocess
@@ -17,8 +16,6 @@ from made_up import film, recording, scene, shot
 
 from engine.analysis import framing
 from engine.video import captions, overlays, timeline
-from server.projects import undecided
-from server.reel_folder import Place
 from shared import Cut, Faces, Overlays, Sound, runs, sound_filters
 from shared.library import asset_of
 
@@ -382,46 +379,3 @@ def test_library_files() -> None:
     )
     assert page == [asset_of(Path(kind, name)) for kind, name in files]
     assert page[-1] == "overlays/acme.png"  # an icon is no GIF
-
-
-def test_cards_that_wait(tmp_path) -> None:
-    """How many cards of the review wait for a decision, as the page counts them
-    (steps/creative/doc.ts, cards) and as the server says it on the card of the reel
-    (projects.undecided).
-    """
-    pick = random.Random(7)
-    some = lambda of, most: [pick.choice(of) for _ in range(pick.randrange(most))]
-    edits = [
-        {
-            "overlays": [
-                {"type": "icon", "asset": f"overlays/{name}.png", "by": by, "words": "x", "nth": 1}
-                for name, by in some([(n, by) for n in "abc" for by in ("auto", "user")], 6)
-            ],
-            "effects": [
-                {"asset": "sfx/p.wav", "by": by, "overlay": on, "nth": nth, "words": None}
-                for by in some(["auto", "user"], 7)
-                for on in some([None, *(f"overlays/{n}.png" for n in "abcd")], 3)
-                for nth in some([1, 1, 2, 3], 3)
-            ],
-        }
-        for _ in range(300)
-    ]
-    waits = in_page(
-        "steps/creative/doc.ts",
-        "given.map(e => page.cards(page.open({...e, removed: {overlays: [], effects: []}}), null)"
-        '.filter(c => c.state === "todo").length)',
-        [
-            {
-                part: [{"key": str(i), "entry": x} for i, x in enumerate(edit[part])]
-                for part in edit
-            }
-            for edit in edits
-        ],
-    )
-    (tmp_path / "edit").mkdir()
-    place = Place("x", "", tmp_path)
-    for edit, want in zip(edits, waits, strict=True):
-        place.overlays.write_text(json.dumps({"overlays": edit["overlays"]}))
-        place.sfx.write_text(json.dumps({"effects": edit["effects"]}))
-        assert undecided(place)[1] == want, edit
-    assert len(set(waits)) > 5

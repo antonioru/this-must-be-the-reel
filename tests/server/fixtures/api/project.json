@@ -5,29 +5,10 @@
  "changed_at": "2026-12-20T17:58:02+00:00",
  "problem": null,
  "stages": {
-  "analysis": {
-   "state": "attention",
-   "note": "Script not confirmed"
-  },
-  "scenes": {
-   "state": "done",
-   "note": ""
-  },
-  "creative": {
-   "state": "attention",
-   "note": "3 to review"
-  },
-  "export": {
-   "state": "running",
-   "note": "Exporting"
-  }
- },
- "script": "generated",
- "recording": {
-  "path": "/Users/you/Movies/Reels/harbour-walk.mov",
-  "width": 1080,
-  "height": 1920,
-  "fps": 25.0
+  "analysis": "ready",
+  "scenes": "done",
+  "creative": "ready",
+  "export": "running"
  },
  "summary": {
   "scenes": 4,

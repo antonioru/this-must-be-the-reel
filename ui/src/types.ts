@@ -26,22 +26,20 @@ export type Jobs = { jobs: Record<Kind, Job>; running: Running | null; claude: b
 export type ApiFailure = { error: string; code: string; entries?: Refused[] };
 
 export type Stage = "analysis" | "scenes" | "creative" | "export";
-export type StageState = { state: "blocked" | "ready" | "running" | "attention" | "done"; note: string }; // note: why, in words. The page shows none of it
+export type StageState = "blocked" | "ready" | "running" | "done";
 export type Card = {
   slug: string;
   name: string;
   duration_s: number;
   changed_at: string;
-  problem: { code: string; text: string } | null;
+  problem: string | null; // what is wrong with its recording
   stages: Record<Stage, StageState>;
 };
-export type Projects = { projects: Card[]; output: boolean; running: Running | null; languages: Record<string, boolean> }; // output: an edit is in output/edit/. languages: whether each one's speech model is here
-export type NewProject = { video: string; name?: string; script?: { name: string; text: string }; language?: string };
+export type Projects = { projects: Card[]; running: Running | null; languages: Record<string, boolean> }; // languages: whether each one's speech model is here
+export type NewProject = { video: string; script?: { name: string; text: string }; language?: string };
 export type Detail = Card & {
-  script: "given" | "generated" | "none";
   language: string;
   language_sure: boolean; // the user has said so, when asked
-  recording: { path: string; width: number; height: number; fps: number };
   summary: { scenes: number; takes: number; left_out: number; analysed_at: string } | null; // takes: without the left-out ones
 };
 
