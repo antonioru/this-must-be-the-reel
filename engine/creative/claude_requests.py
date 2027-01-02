@@ -36,8 +36,9 @@ import numpy as np
 from pydantic import ValidationError
 
 from shared import About, Reel, desk_dir
+from shared.library import patterns
 
-from . import brief, claude_creative, claude_scenes, cover, news_article, web_search
+from . import claude_creative, claude_scenes, cover, news_article, web_search
 from .check import JPEG
 from .claude_creative import CreativeStep
 from .claude_scenes import ScenesStep
@@ -289,7 +290,7 @@ def answers(reel: Reel, library: Path, asked: list[dict], work: Path | None = No
             "scene": maker.scene,
             "sound": maker.sound,
             "quote": lambda link, **page: maker.quote(
-                {link: page_of(link)}, brief.files_in(library / "patterns"), **page
+                {link: page_of(link)}, bool(patterns(library)), **page
             ),
         }
     else:

@@ -71,7 +71,8 @@
     "note": "A cat that will not get up: the opposite of a town that is never late.",
     "type": "meme",
     "asset": "overlays/sleepy-cat.gif",
-    "layout": "top-half"
+    "layout": "top-half",
+    "pattern": null
    }
   },
   {

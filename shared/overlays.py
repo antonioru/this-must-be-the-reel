@@ -132,6 +132,10 @@ class Meme(_Overlay):
     # full-screen: the whole frame. top-half: its upper half, and the picture moves down, so that
     # the presenter's face is in the lower one. centred: the middle, with the picture all around
     layout: Literal["full-screen", "top-half", "centred"]
+    # what shows where the picture is clear, as behind an article's page: a picture of the edit,
+    # "overlays/pattern-stars.png", side by side as often as it takes, which moves to the lower
+    # right all the time. Without one, that is white
+    pattern: str | None = Field(None, pattern=r"(?i)^overlays/[^/\\]+\.(png|jpe?g|webp)$")
 
 
 Overlay = Annotated[Icon | Text | Meme, Field(discriminator="type")]

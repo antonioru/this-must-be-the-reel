@@ -192,7 +192,7 @@ a job whose end no server saw.
 - **`auto` = proposed and not decided. `user` = kept, or made by hand.** Nothing else means anything about review.
 - **Who replaces what**: `reel creative run` replaces the `auto` overlays and the `auto` sounds. It never changes, moves or drops a
   `user` entry.
-- The page sends every field of an entry, defaults written out, as the server's answers have them. Adding a field to an entry's model changes every key: do it only when there is no other way.
+- The page sends every field of an entry, defaults written out, as the server's answers have them. Adding a field to an entry's model changes every key: do it only when there is no other way. (A field that is `None` by default changes none, as the key leaves those out: `Meme.pattern` came so.)
 - `Keep` sets `user`. Changing an entry sets `user`. `Remove` moves the entry to `removed.json`.
 - `shared.entry_key(e) -> str`: the first 12 hex digits of the SHA-1 of `e.model_dump_json(exclude={"by", "note"}, exclude_none=True)`. It names the entry
   in every file and route, and its frames. Two identical entries share a key: a list then acts on the first. The page never computes it.
@@ -263,7 +263,7 @@ failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`d
 | GET `/api/projects/<p>/video` | the recording, with ranges |
 | GET `/api/color/default`, `/api/color/tables?…`, `/api/caption-font` | the house look, what a look does to each level (`ColorTables`), and the font of the captions |
 | GET, PUT `/api/projects/<p>/creative` | → `Creative`; PUT `CreativeSave` → `Creative`; 409 `changed_elsewhere`; 400 `refused` + `entries` |
-| GET `/api/projects/<p>/media/<area>/<file>` | `area`: `overlays` `sfx` `check`; one file name, a regular file in that folder |
+| GET `/api/projects/<p>/media/<area>/<file>` | `area`: `overlays` `sfx` `check`; one file name, a regular file in that folder. `overlays` has the pictures of the entries (`.svg` `.png` `.gif`) and the patterns behind the memes (`.png` `.jpg` `.jpeg` `.webp`) |
 | POST `/api/library/<kind>?name=<file>` | `kind`: `memes` `logos` `sfx`. The raw bytes → 201 `LibraryFile`: its kind is told by its content, and a name that is taken gets a number. `library_type`, `too_large` |
 | GET `/api/projects/<p>/exports` | → `Exports` |
 | GET `/api/projects/<p>/exports/<file>` | the video, with ranges |

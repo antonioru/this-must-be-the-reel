@@ -39,6 +39,9 @@ cut in time lands within a frame of the clip's end.
 The pictures on top are the ones that the check draws (`reel creative check`, into `creative/check/`), moved as the render moves them:
 `ui/src/preview/overlays.ts` is a port of `overlays.Drawer`, and a check compares the two. What changed is drawn again by itself, in some seconds.
 The sounds are the check's too, at their volume. Only the confetti differs: the same burst, other pieces.
+The pattern behind a meme, as around the page of a news article, is the picture's CSS background: as wide as the picture, side by side, and as far
+to the lower right as the render has it at that moment (`driftAt`, a port of `overlays.drift`). The browser puts it on whole pixels, so it can
+step where the render moves evenly.
 
 The colour and the skin smoothing are an SVG filter on the video, with the tables the renderer
 applies. The server computes them (`/api/color/tables`, from `shared.color_tables` and

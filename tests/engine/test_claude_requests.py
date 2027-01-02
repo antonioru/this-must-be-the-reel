@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import get_args
 from unittest.mock import patch
 
+import cv2
 import numpy as np
 from made_up import put, write_seen
 from test_creative import JOKE, LOGO, SAID, SVG, check, make, reel_of, studio
@@ -596,6 +597,37 @@ def test_article() -> None:
         assert [
             c["entry"]["note"].split()[-1] for c in change(p, "creative", *two, over=True)
         ] == [LINK, other]
+
+
+def drawn(added: dict) -> np.ndarray:
+    """The first picture of the file that comes with a change."""
+    data = np.frombuffer(base64.b64decode(added["file"]), np.uint8)
+    return cv2.imdecodeanimation(data)[1].frames[0]
+
+
+def test_article_on_a_pattern() -> None:
+    """An article lies on a pattern of the library, the next one each time, which moves behind it:
+    its picture is clear around the card. Without patterns, a plain colour is part of the picture.
+    """
+    add = {"do": "add", "entry": ENTRY, "article": QUOTE | {"link": LINK}}
+    with studio() as (d, p):
+        put(p)
+        linked(p, LINK)
+        [added] = change(p, "creative", add)
+        assert added["entry"]["pattern"] is None and drawn(added).shape[2] == 3
+        (d / "library/patterns").mkdir()
+        for name in ("dots.png", "stars.png"):
+            cv2.imwrite(str(d / "library/patterns" / name), np.full((8, 8, 3), 90, np.uint8))
+        for pattern in ("overlays/pattern-dots.png", "overlays/pattern-stars.png"):
+            [added] = change(p, "creative", add)
+            assert added["entry"]["pattern"] == pattern and drawn(added).shape[2] == 4, added
+            # as the server does: the reel has one article more
+            (p / "edit" / added["entry"]["asset"]).write_bytes(base64.b64decode(added["file"]))
+            (p / "edit" / pattern).write_bytes(b"x")
+        told = look(p, "creative")
+        assert "overlays/article-nobody-checks" in told and "pattern-dots" not in told, (
+            "a pattern is no picture to show"
+        )
 
 
 def test_article_by_hand() -> None:

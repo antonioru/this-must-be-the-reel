@@ -32,7 +32,7 @@ def projects_dir() -> Path:
 
 
 def library_dir() -> Path:
-    """What the user collects: sfx/, memes/, logos/."""
+    """What the user collects: sfx/, memes/, logos/, patterns/."""
     return _place("library")
 
 

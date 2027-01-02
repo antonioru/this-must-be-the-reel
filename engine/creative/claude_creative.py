@@ -37,7 +37,7 @@ from shared import (
     name_of,
     read,
 )
-from shared.library import asset_of
+from shared.library import PATTERN, asset_of, pattern_asset, patterns
 
 from . import brief, check, news_article, web_search
 from .make_assets import drawing
@@ -182,7 +182,7 @@ class CreativeStep:
         self.sounds = self.kept | {f.name for f in brief.files_in(reel.edit / "sfx")}
         self.links = news_article.links_of(reel)
         # each article on the next one
-        self.behind = brief.files_in(library / "patterns")
+        self.behind = patterns(library)
         self.turn = count(len(list(reel.edit.glob(f"overlays/{news_article.PREFIX}*.png"))))
 
     # ---- what Claude reads ----
@@ -245,7 +245,9 @@ class CreativeStep:
         used = memes_used(self.reel.home)
         files = {
             "this video's own": sorted(
-                f"overlays/{f.name}" for f in brief.files_in(self.reel.edit / "overlays")
+                f"overlays/{f.name}"
+                for f in brief.files_in(self.reel.edit / "overlays")
+                if not f.name.startswith(PATTERN)  # what lies behind a picture is none itself
             ),
             "logos": [asset_of(f) for f in brief.files_in(self.library / "logos")],
             "memes, only by name": [
@@ -393,12 +395,16 @@ class CreativeStep:
         # two newspapers can have the same words
         its_own = {url: text for url, text in self.pages.items() if url == quoted.get("link")}
         url = news_article.source(page, its_own, self.own)
-        behind = self.behind[next(self.turn) % len(self.behind)] if self.behind else None
-        picture = news_article.draw(page, behind)
+        # one that is drawn again stays on its own
+        pattern = fields.get("pattern") or (
+            pattern_asset(self.behind[next(self.turn) % len(self.behind)]) if self.behind else None
+        )
+        picture = news_article.draw(page, clear=bool(pattern))
         name = news_article.PREFIX + web_search.plain_name(page.highlight)
         return (
             {"side": "top"}
             | fields
+            | ({"pattern": pattern} if pattern else {})
             | {
                 "type": "meme",
                 "layout": "top-half",

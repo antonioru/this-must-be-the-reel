@@ -44,7 +44,7 @@ Sources: [create a plugin](https://code.claude.com/docs/en/plugins/create),
 {
   "name": "this-must-be-the-reel",
   "displayName": "This Must Be The Reel",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turns a raw video into a finished vertical reel."
 }
 ```
