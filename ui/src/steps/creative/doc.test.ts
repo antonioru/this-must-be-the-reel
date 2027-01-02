@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import file from "../../../../tests/server/fixtures/api/creative.json";
-import type { Check, Creative, Icon, Overlay, SoundEffect } from "../../types";
+import type { Check, Creative, Icon, Overlay, SoundEffect, Wanted } from "../../types";
 import {
-  add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, refusal,
-  rekeyed, remove, said, same, say, takeBack, title, undone, wantedOf, type Doc,
+  add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, putIn,
+  refusal, rekeyed, remove, said, same, say, takeBack, title, undone, wantedOf, type Doc,
 } from "./doc";
 
 const C = file as unknown as Creative, check = C.check!;
@@ -183,6 +183,19 @@ test("the words for them", () => {
   expect(asked.map(({ entry }) => entry)).toMatchObject([{ type: "icon", position: "tracking" }, { words: "the big tide" }, { type: "meme", layout: "top-half" }]);
   expect([["memes", "a.goose.jpg"], ["memes", "x.GIF"], ["logos", "x.svg"], ["logos", "x.jpg"], ["sfx", "x.wav"]].map(([kind, file]) => assetOf({ kind, file } as never)))
     .toEqual(["overlays/a.goose.png", "overlays/x.GIF", "overlays/x.svg", "overlays/x.png", "sfx/x.wav"]);
+});
+
+test("a file that the user gives: an icon comes in with a sound, as the others do", () => {
+  const asked = (kind: "logo" | "meme") => wantedOf({ kind, name: "Tide", why: "", words: "the big tide" });
+  const entries = (w: Wanted, c = C) => putIn(w, "overlays/tide.svg", open(c)).map(x => "entry" in x && x.entry);
+  const icon = { type: "icon", asset: "overlays/tide.svg", words: "the big tide", by: "user" };
+  const sound = { overlay: "overlays/tide.svg", nth: 1, by: "user" };
+  // the whoosh comes first, and goes with a text
+  expect(entries(asked("logo"))).toMatchObject([icon, { ...sound, asset: "sfx/ferry-bell.wav" }]);
+  expect(entries(asked("logo"), { ...C, effects: [] })).toMatchObject([icon]);
+  expect(entries(asked("meme"))).toMatchObject([{ ...icon, type: "meme" }]);
+  const own = { ...asked("meme"), sound: tone(2, "sfx/own.wav") };
+  expect(entries(own)).toMatchObject([{ ...icon, type: "meme" }, { ...sound, asset: "sfx/own.wav" }]);
 });
 
 test("the links in what is pasted: a line each, or among words", () => {

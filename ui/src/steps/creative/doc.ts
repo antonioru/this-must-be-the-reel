@@ -233,6 +233,13 @@ export function wantedOf({ kind, name, why, words }: Ask): Wanted {
   const entry = kind === "sound" ? when : kind === "logo" ? { type: "icon", position: "tracking", ...when } : { type: "meme", layout: "top-half", ...when };
   return { do: "picture", name, search: name, entry } as Wanted;
 }
+/** The changes that put in a file that the user gave. An icon comes in with a sound, as the others do. */
+export function putIn({ entry, sound }: Wanted, asset: string, { overlays, effects }: Doc): CreativeChange[] {
+  const like = effects.find(s => overlays.some(({ entry: o }) => o.type === "icon" && o.asset === s.entry.overlay));
+  const its = sound ?? ("type" in entry && entry.type === "icon" ? like?.entry : undefined);
+  const file = { do: "add", entry: { ...entry, asset } } as CreativeChange;
+  return its ? [file, { do: "add", entry: { ...its, overlay: asset, nth: 1, by: "user" } }] : [file];
+}
 /** The links in what the user pastes: one in each line, or among other words. */
 export function linksIn(text: string): string[] {
   const clean = (l: string): string => (/[.,;:!?\]]$/.test(l) || (l.endsWith(")") && l.split(")").length > l.split("(").length) ? clean(l.slice(0, -1)) : l);

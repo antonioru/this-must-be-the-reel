@@ -1,10 +1,10 @@
 import { Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { api, type ApiError } from "../../api";
-import type { Ask, CreativeChange, SoundEffect, Wanted } from "../../types";
+import type { Ask, CreativeChange, Wanted } from "../../types";
 import { Fold } from "../../components/Fold";
 import { Picture } from "../../components/Picture";
-import { assetOf, homeOf, wantedOf, type Doc } from "./doc";
+import { assetOf, homeOf, putIn, wantedOf, type Doc } from "./doc";
 
 /** A list that stays in this browser. */
 const KEPT = { defaultValue: [], getInitialValueInEffect: false };
@@ -32,14 +32,8 @@ export function Asks({ asks: { list, now, settle }, ideas, make, onSay }: {
 }) {
   const give = async (w: Wanted, f: File) => {
     try {
-      const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name)), { overlays, effects } = ideas();
-      const like = effects.find(s =>
-        overlays.some(({ entry: o }) => o.type === "icon" && o.asset === s.entry.overlay))?.entry;
-      // an icon comes in with a sound, as the others do
-      const its = w.sound ?? ("type" in w.entry && w.entry.type === "icon" ? like : undefined);
-      const changes: CreativeChange[] = [{ do: "add", entry: { ...w.entry, asset } as never }];
-      if (its) changes.push({ do: "add", entry: { ...its, overlay: asset, nth: 1, by: "user" } as SoundEffect });
-      const wrong = w.entry.words || w.entry.at !== undefined ? await make(changes)
+      const asset = assetOf(await api.addToLibrary(homeOf(w), f, w.name));
+      const wrong = w.entry.words || w.entry.at !== undefined ? await make(putIn(w, asset, ideas()))
         : `${w.name} is in your library now. Tell Claude in the chat where you want it.`;
       if (wrong) onSay(wrong);
       settle(w);
