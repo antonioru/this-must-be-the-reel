@@ -8,7 +8,6 @@ import json
 import os
 import random
 import re
-import shutil
 import socket
 import subprocess
 import tempfile
@@ -47,9 +46,6 @@ from shared import (
 )
 
 HERE = Path(__file__).parent
-NODE = shutil.which("node")
-needs_node = pytest.mark.skipif(not NODE, reason="there is no node on this computer")
-EXACT = Path(__file__).parents[2] / "ui/src/preview"  # the page's ports
 
 
 def test_sentences() -> None:
