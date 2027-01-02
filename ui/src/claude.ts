@@ -1,7 +1,7 @@
 // Between this page and Claude, who is in the conversation that opened it (server/claude.py). The page asks what to do and is held until there is
 // something: to say what the user has in front of them, to make changes as its own buttons do, to go to a step, or to read something again. Then it
 // asks anew, with what came of it.
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { api, type ApiError } from "./api";
 import { go, parse, stagePath } from "./route";
 import type { About, Change, Said, Stage, Told } from "./types";
@@ -18,7 +18,7 @@ type Hands = {
 let hands: { current: Hands } | null = null;
 export function useHands(mine: Hands): void {
   const now = useRef(mine);
-  now.current = mine;
+  useLayoutEffect(() => { now.current = mine; });
   useEffect(() => { hands = now; return () => { if (hands === now) hands = null; }; }, []);
 }
 
