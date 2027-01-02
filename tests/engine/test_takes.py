@@ -771,6 +771,20 @@ def test_choices_hold(tmp_path) -> None:
         assert aside == ([cut] if want == ("T01", "auto") else [])
 
 
+def test_choice_for_a_scene_that_left_the_script(tmp_path) -> None:
+    """It is not taken for another scene, though its take says some words of that one too."""
+    price = "It was not the price, and it was not the product."
+    email = "It reads every email, and it writes the answer in my own words."
+    spoken = [(price, 0.0), (price, 8.0), (email, 16.0)]
+    for n, (take, out) in enumerate((("T02", []), ("T01", [LeftOut(start=0, end=6)]))):
+        here = Reel(None, tmp_path / f"{n}" / "edit", tmp_path / f"{n}" / "analysis")
+        analysed(here, spoken, price, email)
+        save(here.cut, select(load(here.scenes, Scenes), {"G01": take, "G02": "T03"}))
+        save(here.shots, Shots(cuts=out))
+        (scene,) = analysed(here, spoken, email).scenes
+        assert " ".join(w.text for w in scene.words) == email, (take, scene)
+
+
 def test_choices_outlive_a_full_disk(tmp_path) -> None:
     """A file of the edit cannot be written. The next analysis still finds what the user chose: a
     pick that holds, a speed whose scene leaves the script, and an end over a sentence that is put
@@ -809,6 +823,9 @@ def test_choices_of_two_scenes_that_become_one(tmp_path) -> None:
     here.cut.write_text("{")
     analysed(here, spoken, both)
     assert [f.read_text() for f in here.edit.glob("cut.*.json")] == ["{"]
+    # a pick goes before a scene that the user did not touch
+    save(here.cut, select(load(here.scenes, Scenes), {"G01": "T03", "G02": "T02"}))
+    assert analysed(here, spoken, CARE, both).scenes[1].take == "T03"
 
 
 def test_edges_go_with_their_takes(tmp_path) -> None:

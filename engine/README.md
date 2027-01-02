@@ -428,6 +428,9 @@ against them.
 - A take that they picked stays, and so does one that they cut something out of, or left out altogether: with another take, that
   would be back. A take that they only made faster or slower, longer or shorter, or framed themselves stays as long as it says all
   of its scene. A speed stays while it is within the limit.
+- A take that says all of a scene goes before one that says a part of it, also where the user did not touch it. So a choice for a
+  scene that is no longer in the script is not taken for another one. Where a scene that they left out and another one become one,
+  both play.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
   `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again where a take that
