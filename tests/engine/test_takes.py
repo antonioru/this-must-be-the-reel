@@ -30,6 +30,7 @@ from shared import (
     Crop,
     Cut,
     FaceSample,
+    LeftOut,
     Played,
     Reel,
     Scenes,
@@ -723,38 +724,62 @@ def test_scenes() -> None:
         assert Color.model_validate_json((edit / "color.json").read_text()) == house_look()
 
 
+FOX, BOX = (
+    "The quick brown fox jumps over the lazy dog.",
+    "Pack my box with five dozen liquor jugs.",
+)
+
+
+def analysed(reel: Reel, spoken: list[tuple[str, float]], *script: str) -> Cut:
+    """The cut that an analysis writes. script: its paragraphs."""
+    a, det, env = detect("# Test\n\n" + "\n\n".join(script), spoken)
+    rank_takes.rank(det.groups, det.takes, Settings().scoring)
+    scenes.write(a, [], env, FramingSettings(), reel)
+    return load(reel.cut, Cut)
+
+
 def test_edges_go_with_their_takes(tmp_path) -> None:
     """A scene was made shorter, and then a sentence that its take says too was put back in the
     script. The old end would cut that sentence off. The ends of the other takes stay.
     """
-    fox, care = "The quick brown fox jumps over the lazy dog.", "It really does not care at all."
-    box = "Pack my box with five dozen liquor jugs."
     here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
-
-    def write(*script: str) -> Cut:
-        spoken = [(f"{fox} {care}", 0.0), (box, 12.0), (box, 20.0)]
-        a, det, env = detect("# Test\n\n" + "\n\n".join(script), spoken)
-        rank_takes.rank(det.groups, det.takes, Settings().scoring)
-        scenes.write(a, [], env, FramingSettings(), here)
-        return load(here.cut, Cut)
-
-    write(fox, box)
+    care = "It really does not care at all."
+    spoken = [(f"{FOX} {care}", 0.0), (BOX, 12.0), (BOX, 20.0)]
+    analysed(here, spoken, FOX, BOX)
     (first,), boxes = (s.takes for s in load(here.scenes, Scenes).scenes)
     shorter, *longer = (
         Played(start=t.shots[0].start, end=t.shots[-1].end + more)
         for t, more in ((first, -0.4), *((t, 0.4) for t in boxes))
     )
     save(here.shots, Shots(edges=[shorter, *longer]))
-    cut = write(fox, care, box)
-    heard = [" ".join(w.text for w in c.words) for c in with_own_shots(cut, here.shots).scenes]
-    assert heard == [f"{fox} {care}", box]
+    cut = with_own_shots(analysed(here, spoken, FOX, care, BOX), here.shots)
+    assert [" ".join(w.text for w in c.words) for c in cut.scenes] == [f"{FOX} {care}", BOX]
     # also that of the take which does not play now, and what was there is kept aside
     assert len(longer) == 2 and load(here.shots, Shots).edges == longer
     (aside,) = here.edit.glob("shots.*.json")
     assert load(aside, Shots).edges == [shorter, *longer]
     here.shots.write_text("{")  # unreadable: it does not stop the analysis, and stays as it is
-    write(fox, box)
+    analysed(here, spoken, FOX, BOX)
     assert here.shots.read_text() == "{"
+
+
+def test_left_out_stays_out(tmp_path) -> None:
+    """A scene that the user left out is a cut over the take that played. The analysis would pick
+    another one now, and the scene would be back.
+    """
+    here = Reel(None, tmp_path / "edit", tmp_path / "analysis")
+    spoken = [(FOX, 0.0), (FOX, 8.0), (BOX, 16.0)]
+    analysed(here, spoken, FOX, BOX)
+    plan = load(here.scenes, Scenes)
+    fox, box = plan.scenes
+    played = next(t for t in fox.takes if t.take != fox.auto)
+    cut = select(plan, {fox.id: played.take, box.id: box.auto})
+    cut.scenes[0].by = "auto"  # as an older version of the app picked it
+    save(here.cut, cut)
+    out = LeftOut(start=played.shots[0].start, end=played.shots[-1].end)
+    save(here.shots, Shots(cuts=[out]))
+    cut = with_own_shots(analysed(here, spoken, FOX, BOX), here.shots)
+    assert [" ".join(w.text for w in c.words) for c in cut.scenes] == ["", BOX]
 
 
 def test_pick_says_most() -> None:

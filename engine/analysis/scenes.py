@@ -15,9 +15,9 @@ picks plays exactly as planned. Speed: each take's pace is measured in syllables
 clips, and every scene is sped up (1x to 1.2x) towards language.pace(), the reference reels'.
 
 Re-running the analysis rewrites scenes.json and the automatic choices (with the shots as now
-planned), but keeps every pick and speed the user saved that still matches a take; if one no longer
-does, the old cut is kept as a backup. Of shots.json it takes out the edges whose take is no more,
-and keeps a backup too.
+planned), but keeps every pick and speed the user saved that still matches a take, and the take
+that they cut something out of; if one no longer does, the old cut is kept as a backup. Of
+shots.json it takes out the edges whose take is no more, and keeps a backup too.
 """
 
 from __future__ import annotations
@@ -228,6 +228,7 @@ def write(
     speeds: dict[str, float] = {}
     if path.exists():
         mine: dict[tuple, CutScene | None]
+        firm: list[CutScene] = []  # the scenes whose take stays, whichever is the best now
         yours = Shots()
         with suppress(ValueError):  # what is wrong in it is said where it is applied
             yours = read(reel.shots, Shots)
@@ -236,12 +237,18 @@ def write(
         except ValueError:
             mine = {("unreadable",): None}  # nothing can be kept: back it up below
         else:
-            mine = {_key(c): c for c in old.scenes if c.by == "user" or c.speed_by == "user"}
+            firm = [
+                c
+                for c in old.scenes
+                # what you left out of a take would be back with another one
+                if c.by == "user" or any(x.start < c.end and c.start < x.end for x in yours.cuts)
+            ]
+            mine = {_key(c): c for c in old.scenes if c in firm or c.speed_by == "user"}
             _drop_edges(reel, yours, old, sc)
         kept = 0
         for s in sc.scenes:
             ts = s.takes + s.excluded
-            t = next((t for t in ts if (c := mine.get(_key(t))) and c.by == "user"), None) or next(
+            t = next((t for t in ts if (c := mine.get(_key(t))) and c in firm), None) or next(
                 t for t in ts if t.take == s.auto
             )
             if c := mine.get(_key(t)):

@@ -420,7 +420,8 @@ against them.
 **Re-running the analysis** rewrites `scenes.json` and the automatic choices in `cut.json`:
 - `auto` choices follow the new automatic pick and speed.
 - The user's picks and speeds are kept as long as a take with the same timing still exists and
-  the speed is within the limit.
+  the speed is within the limit. The take that they cut something out of, or left out altogether, is kept in the same way: with
+  another one, that would be back.
 - Every picked take's shots are copied again from the new `scenes.json`: shots are automatic, so a
   hand edit of a shot in `cut.json` is replaced. [Your own cuts](#your-own-cuts) and [shots](#your-own-shots) go in
   `shots.json`. There it changes one thing: a scene that you made longer or shorter (`edges`) plays as planned again when its take is
