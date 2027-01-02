@@ -48,9 +48,9 @@ look, [contracts.md](contracts.md) the files, the commands and the routes.
 
 The scenes in their order, beside the video, which stays while they move (in one hand: under it). At the bottom a bar with Undo and Next.
 
-- **I left out 3 sentences that sounded like remarks**, a fold above the scenes: where nobody gave a script, the analysis may take for one what was
-  meant. Each stands there with its time in the uploaded video and **Put it back**, which works the scenes out again, in seconds, and plays it where
-  it is now. With nothing left out there is no fold.
+- **I left out 3 sentences that sounded like remarks or repeats**, a fold above the scenes: where nobody gave a script, the analysis may take for
+  one what was meant. Every word that was said is in the script or in this fold. Each sentence stands there with its time in the uploaded video and
+  **Put it back**, which works the scenes out again, in seconds, and plays it where it is now. With nothing left out there is no fold.
 - **Watch this cut**, between two scenes, plays the passage from one to the next.
 - **A scene** opens to its first and last picture, each with Earlier and Later (a quarter of a second); to its takes, each of which can be
   watched and used instead; to its speed; and to leaving it out.

@@ -237,11 +237,11 @@ function Editor({ first, written }: { first: Film; written: string }) {
   );
 }
 
-/** What the script leaves out, as it sounded like a remark. `waits`: why none can be put back now. */
+/** What the script leaves out, as it sounded like a remark or a repeat. `waits`: why none can be put back now. */
 function LeftOut({ all, waits, onBack }: { all: Remark[]; waits: string | null; onBack: (x: Remark) => void }) {
   if (!all.length) return null;
-  const what = all.length === 1 ? "one sentence that sounded like a remark"
-    : `${all.length} sentences that sounded like remarks`;
+  const what = all.length === 1 ? "one sentence that sounded like a remark or a repeat"
+    : `${all.length} sentences that sounded like remarks or repeats`;
   return (
     <Fold title={`I left out ${what}`}>
       <Stack gap="sm">
