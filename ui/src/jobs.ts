@@ -98,9 +98,12 @@ export async function ended(slug: string, job: Job): Promise<Job> {
   return job;
 }
 
-/** Why no other job can start now; null: one can. */
-export const busy = (running: Running | null): string | null =>
-  running && `${DOING[running.kind]}${running.kind === "models" ? "" : ` for “${running.name}”`}. This can start when that is done.`;
+/** Why no other job of this video can start now; null: one can. A check of it makes room (server/jobs.py, `start`). */
+export const busy = (running: Running | null, slug: string): string | null => {
+  if (!running || (running.kind === "check" && running.project === slug)) return null;
+  const whose = running.kind === "models" ? "" : ` for “${running.name}”`;
+  return `${DOING[running.kind]}${whose}. This can start when that is done.`;
+};
 
 // ---------- how they are going ----------
 

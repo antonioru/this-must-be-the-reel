@@ -342,9 +342,12 @@ def ask(*args: str, seconds: float, sent: str = "") -> str:
 def start(place: Place, kind: str, options: dict) -> dict:
     """Starts it, and its state (Job).
 
-    ValueError for options not in the lists, BusyError when a job runs.
+    ValueError for options not in the lists, BusyError when a job runs. Only a check of the same
+    reel makes room: it is for the preview alone, and the page has it made again.
     """
     cmd = command(kind, place, options)
+    if kind != "check":
+        _end(place, "check", "stopped")
     with guard:
         fd, proc = _take(), None
         s = State(kind=kind, state="running", started=now(), options=_with_defaults(kind, options))

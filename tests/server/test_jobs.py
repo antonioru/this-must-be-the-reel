@@ -524,6 +524,23 @@ def test_one_at_a_time() -> None:
         )
 
 
+def test_check_makes_room() -> None:
+    """It is for the preview alone: what else starts in its reel does not wait for it."""
+    with stand_in() as d, running(None) as call:
+        for slug in ("a-reel", "b-reel"):
+            make(d / "projects", slug, scenes_saved_at="x")
+        reel = "/api/projects/a-reel/jobs"
+        os.environ["STAND"] = "long"
+        call(f"{reel}/check", "POST")
+        for path in ("/api/projects/b-reel/jobs/export", f"{reel}/check"):
+            refused(call(path, "POST"), 409, "busy")
+        os.environ["STAND"] = "ok"
+        assert call(f"{reel}/export", "POST")[0] == 202
+        check = json.loads(call(reel)[1])["jobs"]["check"]
+        assert (check["state"], check["error"]) == ("stopped", None), check
+        assert ended(call, f"{reel}/export")["state"] == "done"
+
+
 def test_single() -> None:
     with stand_in() as d, running(single(*scratch(d))) as call:
         reel = "/api/projects/edit/jobs"

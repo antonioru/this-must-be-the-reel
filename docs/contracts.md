@@ -157,6 +157,7 @@ A cached stage still logs its step. Steps are logged with and without `--project
 - **One at a time on the machine**, also between two servers: the runner holds `projects_dir()/.lock` (`shared.os_differences.take`: `flock`, and on Windows an open file that
   nobody else may write), writes `{"project", "name", "kind", "pid", "started"}` into it and passes the descriptor to the job (`os_differences.start`), then closes
   its own copy. The lock is free when the job's process has ended, whatever happened to the server. Not free: 409 `busy`.
+- **Only a check makes room**, as it is for the preview alone: any other job of its project stops it first. The page then has it made again.
 - A job is started by `os_differences.start`, in a group of its own, stdin `/dev/null`, stdout and stderr to `jobs/<kind>.log` (truncated).
 - **Stop** (`os_differences.end`): SIGTERM to the process group, SIGKILL after 10 s; on Windows, which cannot ask, `taskkill /T /F`. Never by a pid whose lock is free.
 - **Server's end** (Ctrl+C, SIGTERM): it stops the running job, whose state becomes `interrupted`.

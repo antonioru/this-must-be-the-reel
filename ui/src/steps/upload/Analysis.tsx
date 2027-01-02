@@ -2,7 +2,7 @@ import { Button, Card, Stack, Text, Textarea } from "@mantine/core";
 import { IconArrowRight } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ApiError } from "../../api";
-import { coming, failure, found, next, OTHER_LANGUAGE, prepares, useJobsNow } from "../../jobs";
+import { busy, coming, failure, found, next, OTHER_LANGUAGE, prepares, useJobsNow } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, go, stagePath } from "../../route";
 import { called, Download, Languages, remember, useLanguages } from "./Language";
@@ -43,8 +43,10 @@ export function Analysis() {
   }, [on, job, summary, slug, reload]);
   const stop = async () => { try { await (tools ? api.stopModels() : api.stop(slug, "analyze")); } catch (e) { setError((e as ApiError).message); } refresh(); };
 
-  if (!running && !starting() && failed?.error?.startsWith(OTHER_LANGUAGE)) return <Which error={error} onError={setError} />;
-  const wrong = error ?? (!running && failed && !starting() ? (failed.state === "stopped" ? "You stopped it." : failure(failed, !summary)) : null);
+  const free = !busy(running, slug); // what the user presses here can start
+  const ended = free && !starting() ? failed : null;
+  if (ended?.error?.startsWith(OTHER_LANGUAGE)) return <Which error={error} onError={setError} />;
+  const wrong = error ?? (ended && (ended.state === "stopped" ? "You stopped it." : failure(ended, !summary)));
   const preview = <Thumb slug={slug} />, other = <Button component="a" variant="default" href="/" onClick={follow}>Use another video</Button>;
   if (wrong !== null && !summary) return (
     <Wizard stage="analysis" detail={detail} title="That did not work" about={wrong} preview={preview} back={other} next={<Button size="md" onClick={start}>Try again</Button>} />
@@ -60,10 +62,14 @@ export function Analysis() {
   return (
     <Wizard stage="analysis" detail={detail} title={found(summary.scenes, summary.takes + summary.left_out).join(" ")} preview={preview}
       about="Your scenes are ready: look through them next. If a name or a word is spelled wrong in the captions, correct it here first."
-      notice={(wrong || detail.problem) && <Notice text={wrong ?? detail.problem!.text} onClose={error ? () => setError(null) : undefined}><Button variant="default" size="xs" disabled={!!running} onClick={start}>Try again</Button></Notice>}
+      notice={(wrong || detail.problem) && (
+        <Notice text={wrong ?? detail.problem!.text} onClose={error ? () => setError(null) : undefined}>
+          <Button variant="default" size="xs" disabled={!free} onClick={start}>Try again</Button>
+        </Notice>
+      )}
       back={<Button component="a" variant="default" href="/" onClick={follow}>New video</Button>}
       next={<Button component="a" size="md" href={stagePath(slug, "scenes")} onClick={follow} rightSection={<IconArrowRight size={18} />}>Next: scenes</Button>}>
-      <Captions slug={slug} onAgain={async () => { await start(); reload(); }} waits={!!running} />
+      <Captions slug={slug} onAgain={async () => { await start(); reload(); }} waits={!free} />
     </Wizard>
   );
 }

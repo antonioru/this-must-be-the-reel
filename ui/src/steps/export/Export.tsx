@@ -76,7 +76,8 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
     });
   };
 
-  const made = data?.exports.find(e => e.size === "4k") ?? null, fresh = made && !made.stale, waits = busy(running), odd = fresh ? doubts(made.captions) : [];
+  const made = data?.exports.find(e => e.size === "4k") ?? null, fresh = made && !made.stale;
+  const waits = busy(running, slug), odd = fresh ? doubts(made.captions) : [];
   const wrong = !on && ["failed", "interrupted"].includes(job.state) && !(made && Date.parse(made.made_at) > Date.parse(job.ended!)) ? failure(job) : null;
   const { step, share } = where(job), of = (code: string) => data?.open.filter(o => o.code === code).length ?? 0, stops = of("refused"), lost = of("left_out"), paste = toPaste(data?.credits ?? []), whose = unknown(data?.credits ?? []);
   const look = <Anchor href={stagePath(slug, "creative")} onClick={follow}>Look at {stops + lost === 1 ? "it" : "them"}</Anchor>;

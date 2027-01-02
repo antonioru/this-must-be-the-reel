@@ -220,7 +220,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
         <Button variant="light" onClick={() => setDialog("smooth")} leftSection={<IconWaveSine size={18} />}>Smoothness</Button>
       </Viewer>}>
       {!detail.single && <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />}
-      <LeftOut all={unheard(remarksIn(script), S, edit)} waits={again ? null : busy(running)} onBack={restore} />
+      <LeftOut all={unheard(remarksIn(script), S, edit)} waits={again ? null : busy(running, slug)} onBack={restore} />
       <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
         {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>
           {from > 0 && to > from && <Button className="cut" variant="subtle" color="gray" size="compact-sm" onClick={() => watch(from - 1.8, from + 1.8)} leftSection={<IconPlayerPlayFilled size={12} />}>Watch this cut</Button>}

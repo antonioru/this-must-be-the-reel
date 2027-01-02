@@ -374,6 +374,9 @@ def test_video_unseen() -> None:
 def test_start() -> None:
     """What the page's own buttons begin, Claude can too, when the user asks for it here."""
     with desk() as (_, _, call), Tab(call, stage="scenes") as tab:
+        os.environ["STAND"] = "long"
+        call(f"{API}/jobs/check", "POST")  # the page's own, for its preview: nobody waits for it
+        os.environ["STAND"] = "ok"
         assert "has begun" in tell(call, "wish", {"do": "start", "job": "export"}) and (
             tab.told[-1]["do"],
             tab.told[-1]["stage"],

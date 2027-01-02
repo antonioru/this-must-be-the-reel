@@ -41,7 +41,7 @@ function Open({ slug, stage }: { slug: string; stage: Stage | null }) {
       setError((e as ApiError).message);
     }
   }, [slug]);
-  useEffect(() => { reload(); }, [reload, running?.started]); // a job's start and its end move the steps
+  useEffect(() => { reload(); }, [reload, running?.kind, running?.started]); // a job's start and its end move the steps
   const at = detail && (stage && opens(detail, stage) ? stage : firstStage(detail));
   useEffect(() => { if (at && at !== stage) go(stagePath(slug, at), { replace: true }); }, [slug, stage, at]);
   if (!detail || !at) return <Opening stage={stage ?? "analysis"} error={error} onAgain={reload} />;

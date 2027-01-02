@@ -85,7 +85,7 @@ export function Creative() {
     </Wizard>
   );
   if (!data || !job) return <Opening stage="creative" detail={detail} back={back} error={error} onAgain={() => { setError(null); read(); }} />;
-  const { film, c } = data, waits = busy(running?.kind === "check" ? null : running);
+  const { film, c } = data, waits = busy(running, slug);
   // "Claude stopped": of a version that started a Claude of its own, on an account that need not be the user's
   const wrong = ["failed", "interrupted"].includes(job.state) && !job.error?.startsWith("Claude stopped:") ? failure(job) : null;
   if (!opened && !c.report && !c.overlays.length && !c.effects.length) return (
@@ -189,6 +189,7 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
     }).catch((e: ApiError) => setError(e.message));
   }, [ended, slug]);
   useEffect(() => { // once for each edit of these scenes: one that failed is not tried for ever
+    if (running && !drawing) checked.current = null; // the check made room for that one, and comes after it
     if (!need || running || saving || checked.current === rev || ended !== looked.current) return;
     checked.current = rev;
     api.start(slug, "check").then(refresh, (e: ApiError) => { if (e.code === "busy") checked.current = null; else setError(e.message); });
