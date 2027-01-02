@@ -155,8 +155,13 @@ const Finished = ({ onFail, onPlay }: { onFail: (text: string | null) => void, o
   const whose = unknown(data?.credits ?? [])
   const look = <Anchor href={stagePath(slug, 'creative')} onClick={follow}>{stops + lost === 1 ? 'Look at it' : 'Look at them'}</Anchor>
   const file = made && at(slug, `exports/${encodeURIComponent(made.file)}`, made.made_at)
+  const title = fresh ? 'Your video is ready' : 'The video'
+  const offer = made
+    ? 'You changed something since the last one. Export it again to have it in the video.'
+    : 'The finished video in 4K, ready to post.'
+  const again = made ? 'Export again' : 'Export video'
   return (
-    <Make sign={fresh && !on ? IconCheck : IconMovie} title={on ? 'Making your video' : fresh ? 'Your video is ready' : 'The video'}>
+    <Make sign={fresh && !on ? IconCheck : IconMovie} title={on ? 'Making your video' : title}>
       {on
         ? (
             <>
@@ -177,7 +182,7 @@ const Finished = ({ onFail, onPlay }: { onFail: (text: string | null) => void, o
           )
         : (
             <>
-              <Text c="dimmed">{fresh ? 'In 4K, ready to post.' : made ? 'You changed something since the last one. Export it again to have it in the video.' : 'The finished video in 4K, ready to post.'}</Text>
+              <Text c="dimmed">{fresh ? 'In 4K, ready to post.' : offer}</Text>
               {wrong && <Text c="red.9" role="alert">{wrong}</Text>}
               {stops > 0 && (
                 <Text c="red.9">
@@ -206,7 +211,11 @@ const Finished = ({ onFail, onPlay }: { onFail: (text: string | null) => void, o
                       </Button>
                     </Group>
                   )
-                : <Button size="md" disabled={!data || !!waits || starting} onClick={start}>{starting ? 'Starting…' : made ? 'Export again' : 'Export video'}</Button>}
+                : (
+                    <Button size="md" disabled={!data || !!waits || starting} onClick={start}>
+                      {starting ? 'Starting…' : again}
+                    </Button>
+                  )}
               {waits && !fresh && <Text c="dimmed">{waits}</Text>}
             </>
           )}
@@ -284,6 +293,27 @@ const Cover = ({ onFail }: { onFail: (text: string | null) => void }) => {
   const made = c?.made_at ?? null
   const auto = () => act(heard ? 'Claude is on it…' : 'Making it…', () => api.autoCover(slug))
   const cover = made && at(slug, 'cover/cover.jpg', made)
+
+  /** What there is to do with it. */
+  const main = () => {
+    if (busy) return <Button disabled leftSection={<Loader size="xs" color="gray.6" />}>{busy}</Button>
+    if (!made) return <Button size="md" disabled={!c} onClick={auto}>Generate cover</Button>
+    if (text !== c!.cover.headline) return (
+      <Button onClick={() => act('Drawing it…', () => api.saveCover(slug, { ...c!.cover, headline: text }))}>Change the words</Button>
+    )
+    return (
+      <Keep
+        href={cover!}
+        name="cover.jpg"
+        what="picture"
+        onReveal={() => {
+          onFail(null)
+          api.revealCover(slug).catch(e => onFail(e.message))
+        }}
+      />
+    )
+  }
+
   return (
     <Make sign={made ? IconCheck : IconPhoto} title={made ? 'Your cover' : 'The cover'}>
       {cover
@@ -301,23 +331,7 @@ const Cover = ({ onFail }: { onFail: (text: string | null) => void }) => {
         />
       )}
       <Group gap="xs">
-        {busy
-          ? <Button disabled leftSection={<Loader size="xs" color="gray.6" />}>{busy}</Button>
-          : !made
-              ? <Button size="md" disabled={!c} onClick={auto}>Generate cover</Button>
-              : text !== c!.cover.headline
-                ? <Button onClick={() => act('Drawing it…', () => api.saveCover(slug, { ...c!.cover, headline: text }))}>Change the words</Button>
-                : (
-                    <Keep
-                      href={cover!}
-                      name="cover.jpg"
-                      what="picture"
-                      onReveal={() => {
-                        onFail(null)
-                        api.revealCover(slug).catch(e => onFail(e.message))
-                      }}
-                    />
-                  )}
+        {main()}
         {made && !busy && <Button variant="light" onClick={auto}>Try another</Button>}
       </Group>
       {c?.plain && !busy && <Write why="This is a plain one, and Claude makes better ones." say="Make a cover for my video" />}
