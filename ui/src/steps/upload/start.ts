@@ -1,6 +1,6 @@
 // What the Upload step says and reads, without React.
 import { firstStage } from "../../route";
-import type { Card } from "../../types";
+import type { Card, Script } from "../../types";
 
 const NEXT = { analysis: "Ready to analyze", scenes: "Next: scenes", creative: "Next: creative", export: "Next: export" };
 /** Where a video stands, in its card. */
@@ -19,8 +19,15 @@ export const isScript = (name: string) => /\.(md|markdown|txt|srt|vtt)$/i.test(n
 export function decode(data: ArrayBuffer): string {
   try { return new TextDecoder("utf-8", { fatal: true }).decode(data); } catch { return new TextDecoder("windows-1252").decode(data); }
 }
-/** A script that the analysis wrote, without its remarks. */
-export const plain = (script: string): string => `${script.replace(/<!--.*?-->/gs, "").trim()}\n`;
+/** What is said, for the user to read: a script that the analysis wrote has a comment at its head, which goes. */
+export const plain = ({ text, source }: Script): string =>
+  (source === "generated" ? `${text.replace(/<!--.*?-->/gs, "").trim()}\n` : text);
+/** A sentence that the analysis left out of the script it wrote: in its place, in brackets
+ *  (engine/analysis/write_script.py). `at`: in the uploaded video. */
+export type Remark = { note: string; at: string; text: string };
+export const remarksIn = (script: string): Remark[] =>
+  [...script.matchAll(/\[Left out at (\d+:\d\d): ([^\]]*)\]/g)].map(([note, at, text]) => ({ note, at, text }));
+export const putBack = (script: string, { note, text }: Remark): string => script.replace(note, () => text);
 /** A word (or a few) written another way, wherever it stands by itself and does not read so already: "700 dollars" needs no more dollars. */
 export const respelled = (text: string, wrong: string, right: string): string => {
   const any = (right.includes(wrong) ? [right, wrong] : [wrong]).map(x => x.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|");

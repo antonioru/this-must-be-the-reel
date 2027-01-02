@@ -5,7 +5,7 @@ import { api, ApiError, at } from "../../api";
 import { coming, failure, found, next, OTHER_LANGUAGE, prepares, STEPS, stepsOf, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, go, stagePath } from "../../route";
-import { about, decode, isScript, left, noFrame, plain, stands } from "./start";
+import { about, decode, isScript, left, noFrame, plain, remarksIn, stands } from "./start";
 import type { Card as Mine, Job, Kind, NewProject, Projects, RecordingCheck } from "../../types";
 import { Choose } from "../../components/Choose";
 import { Fold } from "../../components/Fold";
@@ -253,12 +253,17 @@ function Which({ error, onError }: { error: string | null; onError: (text: strin
 /** The captions are written as the script has them: a misheard name is mended here, and the scenes are cut again by it. */
 function Captions({ slug, onAgain, waits }: { slug: string; onAgain: () => Promise<void>; waits: boolean }) {
   const [text, setText] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [was, setWas] = useState("");
-  useEffect(() => { api.script(slug).then(s => { const t = s.source === "generated" ? plain(s.text) : s.text; setText(t); setWas(t); }, e => setError(e.message)); }, [slug]);
+  useEffect(() => {
+    api.script(slug).then(plain).then(t => { setText(t); setWas(t); }, e => setError(e.message));
+  }, [slug]);
   const save = async () => { try { await api.saveScript(slug, text!); await onAgain(); } catch (e) { setError((e as ApiError).message); } };
   return (
     <Fold title="Is a word in the captions wrong?">
       <Stack gap="sm" align="start">
-        <Text c="dimmed">This is what is said in your video. Correct a name or a word, and the captions follow.</Text>
+        <Text c="dimmed">
+          {`This is what is said in your video${remarksIn(was).length ? ", and in brackets what I left out of it" : ""}. `
+            + "Correct a name or a word, and the captions follow."}
+        </Text>
         <Textarea w="100%" rows={10} value={text ?? ""} disabled={text === null} aria-label="What is said" onChange={e => setText(e.target.value)} error={error} />
         <Button disabled={waits || text === null || text === was || !text.trim()} onClick={save}>Save and analyze again</Button>
       </Stack>

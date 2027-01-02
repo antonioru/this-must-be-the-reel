@@ -41,12 +41,16 @@ look, [contracts.md](contracts.md) the files, the commands and the routes.
   than all the rest. Both say how far they are.
 - *Your videos*, below: each opens where it was left. In every step a link right under the video leads back to them. On a phone and in a low window the
   wordmark alone does.
-- Gone back to later, it says how many scenes came from how many takes, and has the one thing to correct here: a word in the captions.
+- Gone back to later, it says how many scenes came from how many takes, and has the one thing to correct here: a word in the captions. In that
+  text, what the analysis left out stands in brackets.
 
 ### 2. Scenes: `/p/<reel>/scenes`
 
 The scenes in their order, beside the video, which stays while they move (in one hand: under it). At the bottom a bar with Undo and Next.
 
+- **I left out 3 sentences that sounded like remarks**, a fold above the scenes: where nobody gave a script, the analysis may take for one what was
+  meant. Each stands there with its time in the uploaded video and **Put it back**, which works the scenes out again, in seconds, and plays it where
+  it is now. With nothing left out there is no fold.
 - **Watch this cut**, between two scenes, plays the passage from one to the next.
 - **A scene** opens to its first and last picture, each with Earlier and Later (a quarter of a second); to its takes, each of which can be
   watched and used instead; to its speed; and to leaving it out.
@@ -89,6 +93,7 @@ The scenes in their order, beside the video, which stays while they move (in one
 |---|---|
 | something else is running | the button waits, with what for; one thing at a time runs on the computer |
 | it failed, or was cut off | the sentence from the table below, and Try again; what was there before stays |
+| a sentence that is put back fits no scene | it says so, and that Claude in the chat can make the scene next to it longer |
 | a step cannot be opened | the sentence from the table below stays, with Try again |
 | the recording was moved | the steps stay open, with where it was |
 | one edit alone (`reel-ui --edit`) | Scenes and Export only, and no word of Claude |

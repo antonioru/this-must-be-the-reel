@@ -5,15 +5,17 @@ import { flushSync } from "react-dom";
 import { api, ApiError, at } from "../../api";
 import { useHands } from "../../claude";
 import { Queue } from "../../saving";
+import { said } from "../creative/doc";
 import { length, reelAt } from "../../preview/player";
-import { failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
+import { busy, failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { go, setGuard, stagePath } from "../../route";
 import { ColorDialog, SmoothDialog } from "./Dialogs";
 import { apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, snapshot, soundBody, speedOf, takesOf, type Edit, type Film, type Part } from "./edit";
-import { noFrame, plain, respelled } from "../upload/start";
+import { noFrame, plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
+import { Fold } from "../../components/Fold";
 import { minutes } from "../../components/format";
 import { useKeys } from "../../components/keys";
 import { Slider } from "../../components/Slider";
@@ -22,10 +24,23 @@ import { Notice, Opening, Wizard } from "../../components/Wizard";
 
 /** Step 2: which take of each scene plays, where it is cut, how fast it is, the colour and the smoothness. */
 export function Scenes() {
-  const { slug, detail } = useReel(), [film, setFilm] = useState<Film | null>(null), [error, setError] = useState<string | null>(null);
-  const open = useCallback(() => { setError(null); load(slug).then(setFilm, e => setError(e.message)); }, [slug]);
-  useEffect(open, [open]);
-  return film ? <Editor first={film} /> : <Opening stage="scenes" detail={detail} error={error} onAgain={open}>Opening your scenes…</Opening>;
+  const { slug, detail } = useReel(), [film, setFilm] = useState<[Film, string] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const open = useCallback(async () => {
+    setError(null);
+    try {
+      // left while they were worked out again, and opened before that is done: the first step says how far it is, and
+      // leads back here
+      const { jobs } = await api.jobs(slug);
+      if (jobs.analyze.state === "running") return go(stagePath(slug, "analysis"), { replace: true });
+      setFilm(await Promise.all([load(slug), api.script(slug).then(plain)]));
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  }, [slug]);
+  useEffect(() => { open(); }, [open]);
+  if (film) return <Editor first={film[0]} written={film[1]} />;
+  return <Opening stage="scenes" detail={detail} error={error} onAgain={open}>Opening your scenes…</Opening>;
 }
 
 const PARTS: Part[] = ["shots", "cut", "color", "sound"];
@@ -35,10 +50,12 @@ function spans(S: Takes, e: Edit): { scene: Scene; from: number; to: number }[] 
   return S.scenes.map(scene => ({ scene, from: t, to: (t += length(clipsOf(S, scene, e))) }));
 }
 
-function Editor({ first }: { first: Film }) {
-  const { slug, detail, reload } = useReel(), { refresh, job } = useJobsNow();
+function Editor({ first, written }: { first: Film; written: string }) {
+  const { slug, detail, reload } = useReel(), { refresh, job, running } = useJobsNow();
+  const [script, setScript] = useState(written); // the one that these scenes are made by
+  const [again, setAgain] = useState<string | null>(null); // what is changed while they are worked out again
   const [S, setS] = useState(first.S), [edit, setEdit] = useState(first.edit), [steps, setSteps] = useState(0);
-  const [saving, setSaving] = useState<boolean | null>(false), [again, setAgain] = useState(false), [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<boolean | null>(false), [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null), [now, setNow] = useState<Now | null>(null);
   const [dialog, setDialog] = useState<"color" | "smooth" | null>(null), [graded, setGraded] = useState(true);
   const viewer = useRef<Handle>(null!), latest = useRef({ S, edit, saved: snapshot(first.edit) }); // latest: for what runs later than it was drawn
@@ -75,7 +92,7 @@ function Editor({ first }: { first: Film }) {
   queue.current ??= new Queue(() => sender.current(), 200);
   const put = (next: Edit) => { setEdit(latest.current.edit = next); setSaving(true); setError(null); queue.current.put(); };
   const undo = () => {
-    const was = history.current.pop();
+    const was = !again && history.current.pop();
     if (!was) return;
     tag.current = null;
     setSteps(history.current.length);
@@ -93,34 +110,49 @@ function Editor({ first }: { first: Film }) {
     put(next);
   };
   const make = async (list: SceneChange[]): Promise<string | null> => {
+    if (again) return `${again} Ask again in a moment.`;
     refused.current = null;
     change(list);
     await queue.current.flush();
     const words = list.filter(c => c.do === "word").filter(c => !c.own); // the script's: a caption of the user's own is saved with the shots
-    return refused.current ?? (words.length ? respell(words) : null);
+    if (refused.current || !words.length) return refused.current;
+    return rewrite("Correcting the captions…", text => words.reduce((t, w) => respelled(t, w.wrong, w.right), text));
   };
-  /** Corrects words in the script, as on the first page, and stays until the scenes are worked out again by it. */
-  const respell = async (words: { wrong: string; right: string }[]): Promise<string | null> => {
-    setAgain(true);
+  /** Changes the script, as on the first page, and stays until the scenes are worked out again by it. `says`: what it
+   *  is at. */
+  const rewrite = async (says: string, change: (script: string) => string): Promise<string | null> => {
+    setAgain(says);
     try {
-      const { text, source } = await api.script(slug), was = source === "generated" ? plain(text) : text;
-      const now = words.reduce((t, w) => respelled(t, w.wrong, w.right), was);
-      if (now === was && !over((await api.jobs(slug)).jobs.analyze)) return "That word is not in what is said."; // else it is right already, and the scenes are not
+      if (!(await queue.current.flush())) return refused.current;
+      const was = await api.script(slug).then(plain), now = change(was);
+      // when the last analysis did not get to its end, it can be right already, and the scenes are not
+      if (now === script && !over((await api.jobs(slug)).jobs.analyze)) return "That word is not in what is said.";
       await api.saveScript(slug, now);
-      let job = await api.start(slug, "analyze");
+      let job = await api.start(slug, "analyze").catch(async e => {
+        await api.saveScript(slug, was); // it stays the one that the scenes are made by
+        throw e;
+      });
       for (refresh(); job.state === "running"; job = (await api.jobs(slug)).jobs.analyze) await new Promise(r => setTimeout(r, 700));
+      refresh();
       if (job.error?.startsWith(NO_MODELS)) { go(stagePath(slug, "analysis")); return null; } // a tool is missing: the first step fetches it, and comes back by itself
       const film = await load(slug);
       latest.current = { ...film, saved: snapshot(film.edit) };
-      setS(film.S);
-      setEdit(film.edit);
+      flushSync(() => { // what plays next is of these
+        setS(film.S);
+        setEdit(film.edit);
+      });
       history.current = []; // the takes may be numbered anew
       setSteps(0);
-      return job.state === "done" ? null : failure(job) || "It was stopped.";
+      if (job.state !== "done") {
+        await api.saveScript(slug, was);
+        return failure(job) || "It was stopped.";
+      }
+      setScript(now);
+      return null;
     } catch (e) {
       return (e as ApiError).message;
     } finally {
-      setAgain(false);
+      setAgain(null);
     }
   };
 
@@ -146,7 +178,8 @@ function Editor({ first }: { first: Film }) {
   // ---------- the page ----------
 
   const list = useMemo(() => editList(S, { picks: edit.picks, speeds: edit.speeds }), [S, edit.picks, edit.speeds]), all = spans(S, edit);
-  const watch = (from: number, to: number) => viewer.current.play(Math.max(0, from), to);
+  // no viewer: the step was left meanwhile
+  const watch = (from: number, to: number) => viewer.current?.play(Math.max(0, from), to);
   const hear = (id: string) => { const s = spans(latest.current.S, latest.current.edit).find(x => x.scene.id === id); if (s) watch(s.from, s.to - 0.05); }; // one scene, and not into the next
   /** Makes the changes, and plays the spot of the first as it is now. */
   const makeAndSee = async (list: SceneChange[]): Promise<string | null> => {
@@ -161,6 +194,19 @@ function Editor({ first }: { first: Film }) {
     }
     return null;
   };
+  /** A sentence that was left out goes back into the script, and plays where it is now. */
+  const restore = async (x: Remark) => {
+    setError(null);
+    const wrong = await rewrite("Putting it back…", text => putBack(text, x)), { S, edit } = latest.current;
+    if (wrong) return setError(wrong);
+    setOpen(null); // by its number it can be another scene now, and the list goes along with what plays
+    const lines = spans(S, edit).filter(s => s.to > s.from).map(({ scene, from, to }) => (
+      { scene: scene.id, start: from, end: to, text: chosen(scene, edit).words.map(w => w.text).join(" ") }));
+    const [there] = said(lines, x.text);
+    if (there) return watch(there.at - 1.5, lines[there.line].end - 0.05);
+    setError(`I could not fit “${x.text}” into a scene. `
+      + "Tell Claude in the chat that you want it, and it makes the scene next to it longer.");
+  };
   const step = (s: Scene, side: "start" | "end", by: number) => { const c = nudge(s, latest.current.edit, side, by, S.source.duration_s); if (c) makeAndSee([c]); };
   useEffect(() => { // the list goes along, but not away from a card that is being worked on
     if (now?.playing && !open) document.getElementById(now.scene)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -172,18 +218,23 @@ function Editor({ first }: { first: Film }) {
   useHands({ stage: "scenes", ready: () => queue.current.flush(), make: c => makeAndSee(c as SceneChange[]),
     about: () => { const w = viewer.current.now(); return { ...(w && { at: w.source }), ...(open && { scene: open }) }; } });
 
+  const share = job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : "";
   return (
-    <Wizard stage="scenes" detail={detail} busy={again} title={<>Your scenes <small>{minutes(length(list))}</small></>}
+    <Wizard stage="scenes" detail={detail} busy={!!again}
+      title={<>Your scenes <small>{minutes(length(list))}</small></>}
       about="Watch the video, and open a scene to use another take, to start or end it elsewhere, to change its speed, or to leave it out."
-      status={again ? `Correcting the captions…${job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : ""}` : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
+      status={again ? again + share : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
       notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
-      back={<Button variant="default" disabled={!steps} onClick={undo} leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
-      next={<Button size="md" disabled={again} onClick={next} rightSection={<IconArrowRight size={18} />}>Next: {detail.single ? "export" : "creative"}</Button>}
+      back={<Button variant="default" disabled={!steps || !!again} onClick={undo}
+        leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
+      next={<Button size="md" disabled={!!again} onClick={next} rightSection={<IconArrowRight size={18} />}>
+        Next: {detail.single ? "export" : "creative"}</Button>}
       preview={<Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} graded={graded} onNow={setNow} onFail={setError}>
         <Button variant="light" onClick={() => setDialog("color")} leftSection={<IconPalette size={18} />}>Color</Button>
         <Button variant="light" onClick={() => setDialog("smooth")} leftSection={<IconWaveSine size={18} />}>Smoothness</Button>
       </Viewer>}>
       {!detail.single && <Hint like={open ? ["this scene ends too early", "zoom in a bit here"] : ["remove the long silences", "this cut feels abrupt"]} />}
+      <LeftOut all={remarksIn(script)} waits={again ? null : busy(running)} onBack={restore} />
       <Accordion className="scenes" value={open} onChange={id => { setOpen(id); const s = all.find(x => x.scene.id === id); if (s && s.to > s.from) viewer.current.show(s.from); }}>
         {all.map(({ scene, from, to }, i) => <Fragment key={scene.id}>
           {from > 0 && to > from && <Button className="cut" variant="subtle" color="gray" size="compact-sm" onClick={() => watch(from - 1.8, from + 1.8)} leftSection={<IconPlayerPlayFilled size={12} />}>Watch this cut</Button>}
@@ -197,6 +248,27 @@ function Editor({ first }: { first: Film }) {
         onChange={(values, step) => { setGraded(true); change([{ do: "color", values: values as Record<string, number> }], step); }} onClose={() => { setDialog(null); setGraded(true); }} />
       <SmoothDialog opened={dialog === "smooth"} {...play} value={edit.shots.smoothness} onChange={(values, step) => change([{ do: "smoothness", values: values as Record<string, number> }], step)} onClose={() => setDialog(null)} />
     </Wizard>
+  );
+}
+
+/** What the script leaves out, as it sounded like a remark. `waits`: why none can be put back now. */
+function LeftOut({ all, waits, onBack }: { all: Remark[]; waits: string | null; onBack: (x: Remark) => void }) {
+  if (!all.length) return null;
+  const what = all.length === 1 ? "one sentence that sounded like a remark"
+    : `${all.length} sentences that sounded like remarks`;
+  return (
+    <Fold title={`I left out ${what}`}>
+      <Stack gap="sm">
+        {all.map(x => (
+          <Group key={x.note} justify="space-between" wrap="nowrap">
+            <span>“{x.text}” <Text span size="sm" c="dimmed">at&nbsp;{x.at}</Text></span>
+            <Button variant="light" size="xs" flex="none" disabled={!!waits} aria-label={`Put it back: ${x.text}`}
+              onClick={() => onBack(x)}>Put it back</Button>
+          </Group>
+        ))}
+        <Text size="sm" c="dimmed">{waits ?? "The times are those of the video that you uploaded."}</Text>
+      </Stack>
+    </Fold>
   );
 }
 
