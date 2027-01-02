@@ -445,7 +445,7 @@ against them.
 
 The pauses are shortened for you. To leave out anything else (a sentence, an aside, a pause you find too long), add its
 stretch of the recording to `cuts` in `output/edit/shots.json`. The page's Scenes step writes that file, or you do, or an AI agent.
-Another take never changes it, and a new analysis only its `edges` (below).
+Another take never changes it, and a new analysis only its `edges` (above).
 
 ```json
 {
@@ -466,8 +466,7 @@ Another take never changes it, and a new analysis only its `edges` (below).
 Three more fields of the same file say more of what is planned, or less:
 
 - `edges`: from where to where a take plays, `{"start": 12.1, "end": 18.4}`, to make a scene longer or shorter at its ends. An edge is
-  about the take whose planned time it shares, and goes when a new analysis has another take play a part of it. `words` are what is
-  said in the time that it adds; the page fills them in.
+  about the take whose planned time it shares. `words` are what is said in the time that it adds; the page fills them in.
 - `keeps`: stretches that play although the plan leaves them out: part of a pause inside a take.
 - `smoothness`: `{"closeups": 1, "zooms": 1, "pauses": 0}`, how calm the whole reel is: how much closer the closer shots come (0: all of a
   take as wide as its widest), how far the slow zooms go (0: none), and the seconds that each shortened pause keeps more, or less.

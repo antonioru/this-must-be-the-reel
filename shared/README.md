@@ -112,7 +112,7 @@ its `start` and `end`, that the reel leaves out. `Shots.shots` is a list of shot
 `scenes.json`; each shows from its `start` to its `end` in place of what is planned there. `Shots.edges` says from where to where a
 take plays, `Shots.keeps` which parts of its shortened pauses play after all, `Shots.smoothness` how calm the whole reel is, and
 `Shots.spelled` how captions read that were heard wrong and that the script has no word for (`respelled`). The page
-writes them; another take never changes them, and a new analysis takes out only an edge that reaches into a take which did not play before. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
+writes them; another take never changes them, and a new analysis only the edges. `with_own_shots(cut, reel.shots)` applies all of it to a cut, or to every take of a `Scenes`, its `clips` and `words` too: read
 either through it to get what the reel plays. The rules, with examples, are in the engine README:
 [cuts](../engine/README.md#your-own-cuts), [shots](../engine/README.md#your-own-shots),
 [captions](../engine/README.md#captions).

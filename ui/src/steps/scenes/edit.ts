@@ -51,7 +51,7 @@ const EPS = 1e-3, touch = (a: Stretch, b: Stretch) => a.start < b.end - EPS && b
 /** The stretches without the time from a to b. */
 const without = <T extends Stretch>(list: T[], a: number, b: number): T[] =>
   b <= a ? list : list.flatMap(c => [{ ...c, end: Math.min(c.end, a) }, { ...c, start: Math.max(c.start, b) }]).filter(c => c.end - c.start > EPS);
-/** The edge that says from where to where a take plays, or -1 (_whose in shared/user_changes.py: it shares half of the shorter of the two, or more). */
+/** The edge that says from where to where a take plays, or -1 (take_of in shared/user_changes.py: it shares half of the shorter of the two, or more). */
 const edgeOf = (e: Edit, t: SceneTake) =>
   e.shots.edges.findIndex(x => Math.min(t.end, x.end) - Math.max(t.start, x.start) >= Math.min(x.end - x.start, t.end - t.start) / 2);
 const levelOf = (zoom: number): PlannedShot["level"] => (zoom < 1.15 ? "medium" : zoom < 1.45 ? "close" : zoom < 1.8 ? "tight" : "ecu");
