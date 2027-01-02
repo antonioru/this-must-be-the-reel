@@ -86,6 +86,9 @@ test("what the server made of it is not taken back, and what was before it only 
   expect(drawn()).toEqual([11, 1, "Saved", null]);
   e.restart(20, [5]);
   e.change(21, "speed");
+  for (const x of [22, 23]) e.change(x, "tint"); // another slider
+  expect(drawn()).toEqual([23, 3, "Saving…", null]);
+  e.undo();
   expect(drawn()).toEqual([21, 2, "Saving…", null]);
   e.undo();
   expect(drawn()).toEqual([20, 1, "Saving…", null]);

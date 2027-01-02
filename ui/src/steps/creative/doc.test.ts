@@ -146,6 +146,10 @@ test("what Claude changes", () => {
   expect(wide.effects.length).toBe(d.effects.length - 1); // its bell went with it
   expect(made(wide, check, [{ do: "remove", key: ferry.sounds[0].key }]).effects.length).toBe(wide.effects.length); // which Claude says too
   expect(at(made(wide, check, [{ do: "back", key: key("overlays/ferry.png") }]), "overlays/ferry.png").state).toBe("kept");
+  // its sound alone: the picture stays as it is
+  const quiet = at(made(d, check, [{ do: "remove", key: ferry.sounds[0].key }]), "overlays/ferry.png");
+  expect([quiet.state, quiet.gone.size]).toEqual([ferry.state, 1]);
+  expect(at(made(d, check, [{ do: "keep", key: key("overlays/ferry.png") }]), "overlays/ferry.png").state).toBe("kept");
   const more = made(d, check, [{ do: "add", entry: hello("keep the time") }]), names = more.overlays.map(o => nameOf(o.entry));
   expect(names.indexOf("Hello") + 1).toBe(names.indexOf("overlays/ferry.png")); // drawn in the reel's order: before what comes later
   expect(made(d, check, [{ do: "keep", key: "none" }])).toBe(d);
