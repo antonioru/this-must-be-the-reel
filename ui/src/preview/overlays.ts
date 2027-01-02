@@ -21,9 +21,8 @@ export const poseAt = (s: Shown, all: Shown[], t: number): Pose | null => {
   const o = s.entry
   const i = track.findLastIndex(p => p[0] <= t + 1e-3)
   if (t < start - 1e-6 || t >= end - 1e-6 || !track.length) return null
-  const place = track[Math.max(0, i)]
-  const [t0, , , , , down] = place
-  let [, x, y, w, h] = place
+  const [t0, x0, y0, w0, h0, down] = track[Math.max(0, i)]
+  let [x, y, w, h] = [x0, y0, w0, h0]
   const next = track[i + 1]
   if (i >= 0 && next && next[0] - t0 < 0.15) { // it moves with something: a place every 0.1 s
     const k = (t - t0) / (next[0] - t0)
