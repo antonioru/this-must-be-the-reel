@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 from collections.abc import Sequence
 from itertools import accumulate
@@ -367,7 +368,8 @@ def brief(reel: Reel, library: Path) -> None:
             ),
             "",
             "```",
-            script.read_text().strip(),
+            # what the analysis left out (write_script.py) is no direction of the author's
+            re.sub(r"\[Left out at [^\]]*\]\s*", "", script.read_text()).strip(),
             "```",
             "",
         ]

@@ -173,10 +173,29 @@ def passages(md: str) -> list[str]:
 
 def test_make() -> None:
     md = write_script.make(TAKES, 1.5)
-    assert md.startswith(write_script.HEAD + "\n") and passages(md) == [CAT, BREAD, SONG], md
-    assert (
-        '<!-- Left out: 14.0 s "Okay, one more time." -->' in md and md.count("Left out") == 1
-    ), md
+    remark = "[Left out at 0:14: Okay, one more time.]"
+    assert md == "\n\n".join([write_script.HEAD, CAT, remark, BREAD, SONG]) + "\n", md
+    assert passages(md) == [CAT, BREAD, SONG]
+
+
+def test_make_left_out() -> None:
+    """A line of the script that reads as a remark: it stands where it was first said in full, once
+    however often that was, and is in the script without its brackets.
+    """
+    line, okay = "So [much] for the cat.", "Okay."
+    said = [(CAT, 0), ("So [much] for", 52), (CAT, 55), (line, 69.7), (okay, 73), (BREAD, 80)]
+    md = write_script.make(spoken(*said, (line, 90), (okay, 93), (BREAD, 95)), 1.5)
+    shown = "So (much) for the cat."
+    out = [f"[Left out at 1:10: {shown}]", "[Left out at 1:13: Okay.]"]
+    assert md == "\n\n".join([write_script.HEAD, CAT, *out, BREAD]) + "\n", md
+    assert passages(md) == [CAT, BREAD]
+    assert passages(md.replace(out[0], shown)) == [CAT, shown, BREAD]
+    # one line for the app, as "no wait" is in both, but not the same sentence
+    a, b = "We open at six no wait at seven.", "They eat fish no wait they love it."
+    md = write_script.make(
+        spoken((a, 0), (BREAD, 10), ("no wait", 20), (BREAD, 25), (b, 35), (BREAD, 45)), 1.5
+    )
+    assert f": {a}]" in md and f": {b}]" in md and md.count("Left out") == 2, md
 
 
 def test_make_pieces() -> None:
@@ -204,8 +223,8 @@ def test_make_pieces() -> None:
     )
     assert passages(md) == [CAT, f"{BREAD} Come and see us."], md
     assert (
-        '30.0 s "No, not good."' in md
-        and '''"Let's do it again."''' in md
+        "[Left out at 0:30: No, not good.]" in md
+        and "Let's do it again.]" in md
         and md.count("Left out") == 2
     ), md
 
@@ -218,8 +237,9 @@ def test_make_once() -> None:
     md = write_script.make(
         spoken((CAT, 0), ("Okay.", 10), (BREAD, 15), (alike, 25), ("And then we ate.", 35)), 1.5
     )
-    assert passages(md) == [CAT, BREAD, alike, "And then we ate."] and '10.0 s "Okay."' in md, md
-    for few in ([], spoken(("One two three four", 0))):
+    assert passages(md) == [CAT, BREAD, alike, "And then we ate."] and "0:10: Okay.]" in md, md
+    remarks = spoken(("Okay.", 0), ("One more time.", 10), ("That was good.", 20))
+    for few in ([], spoken(("One two three four", 0)), remarks):
         with pytest.raises(ValueError) as e:
             write_script.make(few, 1.5)
         assert str(e.value) == write_script.NO_SPEECH

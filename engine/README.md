@@ -238,12 +238,12 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
 3. Each line is taken from the last attempt that says it in full, with the lines that follow it there: a paragraph.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
-   that mostly repeats itself, or beside lines that two other attempts say without them. Each is listed at the end of the file,
-   in a comment with its time.
+   that mostly repeats itself, or beside lines that two other attempts say without them. Each stands in its place in the file as a
+   direction, once however often it was said: `[Left out at 0:56: That was the easy part.]`.
 
-Correct it before you trust the captions: they are the script's words. Names and punctuation are as heard, and there are no
-[directions]. To use your correction, give the file with `--script`. How good it comes out is under
-[Accuracy](#without-a-script).
+Correct it before you trust the captions: they are the script's words. Names and punctuation are as heard. Its only [directions] are
+the sentences that were left out: take away `[Left out at 0:56:` and the `]`, and the sentence is in the reel. To use your
+correction, give the file with `--script`. How good it comes out is under [Accuracy](#without-a-script).
 
 ## Languages
 
@@ -1154,7 +1154,7 @@ transcription. The figures of the three reference reels were measured the same w
 - **ASR mishears names**: "Entrophic" for Anthropic, "Chloe" for Claude. Asides in another language
   come out as English-looking nonsense. They are still kept out of takes, but their text is wrong.
 - **A script made from the recording can lose or invent a line.** In a recording that mostly repeats itself, a passage of up to 15 words
-  said once, by itself, reads as a remark and is left out (and listed). Two sentences a pause apart that share 70% of their
+  said once, by itself, reads as a remark and is left out (and stands there in brackets). Two sentences a pause apart that share 70% of their
   words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages).
 - **The captions trust the script.** A word said a little differently from the script is captioned
   as the script writes it, but for the few cases in [Captions](#captions), and a typo in the script is a

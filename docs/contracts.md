@@ -84,6 +84,9 @@ folder that is in use.
 
 - **Not confirmed** means `script is None`: the analysis writes `analysis/script.generated.md` and uses it. Confirming it is copying its text (changed or not)
   to `script.md` and setting `script`. There is no other flag.
+- **A sentence that the analysis left out** of a generated script stands in it, in its place, as a paragraph of its own:
+  `[Left out at 0:56: That was the easy part.]`. In brackets it is not spoken, and without them it is part of the script. The brief for the
+  ideas goes by `[Left out at `: in any other brackets, the user asks for a picture.
 - **Who writes it**: `reel new` creates it; after that only the server changes it (`name`, `script`, `language`, `language_sure`, `scenes_saved_at`).
   Jobs only read it.
 - `analyze`, `render`, `cover` and `creative run` with `--project` call `problem()` first and exit 1 with its text. A changed mtime alone is no problem.

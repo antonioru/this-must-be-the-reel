@@ -14,8 +14,8 @@ with remarks in between.
     The lines in the order they were first said, each taken from the last attempt that says it in
     full, with as many of the lines after it as that attempt has.
 
-What reads as a remark is left out, and listed at the end of the script with its time: nothing is
-dropped silently.
+What reads as a remark is left out, and stands in its place as a [direction] with its time: nothing
+is dropped silently, and without its brackets it is part of the script.
 """
 
 from __future__ import annotations
@@ -236,8 +236,16 @@ def make(words: list[Word], gap_s: float) -> str:
     remarks = _find_remarks(pieces, attempts, words)
     in_full = {x: _in_full(x, attempts) for x in {p.line for p in pieces}}
     done = set(remarks)
+    # said several times, it stands there once. Not once for each line: a line can have two
+    # sentences, where a remark in both joined them
+    left_out: list[_Piece] = []
+    for p in sorted((p for p in pieces if p.line in remarks), key=lambda p: -len(p.tokens)):
+        if not any(p.tokens == q.tokens or _same(p.tokens, q.tokens) for q in left_out):
+            left_out.append(p)
     passages: list[list[_Piece]] = []
     for p in pieces:
+        if p in left_out:
+            passages.append([p])
         if p.line in done:
             continue
         # of each attempt with this line: what it says in full that no passage has yet
@@ -248,24 +256,15 @@ def make(words: list[Word], gap_s: float) -> str:
         sizes = [sum(len(q.tokens) for q in f) for f in found]
         passages.append([f for f, n in zip(found, sizes) if n >= FULL * max(sizes)][-1])
         done |= {q.line for q in passages[-1]}
-    if sum(len(p.tokens) for f in passages for p in f) < SCRIPT_MIN:
+    if sum(len(p.tokens) for f in passages for p in f if p.line not in remarks) < SCRIPT_MIN:
         raise ValueError(NO_SPEECH)
 
-    def text(p: _Piece) -> str:
-        return " ".join(w.text for w in words[p.a : p.b + 1])
+    def text(f: list[_Piece]) -> str:
+        said = " ".join(w.text for p in f for w in words[p.a : p.b + 1])
+        if f[0].line not in remarks:
+            return said
+        minutes, seconds = divmod(round(words[f[0].a].start), 60)
+        said = said.replace("[", "(").replace("]", ")")
+        return f"[Left out at {minutes}:{seconds:02}: {said}]"
 
-    left_out = [
-        f'<!-- Left out: {words[p.a].start:.1f} s "{text(p)}" -->'
-        for p in pieces
-        if p.line in remarks
-    ]
-    return (
-        "\n\n".join(
-            [
-                HEAD,
-                *(" ".join(map(text, f)) for f in passages),
-                *(["\n".join(left_out)] if left_out else []),
-            ]
-        )
-        + "\n"
-    )
+    return "\n\n".join([HEAD, *map(text, passages)]) + "\n"

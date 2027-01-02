@@ -335,10 +335,13 @@ def test_brief() -> None:
         for f in ("memes/logo-acme.png", "storyboard/G0.jpg", "storyboard/G1.jpg"):
             assert cv2.imread(str(p / "creative" / f)) is not None, f
         (p / "analysis").mkdir(exist_ok=True)
-        (p / "analysis/script.generated.md").write_text("One two three four.")
+        (p / "analysis/script.generated.md").write_text(
+            "One two three.\n\n[Left out at 0:56: Okay.]\n\nFour. [a cat]"
+        )
         reel("creative", "brief", "--project", p)
         md = (p / "creative/brief.md").read_text()
-        assert "One two three four." in md and "made from the recording" in md
+        # a direction asks for a picture, and what was left out is none
+        assert "One two three.\n\nFour. [a cat]" in md and "made from the recording" in md, md
 
 
 # ---------- the run, with a stand-in for the helper of a conversation ----------
