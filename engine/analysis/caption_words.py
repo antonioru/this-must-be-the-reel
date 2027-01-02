@@ -193,8 +193,8 @@ def _spelled(written: str, ears: list[Word], after: str, part: bool) -> str:
         # elsewhere two that are much alike are one word, heard wrong: "vi" for "mi", "ha" for "a"
         and (language.current == "en" or SequenceMatcher(None, said[0], wants[0]).ratio() < 0.5)
     ):
-        if language.current != "en":  # with its accents
-            said = re.findall(r"[^\W\d_]+", heard.lower())
+        if language.current != "en":  # with its accents, or the word for a digit: "tre" for "3"
+            said = re.findall(r"[^\W\d_]+", heard.lower()) or said
         # "Now," for "So"
         comma = "," if heard.endswith(",") and written[-1].isalnum() else ""
         return _respell(written, said[0]) + comma

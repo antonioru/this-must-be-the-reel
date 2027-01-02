@@ -105,6 +105,7 @@ def test_captions() -> None:
                 "usano perché è facile.",
             ),
             ("Poi torno a casa.", "Già torno a casa.", "Già torno a casa."),  # with its accent
+            ("Ho due figli.", "Ho 3 figli.", "Ho tre figli."),  # a digit has no letters
             ("Un'ora dopo.", "Un ora dopo.", "Un'ora dopo."),
         ):
             assert shown(written, said) == reads
