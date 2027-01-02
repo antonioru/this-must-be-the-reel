@@ -281,9 +281,7 @@ class StageRunner:
         cached = _load(out, key, VisualAnalysis, "visual" in self.force)
         if cached is not None:
             return cached
-        result = visual.analyse(
-            src, self.settings, models_dir(), self.path("scenedetect_stats.csv")
-        )
+        result = visual.analyse(src, self.settings, models_dir())
         _save(out, key, result)
         return result
 

@@ -624,7 +624,7 @@ def test_download() -> None:
             (models / "m/tokens.txt").write_text("half of one")
             assert not fetch.models_present(models)
             hears = lambda: transcribe.load_recognizer(models / "m")
-            sees = lambda: visual.analyse(None, None, models, None)
+            sees = lambda: visual.analyse(None, None, models)
             assert refused(hears) and refused(sees), "a model that is not there, and it went on"
             fetch.download_models(models, "m")
             assert fetch.models_present(models) and files(models / "m") == files(d / "web/m")

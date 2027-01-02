@@ -315,7 +315,7 @@ entries you changed (`"by": "user"`). An unreadable file is set aside as `sounds
 | `voice.wav` | up to 90 s of the recording's speech, in one-second pieces: what the compressor is fitted on, and what the page measures its preview's loudness on |
 | `source.json`, `audio.json`, `voice.json`, `transcript.json`, `visual.json` | cached stage results (probe, audio levels, the sound proposal, ASR words, faces and shots). One that cannot be read, such as one of another version of the app, is made again |
 | `recording.mp4`, `recording.json` | the ordinary copy of a phone's recording, and what it was made from. Only when one is needed (see [copy](#how-detection-works)) |
-| `audio16k.wav`, `audio_envelope.npy`, `scenedetect_stats.csv` | intermediate data kept for inspection |
+| `audio16k.wav`, `audio_envelope.npy` | the recording's sound and its level, as the stages read them |
 
 What `analysis.json` holds, with times in seconds of the source and frames at the source frame rate:
 

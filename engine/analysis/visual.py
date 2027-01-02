@@ -1,8 +1,7 @@
 """Visual analysis: physical shot boundaries, per-frame motion/brightness, face tracking.
 
 - Shots: PySceneDetect's AdaptiveDetector (content change relative to its neighbourhood,
-  robust to a presenter moving in a static shot). Its per-frame scores are saved next to
-  the results so a "no cut here" decision can be checked.
+  robust to a presenter moving in a static shot).
 - Motion and brightness: every source frame, downscaled.
 - Faces: OpenCV's YuNet detector (bbox, eye midpoint, yaw, score) at `face_fps`.
 """
@@ -26,14 +25,12 @@ from shared import FaceSample, Shot, Source, VisualAnalysis
 log = logging.getLogger(__name__)
 
 
-def detect_shots(src: Source, stats_csv: Path) -> list[Shot]:
+def detect_shots(src: Source) -> list[Shot]:
     """The shots of the recording, from one camera cut to the next."""
     from scenedetect import AdaptiveDetector, detect
 
     t0 = time.monotonic()
-    scenes = detect(
-        src.path, AdaptiveDetector(), stats_file_path=str(stats_csv), start_in_scene=True
-    )
+    scenes = detect(src.path, AdaptiveDetector(), start_in_scene=True)
     shots = [
         Shot(
             id=f"S{k + 1:02d}",
@@ -78,12 +75,12 @@ def _face(
     )
 
 
-def analyse(src: Source, settings: Settings, models: Path, stats_csv: Path) -> VisualAnalysis:
+def analyse(src: Source, settings: Settings, models: Path) -> VisualAnalysis:
     """Look at every frame of the recording: its camera cuts, the face, motion and brightness."""
     model = models / YUNET_FILE
     if not whole(model, YUNET_SUM):
         raise FileNotFoundError(f"{NO_MODELS} (looked for {model})")
-    shots = detect_shots(src, stats_csv)
+    shots = detect_shots(src)
     size = ffmpeg.analysis_size(src, settings.analysis_width)
     # its bytes: on Windows, OpenCV opens no model whose path has an accent
     detector = cv2.FaceDetectorYN.create(
