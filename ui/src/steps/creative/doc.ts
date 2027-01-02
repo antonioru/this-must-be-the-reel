@@ -74,7 +74,7 @@ function pointed(d: Doc, on: Map<number, number>): Doc {
 
 // ---------- the moments ----------
 
-const tokens = (s: string) => s.toLowerCase().replace(/[’‘`]/g, "'").split(/[\s\-–—/]+/).map(w => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+export const tokens = (s: string) => s.toLowerCase().replace(/[’‘`]/g, "'").split(/[\s\-–—/]+/).map(w => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
 /** Every time the reel says these words one after the other: the line, and about when. The count is the render's. */
 export function said(lines: Line[], words: string): { line: number; at: number }[] {
   const want = tokens(words), has = lines.flatMap((l, line) => {

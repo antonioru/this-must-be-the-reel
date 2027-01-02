@@ -5,9 +5,9 @@ import colorFile from "../../../../tests/server/fixtures/api/color.json";
 import { length, placeAt, Player, type Clip } from "../../preview/player";
 import { cropAt } from "../../preview/zoom";
 import { ApiError } from "../../api";
-import type { Cut, PlannedShot, Scenes, Shots } from "../../types";
+import type { Cut, PlannedShot, Scenes, SceneTake, Shots } from "../../types";
 import {
-  apply, auto, choices, chosen, clipsOf, editList, leave, nudge, saveChanged, snapshot, soundBody, speedOf, stillShown,
+  apply, auto, choices, chosen, clipsOf, editList, leave, nudge, saveChanged, snapshot, soundBody, speedOf, stillShown, unheard,
   type Edit, type Part,
 } from "./edit";
 
@@ -48,6 +48,15 @@ test("what is left out comes back, all of it or a part", () => {
   expect(out).toMatchObject({ do: "cut" });
   expect(gone.shots.cuts[0].start <= plays.start && gone.shots.cuts[0].end >= plays.end).toBe(true);
   expect(apply(gone, S, leave(empty, gone) as never).shots.cuts).toEqual([]);
+});
+
+test("what the analysis left out is in no scene: what the user cut out since, chose or added is not among it", () => {
+  const scene = S.scenes[2], [once, mine] = scene.takes; // alike: "without a single clock", "without any clock"
+  const saying = (words: (t: SceneTake) => SceneTake["words"]) => ({ ...S, scenes: S.scenes.map(s => ({ ...s, takes: s.takes.map(t => ({ ...t, words: words(t) })) })) });
+  const cut = saying(() => []), longer = saying(t => (t === mine ? [...t.words, ...once.words] : t.words));
+  const left = (of: Scenes, take = scene.auto) => unheard([once, mine], of, { picks: { ...edit().picks, [scene.id]: take } }).map(t => t.take);
+  expect([scene.auto, left(S), left(cut)]).toEqual([mine.take, [once.take], [once.take]]);
+  expect([left(S, once.take), left(cut, once.take), left(longer)]).toEqual([[], [], []]);
 });
 
 test("a caption word: the script's is none of the edit, one that was only heard is a spelling of the user's own", () => {

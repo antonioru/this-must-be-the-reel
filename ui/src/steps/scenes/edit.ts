@@ -2,6 +2,7 @@
 // answers make the same changes.
 import { api, type ApiError } from "../../api.ts"; // with their endings: a check runs this file in node as it is
 import { onFrames, windowOf, type Clip } from "../../preview/player.ts";
+import { tokens } from "../creative/doc.ts";
 import type { Color, Crop, Cut, CutSave, PlannedShot, Scene, SceneChange, Scenes, SceneTake, Shots, Sound } from "../../types";
 
 export type Edit = {
@@ -26,6 +27,15 @@ export function clipsOf(S: Scenes, s: Scene, e: Pick<Edit, "picks" | "speeds">, 
 }
 export const editList = (S: Scenes, e: Pick<Edit, "picks" | "speeds">) => S.scenes.flatMap(s => clipsOf(S, s, e));
 export const auto = (scenes: Scene[]): Pick<Edit, "picks" | "speeds"> => ({ picks: Object.fromEntries(scenes.map(s => [s.id, s.auto])), speeds: {} });
+
+/** Those of these sentences that are in no scene: not in its automatic take, whether the user has cut them out since or not, and
+ *  not in the take in use, with what the user has added to it. */
+export function unheard<T extends { text: string }>(all: T[], S: Scenes, e: Pick<Edit, "picks">): T[] {
+  const takes = [auto(S.scenes), e].flatMap(by => S.scenes.map(s => chosen(s, by))); // their words are the script's, their text is as heard
+  const plain = (said: { text: string }[]) => ` ${tokens(said.map(x => x.text).join(" ")).join(" ")} `;
+  const has = plain([...takes, ...takes.flatMap(t => t.words)]);
+  return all.filter(x => !has.includes(plain([x])));
+}
 
 /** The saved choices that still fit scenes.json; the others go back to automatic. */
 export function choices(S: Scenes, cut: Cut | null): Pick<Edit, "picks" | "speeds"> {
