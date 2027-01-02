@@ -439,8 +439,7 @@ def test_media() -> None:
         for path, kind in (
             (f"{API}/media/overlays/sun.svg", "image/svg+xml"),
             (f"{API}/media/check/{key}.jpg", "image/jpeg"),
-            ("/api/library/logos/acme.svg", "image/svg+xml"),
-            ("/api/library/memes/cat.gif", "image/gif"),
+            (f"{API}/media/overlays/cat.gif", "image/gif"),
         ):
             with answer_of(call, path) as r:
                 assert (
@@ -456,7 +455,6 @@ def test_media() -> None:
             assert call(f"{API}/media/check/{f}") == (200, b"x"), f
         (d / "secret.svg").write_text("secret")
         link(p / "edit/overlays/link.svg", d / "secret.svg")
-        link(d / "library/logos/link.svg", d / "secret.svg")
         (p / "edit/overlays/.hidden.svg").write_text("secret")
         (p / "edit/overlays/page.html").write_text("secret")
         (p / "edit/overlays/sub.svg").mkdir()
@@ -476,11 +474,9 @@ def test_media() -> None:
             "%2fetc%2fhosts",
             "x" * 5000 + ".svg",
         ):
-            for base in (f"{API}/media/overlays", "/api/library/logos"):
-                refused(call(f"{base}/{name}"), 404, "invalid")
+            refused(call(f"{API}/media/overlays/{name}"), 404, "invalid")
         for area in ("cut.json", "edit", "..", "%2e%2e", "make", ""):
             refused(call(f"{API}/media/{area}/sun.svg"), 404, "invalid")
-            refused(call(f"/api/library/{area}/acme.svg"), 404, "invalid")
         (d / "away").mkdir()
         (d / "away/x.svg").write_text("secret")
         (p / "edit/overlays").rename(p / "edit/old")
@@ -503,31 +499,12 @@ def beep(f: Path) -> bytes:
 
 
 def test_library_names() -> None:
-    """What the library has, and the names that new files get there."""
-    with studio() as (d, p, call):
-        (p / "analysis").mkdir()
-        (p / "analysis/sounds.json").write_text(
-            json.dumps(
-                {"sounds": [{"file": "pop.wav", "seconds": 0.2, "volume": -14.0, "credit": ""}]}
-            )
-        )
-        got = {x["file"]: x for x in like("library", call("/api/library"))["files"]}
-        assert got["pop.wav"] == {
-            "kind": "sfx",
-            "file": "pop.wav",
-            "used_in": ["A reel"],
-            "seconds": 0.2,
-            "volume": -14.0,
-        }
-        assert (
-            got["cat.gif"]["used_in"] == ["A reel"]
-            and got["acme.svg"]["used_in"] == []
-            and "seconds" not in got["ding.wav"]
-        )
+    """The names that new files get in the library."""
+    with studio() as (d, _, call):
         lib, png = d / "library", b"\x89PNG\r\n\x1a\n rest"
         send = lambda kind, name, data: call(f"/api/library/{kind}?name={name}", "POST", data)
         new = like("library-file", send("logos", "Tide%20mark%C3%A9.SVG", SVG.encode()))
-        assert new == {"kind": "logos", "file": "Tide-marke.svg", "used_in": []}, new
+        assert new == {"kind": "logos", "file": "Tide-marke.svg"}, new
         assert (lib / "logos/Tide-marke.svg").read_text() == SVG
         for name, file in (
             ("..%2F..%2Fup.png", "up.png"),
@@ -558,8 +535,8 @@ def test_library_names() -> None:
             ), (name, file)
         (lib / "logos/mine.svg").mkdir()
         link(lib / "logos/gone.svg", d / "nowhere")
-        # a folder or a link is not in the page's list: nothing goes over it either (Windows goes
-        # through a link that leads nowhere)
+        # nothing goes over a folder or a link either (Windows goes through a link that leads
+        # nowhere)
         for name in ("mine",) if os_differences.WINDOWS else ("mine", "gone"):
             assert (
                 like("library-file", send("logos", f"{name}.svg", SVG.encode()))["file"]
@@ -633,44 +610,6 @@ def test_library_refuses() -> None:
             name=lib / "logos"
         )
         assert contents(d) == was, "a refused file left something"
-
-
-def test_licences() -> None:
-    """What the user says of a sound, which is kept beside the reels."""
-    with studio() as (d, p, call):
-
-        def licence(file: str, **body) -> tuple[int, bytes]:
-            return call(f"/api/library/sfx/{file}/credit", "PUT", body)
-
-        like("library", licence("pop.wav", licence="credit", text=" Pop by\nX "))
-        assert json.loads((d / "projects/credits.json").read_text()) == {
-            "sfx/pop.wav": {"licence": "credit", "text": "Pop by X"}
-        }
-        for file, body, status in (
-            ("none.wav", {"licence": "own", "text": ""}, 404),
-            ("..%2Flogos%2Facme.svg", {"licence": "own", "text": ""}, 404),
-            ("pop.wav", {"licence": "credit", "text": " "}, 400),
-            ("pop.wav", {"licence": "free", "text": ""}, 400),
-            ("pop.wav", {"licence": "own", "text": "x" * 301}, 400),
-        ):
-            refused(licence(file, **body), status, "invalid")
-        like("library", licence("ding.wav", licence="own", text=""))
-        # what a reel holds: the library's in another format, and one that the library has not
-        for file in ("pop.mp3", "gone.wav"):
-            refused(licence(file, licence="own", text=""), 404, "invalid")
-            (p / "edit/sfx" / file).write_text("x")
-            like("library", licence(file, licence="own", text=""))
-        said = json.loads((d / "projects/credits.json").read_text())
-        assert (
-            said.pop("sfx/gone.wav") == said["sfx/pop.wav"] == {"licence": "own", "text": ""}
-            and len(said) == 2
-        )
-        (d / "projects/credits.json").write_text("{broken")  # what was settled is not thrown away
-        assert (
-            licence("pop.wav", licence="own", text="")[0] == 500
-            and (d / "projects/credits.json").read_text() == "{broken"
-        )
-        assert "credits.json" not in str(list((d / "library").rglob("*")))
 
 
 def captions_md(d: Path) -> str:
@@ -789,15 +728,10 @@ def test_exports() -> None:
             f"{name[:-4]}.captions.md",
             "",
         ):
-            for method, more in (("GET", ""), ("DELETE", ""), ("POST", "/reveal")):
+            for method, more in (("GET", ""), ("POST", "/reveal")):
                 if bad or method != "GET":  # without a name, GET is another address of the list's
                     refused(call(f"{API}/exports/{bad}{more}", method), 404, "invalid")
         assert contents(d) == files
-        assert call(f"{API}/exports/{name}", "DELETE") == (204, b"")
-        assert files.keys() - contents(d).keys() == {
-            f"projects/a-reel/exports/{name[:-4]}{x}"
-            for x in (".mp4", ".srt", ".jpg", ".captions.md")
-        }
 
 
 def test_cover() -> None:
@@ -805,12 +739,7 @@ def test_cover() -> None:
     with studio() as (d, p, call):
         at, own = f"{API}/cover", p / "cover"
         got = like("cover", call(at))
-        assert (
-            got["made_at"] is None
-            and got["stickers"] == ["overlays/sun.svg"]
-            and got["duration"] == 10
-            and not own.exists()
-        )
+        assert got["made_at"] is None and got["duration"] == 10 and not own.exists()
         refused(call(f"{at}/cover.jpg"), 404, "invalid")
         c = Cover(
             at=2,
@@ -830,21 +759,7 @@ def test_cover() -> None:
                 r.headers["Content-Disposition"] == 'attachment; filename="a-reel-cover.jpg"'
                 and r.headers["Content-Type"] == "image/jpeg"
             )
-        (own / "own.svg").write_text(SVG)
-        link(own / "link.svg", p / "edit/overlays/sun.svg")
-        assert like("cover", call(at))["stickers"] == ["cover/own.svg", "overlays/sun.svg"]
-        with answer_of(call, f"{at}/stickers/cover/own.svg") as r:
-            assert "sandbox" in r.headers["Content-Security-Policy"]
         files = contents(p)
-        for bad in (
-            "cover/link.svg",
-            "cover/cover.json",
-            "cover/cover.jpg",
-            "overlays/..%2Fcut.json",
-            "edit/cut.json",
-            "overlays/cat.gif",
-        ):
-            refused(call(f"{at}/stickers/{bad}"), 404, "invalid")
         assert (
             refused(call(at, "PUT", c | {"headline": "bad"}), 400, "invalid")
             == "Not saved. The cover: there is nobody."
@@ -1002,10 +917,8 @@ def test_credits() -> None:
             ],
         )
         save(p / "creative/report.json", report)
-        assert (
-            call("/api/library/sfx/mine.wav/credit", "PUT", {"licence": "own", "text": ""})[0]
-            == 200
-        )
+        said = d / "projects/credits.json"  # what the user said before version 0.2.0
+        said.write_text('{"sfx/mine.wav": {"licence": "own", "text": ""}}')
         got = [
             (c["file"], c["licence"], c["text"])
             for c in like("exports", call(f"{API}/exports"))["credits"]
@@ -1023,17 +936,8 @@ def test_credits() -> None:
             ("stray.wav", "unknown", ""),
             ("by.mp3", "credit", wave_by),
         ], got
-        (p / "edit/sfx").mkdir(exist_ok=True)
-        # one made for the reel: the user can say otherwise
-        (p / "edit/sfx/bell.wav").write_text("x")
-        assert (
-            call(
-                "/api/library/sfx/bell.wav/credit",
-                "PUT",
-                {"licence": "credit", "text": "Bell by G"},
-            )[0]
-            == 200
-        )
+        # one made for the reel, of which the user said otherwise
+        said.write_text('{"sfx/bell.wav": {"licence": "credit", "text": "Bell by G"}}')
         assert ("bell.wav", "credit", "Bell by G") in [
             (c["file"], c["licence"], c["text"])
             for c in json.loads(call(f"{API}/exports")[1])["credits"]

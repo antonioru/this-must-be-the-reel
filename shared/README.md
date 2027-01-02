@@ -32,7 +32,7 @@ sound; and a reel made in the page: its project, and what its creative analysis 
 what `overlays.json` needs (its pictures, in `overlays/`, and `faces.json`) and `sfx.json` needs (its sounds, in `sfx/`),
 they are all `reel render` reads. A project has the same two folders, `analysis/` and `edit/`, in its own.
 
-What the server writes and reads, it does for the page. `projects/credits.json`, the licences you set for the library's sounds, is the server's alone (`Licences` in `server/library.py`).
+What the server writes and reads, it does for the page. `projects/credits.json`, the licences you set for the library's sounds before version 0.2.0, is the server's alone (`Licences` in `server/library.py`).
 
 Conventions:
 - Times are seconds from the start of the source; frames are source frame indices.

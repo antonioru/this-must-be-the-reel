@@ -5,7 +5,6 @@ Its videos, what stands open before the next one, and whom to credit under the p
 
 from __future__ import annotations
 
-import logging
 import re
 from pathlib import Path
 
@@ -14,9 +13,6 @@ from shared import SoundEffect, Text, entry_key, iso
 from . import files, ideas, library, projects
 from .errors import RequestError
 from .reel_folder import Place
-
-log = logging.getLogger(__name__)
-
 
 EXPORT = re.compile(r"(reel(?:-(4k|1080)(?:-\d{8}-\d{6})?)?)\.(mp4|srt|jpg)")
 TYPES = {"mp4": "video/mp4", "srt": "text/plain; charset=utf-8", "jpg": "image/jpeg"}
@@ -156,14 +152,6 @@ def _credits(place: Place, effects: list[SoundEffect]) -> list[dict]:
             licence, text = "credit", credit
         out.append({"file": name, "licence": licence, "text": text})
     return out
-
-
-def delete(video: Path) -> None:
-    """An export, with its subtitles and its cover."""
-    # the video last: while it is there, it can be deleted again
-    for ext in (".srt", ".captions.md", ".jpg", ".mp4"):
-        video.with_name(video.stem + ext).unlink(missing_ok=True)
-    log.info("%s deleted, with its subtitles and its cover", video)
 
 
 def listing(place: Place) -> dict:

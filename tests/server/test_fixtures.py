@@ -53,11 +53,8 @@ ROUTES = {
     "sound": f"GET {P}/sound",
     "sound-level": f"GET {P}/sound-level",
     "color-default": "GET /api/color/default",
-    "color-schema": "GET /api/color/schema",
     "color-tables": "GET /api/color/tables",
-    "sound-schema": "GET /api/sound/schema",
     "creative": f"GET {P}/creative",  # and PUT
-    "library": "GET /api/library",
     "library-file": "POST /api/library/logos",
     "exports": f"GET {P}/exports",
     "cover": f"GET {P}/cover",  # and PUT, and POST …/cover/auto
@@ -158,10 +155,6 @@ def test_models() -> None:
     whole(Cover, fixture("cover")["cover"])
     for name, model in (("color", Color), ("color-default", Color), ("sound", Sound)):
         whole(model, fixture(name))
-    for name, model in (("color-schema", Color), ("sound-schema", Sound)):
-        assert fixture(name) == model.model_json_schema(), (
-            f"{name}.json is not what the model says now"
-        )
     whole(Refused, fixture("error-refused")["entries"][0])
     c = fixture("creative")
     whole(Check, c["check"])

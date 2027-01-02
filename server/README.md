@@ -128,7 +128,7 @@ second server, or the next one after a crash, never runs two. Another start is r
 - What it is sent is limited to 1 MB (a file for the library: 50 MB) and must pass the checks above. A video may be as large as the disk has
   room for, with 2 GB to spare; it is written as it comes, under a name made of plain characters, in a new folder of `input/`, and never over
   another file. One that is no video is not kept.
-- A picture or sound is served, and a video served, shown in the Finder or deleted, only by its plain name in its own folder, never
+- A picture or sound is served, and a video served or shown in the Finder, only by its plain name in its own folder, never
   through a link. Pictures and sounds go out with headers that let an SVG opened by itself run nothing.
 - A file for the library must be what its name says, by its content; it never replaces one that is there.
 - A reel's name in an address is checked (small letters, digits, single dashes) before it becomes a path.

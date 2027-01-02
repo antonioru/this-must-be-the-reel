@@ -1,8 +1,7 @@
 """The reel's cover, the still for its post.
 
-What it is made of (cover/cover.json, shared.Cover), its picture, and the files it can show. The
-engine draws it (`reel cover`), in a few seconds and beside whatever runs: a save answers with
-the new picture.
+What it is made of (cover/cover.json, shared.Cover), and its picture. The engine draws it (`reel
+cover`), in a few seconds and beside whatever runs: a save answers with the new picture.
 """
 
 from __future__ import annotations
@@ -25,32 +24,9 @@ from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
-STICKERS = {".svg": "image/svg+xml", ".png": "image/png"}
 CLAUDE_S = 150  # how long the page waits for Claude's ideas: a minute, when it does nothing else
 DRAW_S = 180  # how long `reel cover` may take: seconds, but a 4K export may run beside it
 _drawing = threading.Lock()  # one at a time: the last one asked for is the one that stays
-
-
-def sticker_folder(place: Place, area: str) -> Path:
-    """Where the pictures that a cover can show are.
-
-    `area` is "cover" for its own, "overlays" for the edit's.
-    """
-    return place.cover if area == "cover" else place.edit / "overlays"
-
-
-def _stickers(place: Place) -> list[str]:
-    """What the cover can show: the edit's still pictures, and those of its own folder."""
-    return [
-        f"{area}/{f.name}"
-        for area in ("cover", "overlays")
-        if (d := sticker_folder(place, area)).is_dir()
-        for f in sorted(d.iterdir())
-        if f.suffix.lower() in STICKERS
-        and f.is_file()
-        and not f.is_symlink()
-        and not f.name.startswith(".")
-    ]
 
 
 def _cut(place: Place) -> Cut:
@@ -77,7 +53,6 @@ def read(place: Place, heights: Sequence[float] = ()) -> dict:
         "heights": [*heights],
         "stale": bool(made and look.exists() and look.stat().st_mtime > made),
         "duration": cut.source.duration_s,
-        "stickers": _stickers(place),
     }
 
 

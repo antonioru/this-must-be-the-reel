@@ -1,7 +1,7 @@
 """The library: the logos, memes and sounds that the user keeps for all their reels.
 
-What there is and who uses it, a new file, and what the user says of a sound's licence (C9 and C10
-of docs/contracts.md).
+What a reel uses of them, a new file, and what the user said of a sound's licence (C9 and C10 of
+docs/contracts.md).
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ import logging
 import os
 import re
 import subprocess
-import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
@@ -19,44 +18,27 @@ from typing import Literal
 
 from pydantic import Field, RootModel
 
-from shared import (
-    ROOT,
-    Model,
-    Reel,
-    library_dir,
-    memes_used,
-    os_differences,
-    projects_dir,
-    put,
-    save,
-)
+from shared import Model, Reel, library_dir, os_differences, projects_dir, put
 from shared.library import SOUND_TYPES, comes_from
 
-from . import files, projects
+from . import files
 from .errors import RequestError
-from .reel_folder import Place
 
 log = logging.getLogger(__name__)
 
 
 UPLOAD = 50_000_000  # the largest library file, in bytes
-PHOTOS = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
-KINDS = {
-    "logos": {".svg": "image/svg+xml"} | PHOTOS,
-    "sfx": SOUND_TYPES,
-    "memes": {".gif": "image/gif"} | PHOTOS,
-}
+PHOTOS = (".png", ".jpg", ".webp")
+KINDS = {"logos": (".svg", *PHOTOS), "sfx": tuple(SOUND_TYPES), "memes": (".gif", *PHOTOS)}
 TAKES = {
     "logos": "an SVG, PNG, JPG or WebP picture",
     "sfx": "an MP3, M4A or WAV sound",
     "memes": "a GIF, PNG, JPG or WebP picture",
 }
-# one change of credits.json at a time: each reads what it then replaces
-_saving = threading.Lock()
 
 
 class Licence(Model):
-    """What the user says of a sound: no credit is needed, this one is, or it is their own."""
+    """What the user said of a sound: no credit is needed, this one is, or it is their own."""
 
     licence: Literal["none", "credit", "own"]
     text: str = Field("", max_length=300)
@@ -103,64 +85,6 @@ def uses(reel: Reel) -> dict[str, set[str]]:
     heard = {str(e.get("asset") or "") for e in files.rows(reel.sfx, "effects")}
     found["sfx"] = {f.name for f in listed("sfx") if f"sfx/{f.name}" in heard}
     return found
-
-
-def listing() -> dict:
-    """Every file of the library that the page can show, and who uses it.
-
-    With what the last analysis of the sounds says of it.
-    """
-    used: dict[tuple[str, str], list[str]] = {
-        ("memes", m): where for m, where in memes_used().items()
-    }
-    reels = [
-        (p.name, p)
-        for f in sorted(projects_dir().glob("*/project.json"))
-        if (p := _reel(f.parent.name))
-    ]
-    made_without = [
-        (f"output/{e.name}", Reel(None, e, ROOT / "output/analysis"))
-        for e in sorted(ROOT.glob("output/edit*"))
-        if e.is_dir()
-    ]
-    for where, reel in (*reels, *made_without):
-        for kind, names in uses(reel).items():
-            for name in names if kind != "memes" else ():
-                used.setdefault((kind, name), []).append(where)
-    told = [
-        f
-        for f in (*projects_dir().glob("*/analysis/sounds.json"), ROOT / "output/sounds.json")
-        if f.exists()
-    ]
-    # the newest wins
-    stock = {
-        s.get("file"): s
-        for f in sorted(told, key=lambda f: f.stat().st_mtime)
-        for s in files.rows(f, "sounds")
-    }
-    return {
-        "files": [
-            _entry(k, f, used, stock)
-            for k, types in KINDS.items()
-            for f in listed(k)
-            if f.suffix.lower() in types
-        ]
-    }
-
-
-def _reel(slug: str) -> Place | None:
-    try:
-        return projects.place(slug)
-    except (ValueError, OSError) as e:
-        log.warning("%s is left out: %s", slug, e)
-        return None
-
-
-def _entry(kind: str, f: Path, used: dict, stock: dict) -> dict:
-    s = stock.get(f.name, {}) if kind == "sfx" else {}
-    return {"kind": kind, "file": f.name, "used_in": used.get((kind, f.name), [])} | {
-        k: s[k] for k in ("seconds", "volume") if isinstance(s.get(k), (int, float))
-    }
 
 
 def _picture(data: bytes) -> str | None:
@@ -254,7 +178,7 @@ def upload(kind: str, name: str, size: int, read: Callable[[int], bytes]) -> dic
                     (folder / name).unlink()
                     raise
     log.info("%s added to the library's %s", name, kind)
-    return next(x for x in listing()["files"] if (x["kind"], x["file"]) == (kind, name))
+    return {"kind": kind, "file": name}
 
 
 def source_of(name: str) -> str:
@@ -267,22 +191,5 @@ def source_of(name: str) -> str:
 
 
 def licences() -> Licences:
-    """What the user has said of the sounds so far."""
+    """What the user said of the sounds before version 0.2.0: nothing asks for it now."""
     return files.saved(projects_dir() / "credits.json", Licences) or Licences()
-
-
-def set_licence(name: str, licence: Licence) -> dict:
-    """For a sound of the library or of a reel, by the name that either has it under."""
-    held = (*listed("sfx"), *projects_dir().glob("*/edit/sfx/*"), *ROOT.glob("output/edit*/sfx/*"))
-    if not files.is_plain(name) or not any(
-        f.name == name and f.is_file() and not f.is_symlink() for f in held
-    ):
-        raise RequestError(404, "invalid", "There is no such file.")
-    licence.text = " ".join(licence.text.split())
-    if licence.licence == "credit" and not licence.text:
-        raise RequestError(400, "invalid", "Write the credit to show under the post.")
-    with _saving:
-        all_ = licences()
-        all_.root[f"sfx/{source_of(name)}"] = licence
-        save(projects_dir() / "credits.json", all_)
-    return listing()

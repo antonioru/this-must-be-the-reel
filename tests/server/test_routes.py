@@ -135,7 +135,6 @@ def test_who_may_ask(analysed) -> None:
         ("PUT", "color"),
         ("PUT", "sound"),
         ("POST", "exports/reel-4k.mp4/reveal"),
-        ("DELETE", "exports/reel-4k.mp4"),
         ("PUT", "creative"),
         ("PUT", "cover"),
         ("POST", "cover/reveal"),
@@ -190,7 +189,7 @@ def test_burst() -> None:
         for _ in range(48):  # all before the first is taken
             socks.append(socket.create_connection(at, timeout=5))
             socks[-1].sendall(
-                f"GET /api/sound/schema HTTP/1.0\r\nHost: 127.0.0.1:{at[1]}\r\n\r\n".encode()
+                f"GET /api/color/default HTTP/1.0\r\nHost: 127.0.0.1:{at[1]}\r\n\r\n".encode()
             )
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         assert all(s.recv(100).startswith(b"HTTP/1.0 200") for s in socks)
@@ -517,8 +516,6 @@ def test_edit(analysed) -> None:
     ) == {"curves": curves, "matrix": matrix, "removal": removal, "mask": mask, "blur": SKIN_BLUR}
     refused(call("/api/color/tables?brightness=1"), 400, "invalid")
     refused(call("/api/color/tables?smoothing=2"), 400, "invalid")
-    schema = like("color-schema", call("/api/color/schema"))["properties"]
-    assert schema["saturation"]["maximum"] == 2 and schema["smoothing"]["maximum"] == 1
     # nothing saved: the proposal
     assert like("sound", call(f"{reel}/sound")) == Sound(low_gain=2.5).model_dump()
     code, err = put("sound", {"ratio": 30})
@@ -529,10 +526,6 @@ def test_edit(analysed) -> None:
     )
     # the analysis is only read
     assert sorted(p.name for p in analysis.iterdir()) == ["scenes.json"]
-    assert (
-        like("sound-schema", call("/api/sound/schema"))["properties"]["threshold"]["unit"]
-        == "dBFS"
-    )
     refused(call(f"{reel}/sound-level"), 404, "not_analysed")  # no voice.wav: no analysis yet
     rnd = random.Random(1)
     # 3 s of noise at about -30 dBFS: quieter than a reel

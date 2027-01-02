@@ -218,7 +218,7 @@ export function kindOf(e: Overlay | SoundEffect, made: Set<string>): string {
   return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+$/u.test(e.text) ? "Emoji" : "Text";
 }
 /** Where the edit finds a file that the user added to the library: the check brings it there, a picture of another kind as a PNG. */
-export function assetOf({ kind, file }: Pick<LibraryFile, "kind" | "file">): string {
+export function assetOf({ kind, file }: LibraryFile): string {
   const [, name, ext] = /^(.*?)(\.\w+)?$/.exec(file)!, as = kind === "logos" ? /^\.(svg|png)$/i : /^\.(svg|png|gif)$/i;
   return kind === "sfx" ? `sfx/${file}` : `overlays/${name}${as.test(ext ?? "") ? ext : ".png"}`;
 }

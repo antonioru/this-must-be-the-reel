@@ -49,13 +49,13 @@ from shared import (
     color_tables,
     house_look,
     input_dir,
-    library_dir,
     os_differences,
     projects_dir,
     skin_tables,
     understands,
     with_own_shots,
 )
+from shared.library import SOUND_TYPES
 
 from . import claude, cover, edit, exports, files, ideas, jobs, library, projects, tell
 from .errors import FULL, TEXT, RequestError
@@ -76,7 +76,7 @@ TYPES = {
 # the folder each area is in, and what it serves
 MEDIA = {
     "overlays": ("edit", {".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif"}),
-    "sfx": ("edit", library.KINDS["sfx"]),
+    "sfx": ("edit", SOUND_TYPES),
     "check": ("creative", {".jpg": "image/jpeg", ".png": "image/png", ".wav": "audio/wav"}),
 }
 # files from Claude or the web: a picture opened by itself runs nothing. A frame keeps its name
@@ -514,14 +514,6 @@ class Handler(BaseHTTPRequestHandler):
         """The house look (shared/defaults/color.json)."""
         self.json(house_look())
 
-    def get_color_schema(self) -> None:
-        """Each colour control's range, neutral value and meaning."""
-        self.json(Color.model_json_schema())
-
-    def get_sound_schema(self) -> None:
-        """Each sound setting's range, unit and meaning."""
-        self.json(Sound.model_json_schema())
-
     def get_color_tables(self) -> None:
         """?exposure=0.1&...: what that look does to each 8-bit level, and to the skin."""
         try:
@@ -564,26 +556,12 @@ class Handler(BaseHTTPRequestHandler):
     def get_media(self, area: str, name: str) -> None:
         """A file that an overlay or a sound of the edit names, or a picture of the check."""
         folder, types = MEDIA[area]
-        self._asset(files.inside(self.place.home, folder, area, name), types)
-
-    def get_library(self) -> None:
-        """Every file of the user's library."""
-        self.json(library.listing())
-
-    def get_library_file(self, kind: str, name: str) -> None:
-        """One file of the library."""
-        self._asset(files.inside(library_dir(), kind, name), library.KINDS[kind])
+        f = files.inside(self.place.home, folder, area, name)
+        self.file(f, files.type_of(f, types), **SAFE)
 
     def post_library(self, kind: str) -> None:
         """Take a new file into the library."""
         self.json(library.upload(kind, self.query.get("name", ""), self.unread, self.body), 201)
-
-    def put_licence(self, name: str) -> None:
-        """Save what the user says of a sound's licence."""
-        self.json(library.set_licence(name, self.model(library.Licence)))
-
-    def _asset(self, f: Path, types: dict[str, str]) -> None:
-        self.file(f, files.type_of(f, types), **SAFE)
 
     # ---------- the cover and the exports ----------
 
@@ -612,10 +590,6 @@ class Handler(BaseHTTPRequestHandler):
     def _picture(self) -> Path:
         return files.inside(self.place.cover, self.place.cover_picture.name)
 
-    def get_sticker(self, area: str, name: str) -> None:
-        """A picture that a cover can show."""
-        self._asset(files.inside(cover.sticker_folder(self.place, area), name), cover.STICKERS)
-
     def get_exports(self) -> None:
         """The exported videos, what stands open, and whom to credit."""
         ideas.require_open(self.place)
@@ -629,12 +603,6 @@ class Handler(BaseHTTPRequestHandler):
         """Show an exported video in the system's file manager."""
         self.body()
         self._reveal(exports.file(self.place, name, "mp4"))
-
-    def delete_export(self, name: str) -> None:
-        """Delete an exported video and the files beside it."""
-        self.body()
-        exports.delete(exports.file(self.place, name, "mp4"))
-        self.send(204, b"", "application/json")
 
     def _give(self, f: Path, name: str) -> None:
         """A file that the engine made: to show, or with ?download=1 to keep, under `name`."""
@@ -658,7 +626,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(204, b"", "application/json")
 
 
-_P, _NAME, _KIND = "/api/projects/(?P<slug>[^/]+)", "(?P<name>[^/]+)", "(?P<kind>logos|sfx|memes)"
+_P, _NAME = "/api/projects/(?P<slug>[^/]+)", "(?P<name>[^/]+)"
 # method, path, what answers it; a slug is looked up first (Handler._answer)
 ROUTES: list[tuple[str, str, Callable[..., None]]] = [
     ("GET", "/api/projects", Handler.get_projects),
@@ -693,27 +661,20 @@ ROUTES: list[tuple[str, str, Callable[..., None]]] = [
     ("POST", "/api/models", Handler.post_models),
     ("DELETE", "/api/models", Handler.delete_models),
     ("GET", "/api/color/default", Handler.get_color_default),
-    ("GET", "/api/color/schema", Handler.get_color_schema),
     ("GET", "/api/color/tables", Handler.get_color_tables),
-    ("GET", "/api/sound/schema", Handler.get_sound_schema),
     ("GET", "/api/caption-font", Handler.get_caption_font),
     ("GET", f"{_P}/creative", Handler.get_creative),
     ("PUT", f"{_P}/creative", Handler.put_creative),
     ("GET", f"{_P}/media/(?P<area>overlays|sfx|check)/{_NAME}", Handler.get_media),
-    ("GET", "/api/library", Handler.get_library),
-    ("GET", f"/api/library/{_KIND}/{_NAME}", Handler.get_library_file),
-    ("POST", f"/api/library/{_KIND}", Handler.post_library),
-    ("PUT", f"/api/library/sfx/{_NAME}/credit", Handler.put_licence),
+    ("POST", "/api/library/(?P<kind>logos|sfx|memes)", Handler.post_library),
     ("GET", f"{_P}/cover", Handler.get_cover),
     ("PUT", f"{_P}/cover", Handler.put_cover),
     ("POST", f"{_P}/cover/auto", Handler.post_cover),
     ("GET", f"{_P}/cover/cover.jpg", Handler.get_cover_picture),
     ("POST", f"{_P}/cover/reveal", Handler.reveal_cover),
-    ("GET", f"{_P}/cover/stickers/(?P<area>overlays|cover)/{_NAME}", Handler.get_sticker),
     ("GET", f"{_P}/exports", Handler.get_exports),
     ("GET", f"{_P}/exports/{_NAME}", Handler.get_export),
     ("POST", f"{_P}/exports/{_NAME}/reveal", Handler.reveal_export),
-    ("DELETE", f"{_P}/exports/{_NAME}", Handler.delete_export),
 ]
 
 

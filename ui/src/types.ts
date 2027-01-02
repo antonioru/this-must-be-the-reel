@@ -65,9 +65,6 @@ export type Script = { text: string; source: "given" | "generated" | "none" };
 export type CutSave = { picks: Record<string, string>; speeds?: Record<string, number>; draft?: boolean }; // scene id → take id, → the user's speed; draft: kept as they go
 export type SoundLevel = { on: number; off: number }; // dB to the reel's loudness, with the settings and without
 export type ColorTables = { curves: number[][]; matrix: number[][]; removal: number[]; mask: number[]; blur: number };
-/** A field of Color's or Sound's JSON Schema. */
-export type Knob = { default: number | string; description: string; title: string; type: string; minimum?: number; maximum?: number; enum?: string[]; unit?: string; log?: boolean };
-export type Schema = { properties: Record<string, Knob>; title: string; description: string; type: string; additionalProperties: boolean };
 
 // ---------- what Claude, in the conversation beside the page, has it do (server/claude.py, engine/creative/claude_requests.py) ----------
 
@@ -117,8 +114,7 @@ export type CreativeSave = {
   removed: { overlays: Overlay[]; effects: SoundEffect[] };
 };
 
-export type LibraryFile = { kind: "memes" | "logos" | "sfx"; file: string; used_in: string[]; seconds?: number; volume?: number };
-export type Library = { files: LibraryFile[] };
+export type LibraryFile = { kind: "memes" | "logos" | "sfx"; file: string };
 
 export type Export = {
   file: string;
@@ -149,7 +145,7 @@ export type Cover = {
   with_video: boolean;
 };
 /** `heights`: of the items, as shares of the cover, in the answer to a save only. `stale`: the colours changed since it was made. */
-export type CoverState = { cover: Cover; made_at: string | null; stale: boolean; heights: number[]; duration: number; stickers: string[] };
+export type CoverState = { cover: Cover; made_at: string | null; stale: boolean; heights: number[]; duration: number };
 export type OpenItem = { code: "not_reviewed" | "script" | "left_out" | "refused" | "check_stale" | "problem"; text: string; stage: Stage };
 export type Credit = { file: string; licence: "none" | "credit" | "own" | "unknown"; text: string };
 export type Exports = {

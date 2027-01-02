@@ -7,8 +7,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const TYPES: Record<string, string> = {
   projects: "Projects", "project-new": "Card", project: "Detail", "recording-check": "RecordingCheck", "recording-check-bad": "RecordingCheck",
   models: "Job", shots: "Shots", links: "Links", jobs: "Jobs", "job-start": "Job", "job-stop": "Job", script: "Script", scenes: "Scenes", cut: "Cut", color: "Color", sound: "Sound",
-  "sound-level": "SoundLevel", "color-default": "Color", "color-schema": "Schema", "color-tables": "ColorTables", "sound-schema": "Schema",
-  creative: "Creative", library: "Library", "library-file": "LibraryFile", exports: "Exports", cover: "CoverState", error: "ApiFailure", "error-refused": "ApiFailure",
+  "sound-level": "SoundLevel", "color-default": "Color", "color-tables": "ColorTables",
+  creative: "Creative", "library-file": "LibraryFile", exports: "Exports", cover: "CoverState", error: "ApiFailure", "error-refused": "ApiFailure",
 };
 
 function check(code: string): string { // what tsc says of it

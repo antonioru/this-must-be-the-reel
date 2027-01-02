@@ -9,9 +9,8 @@ const ROUTES: [RegExp, string][] = Object.entries({
   "(GET|POST|DELETE) /models": "models",
   "(GET|PUT) :p/script": "script", "GET :p/scenes": "scenes", "(GET|PUT) :p/cut": "cut", "(GET|PUT) :p/shots": "shots", "(GET|PUT) :p/links": "links", "POST :p/links/show": "links", "(GET|PUT) :p/color": "color",
   "(GET|PUT) :p/sound": "sound", "GET :p/sound-level": "sound-level", "GET /color/default": "color-default",
-  "GET /color/schema": "color-schema", "GET /color/tables": "color-tables", "GET /sound/schema": "sound-schema",
-  "(GET|PUT) :p/creative": "creative", "GET /library": "library", "POST /library/\\w+": "library-file",
-  "PUT /library/sfx/[^/]+/credit": "library", "GET :p/exports": "exports", "(GET|PUT) :p/cover": "cover", "POST :p/cover/auto": "cover",
+  "GET /color/tables": "color-tables", "(GET|PUT) :p/creative": "creative", "POST /library/\\w+": "library-file",
+  "GET :p/exports": "exports", "(GET|PUT) :p/cover": "cover", "POST :p/cover/auto": "cover",
 }).map(([k, file]) => [new RegExp(`^${k.replace(":p", "/projects/[a-z0-9-]+")}$`), file]);
 
 const STAGE = { analyze: "analysis", export: "export" } as Record<string, string>;

@@ -9,24 +9,9 @@ from pydantic import Field
 from .base import Model
 
 
-def _knob(
-    default: float,
-    lo: float,
-    hi: float,
-    unit: str,
-    title: str,
-    description: str,
-    log: bool = False,
-) -> Any:  # noqa: ANN401  as pydantic's own Field
-    """A setting of the page: its range, unit and label, and whether its slider is logarithmic."""
-    return Field(
-        default,
-        ge=lo,
-        le=hi,
-        title=title,
-        description=description,
-        json_schema_extra={"unit": unit, "log": log},
-    )
+def _knob(default: float, lo: float, hi: float, description: str, log: bool = False) -> Any:  # noqa: ANN401  as pydantic's own Field
+    """A setting: its range, what it does, and whether it goes by octaves and not by steps."""
+    return Field(default, ge=lo, le=hi, description=description, json_schema_extra={"log": log})
 
 
 class Sound(Model):
@@ -45,61 +30,36 @@ class Sound(Model):
     by: Literal["auto", "user"] = Field(
         "auto", description="auto: the analysis's proposal; user: saved in the page"
     )
+    # Hz: highpass and the three _freq. dB: the gains, the gate's range and the two thresholds
     highpass: float = _knob(
-        20,
-        20,
-        300,
-        "Hz",
-        "high-pass",
-        "Cuts what is below (20 Hz: nothing you can hear)",
-        log=True,
+        20, 20, 300, "Cuts what is below (20 Hz: nothing you can hear)", log=True
     )
-    low_freq: float = _knob(
-        200, 50, 1000, "Hz", "low shelf", "Boosts or cuts what is below", log=True
-    )
-    low_gain: float = _knob(0, -12, 12, "dB", "low gain", "The low shelf's boost (below 0: cut)")
-    mid_freq: float = _knob(
-        3000, 100, 12000, "Hz", "band", "The middle of the peaking band", log=True
-    )
-    mid_gain: float = _knob(0, -12, 12, "dB", "band gain", "The band's boost (below 0: cut)")
-    mid_q: float = _knob(
-        1, 0.3, 8, "", "band Q", "How narrow the band is: 1.4 spans an octave", log=True
-    )
-    high_freq: float = _knob(
-        6000, 1000, 16000, "Hz", "high shelf", "Boosts or cuts what is above", log=True
-    )
-    high_gain: float = _knob(
-        0, -12, 12, "dB", "high gain", "The high shelf's boost (below 0: cut)"
-    )
+    low_freq: float = _knob(200, 50, 1000, "Boosts or cuts what is below", log=True)
+    low_gain: float = _knob(0, -12, 12, "The low shelf's boost (below 0: cut)")
+    mid_freq: float = _knob(3000, 100, 12000, "The middle of the peaking band", log=True)
+    mid_gain: float = _knob(0, -12, 12, "The band's boost (below 0: cut)")
+    mid_q: float = _knob(1, 0.3, 8, "How narrow the band is: 1.4 spans an octave", log=True)
+    high_freq: float = _knob(6000, 1000, 16000, "Boosts or cuts what is above", log=True)
+    high_gain: float = _knob(0, -12, 12, "The high shelf's boost (below 0: cut)")
     gate_threshold: float = _knob(
         -70,
         -90,
         -30,
-        "dBFS",
-        "gate",
         "The gate turns down what is quieter: the room and the noises between words",
     )
-    gate_range: float = _knob(
-        0, -40, 0, "dB", "gate range", "How far down the gate turns it (0: no gate)"
-    )
-    threshold: float = _knob(
-        -30, -60, 0, "dBFS", "compressor", "The compressor turns down what is louder"
-    )
+    gate_range: float = _knob(0, -40, 0, "How far down the gate turns it (0: no gate)")
+    threshold: float = _knob(-30, -60, 0, "The compressor turns down what is louder")
     ratio: float = _knob(
         1,
         1,
         20,
-        ":1",
-        "ratio",
         "2: what is 2 dB over the threshold comes out 1 dB over; 1: no compression",
         log=True,
     )
-    attack: float = _knob(
-        20, 1, 200, "ms", "attack", "How fast the compressor turns down", log=True
-    )
-    release: float = _knob(250, 10, 2000, "ms", "release", "How fast it lets go", log=True)
-    loudness: float = _knob(
-        -15.5, -30, -6, "LUFS", "loudness", "The level of the whole reel (the references: -15.5)"
+    attack: float = _knob(20, 1, 200, "How fast the compressor turns down", log=True)  # ms
+    release: float = _knob(250, 10, 2000, "How fast it lets go", log=True)  # ms
+    loudness: float = _knob(  # LUFS
+        -15.5, -30, -6, "The level of the whole reel (the references: -15.5)"
     )
 
 

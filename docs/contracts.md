@@ -30,7 +30,7 @@ In `projects/`, a folder whose name is no slug is not a reel.
 projects/                        git-ignored
   .lock                          C6
   .jobs/                         state and log of the `models` job, which belongs to no reel
-  credits.json                   C9: licences the user set, by library file
+  credits.json                   C9: licences that the user set before version 0.2.0, by library file
   <slug>/                        slug: [a-z0-9]+(-[a-z0-9]+)*, at most 60 characters
     project.json                 C3
     thumb.jpg                    one frame of the recording, 360 px wide
@@ -222,12 +222,12 @@ They are in `creative/` of the reel. For an edit without a project, that folder 
 
 ## C9. Licences and used memes
 
-- `projects_dir()/credits.json`: `{"sfx/pop.mp3": {"licence": "none" | "credit" | "own", "text": str}}`. Written by the server. `library/` stays raw.
+- `projects_dir()/credits.json`: `{"sfx/pop.mp3": {"licence": "none" | "credit" | "own", "text": str}}`. Versions before 0.2.0 wrote it. Now it is only read.
 - **Licence of a sound in a reel**, first that applies: `credits.json` (the user's word); made for the reel (its name is not in the library, and a script of `make/` or the report names it) →
   none needed; the `credit` of `analysis/sounds.json` naming `CC0` → none needed, `CC BY` → that text (not `CC BY-NC` or `CC BY-ND`); else unknown.
 - **A meme counts as used** when another project's `edit/overlays.json`, or one of `ROOT/output/edit*/overlays.json`, names `overlays/<stem>.*` or
-  `overlays/<stem>-….*` for a file `<stem>` of `library/memes/`. Worked out when asked, stored nowhere: `shared.memes_used`. The check warns of it, `reel ask`
-  tells Claude, and GET `/api/library` has it in `used_in`. The page does not show it. It cannot know of memes used outside this repository.
+  `overlays/<stem>-….*` for a file `<stem>` of `library/memes/`. Worked out when asked, stored nowhere: `shared.memes_used`. The check warns of it, and `reel ask`
+  tells Claude. It cannot know of memes used outside this repository.
 
 ## C10. Routes
 
@@ -266,30 +266,23 @@ failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`d
 | GET, PUT `/api/projects/<p>/color`, `…/sound` | the edit's `color.json` and `sound.json` |
 | GET `/api/projects/<p>/sound-level?…` | → `SoundLevel`: the gains (dB) that bring the preview to its loudness, with these sound settings and without them |
 | GET `/api/projects/<p>/video` | the recording, with ranges |
-| GET `/api/color/default`, `/api/color/schema`, `/api/color/tables?…`, `/api/sound/schema`, `/api/caption-font` | the house look, the ranges of the settings, what a look does to each level (`ColorTables`), and the font of the captions |
+| GET `/api/color/default`, `/api/color/tables?…`, `/api/caption-font` | the house look, what a look does to each level (`ColorTables`), and the font of the captions |
 | GET, PUT `/api/projects/<p>/creative` | → `Creative`; PUT `CreativeSave` → `Creative`; 409 `changed_elsewhere`; 400 `refused` + `entries` |
 | GET `/api/projects/<p>/media/<area>/<file>` | `area`: `overlays` `sfx` `check`; one file name, a regular file in that folder |
-| GET `/api/library` | → `Library` |
-| GET `/api/library/<kind>/<file>` | `kind`: `memes` `logos` `sfx` |
-| POST `/api/library/<kind>?name=<file>` | the raw bytes → 201 `LibraryFile`: its kind is told by its content, and a name that is taken gets a number. `library_type`, `too_large` |
-| PUT `/api/library/sfx/<file>/credit` | `{ licence, text }` (C9) → `Library` |
+| POST `/api/library/<kind>?name=<file>` | `kind`: `memes` `logos` `sfx`. The raw bytes → 201 `LibraryFile`: its kind is told by its content, and a name that is taken gets a number. `library_type`, `too_large` |
 | GET `/api/projects/<p>/exports` | → `Exports` |
 | GET `/api/projects/<p>/exports/<file>` | the video, `.srt` or `.jpg`, with ranges; `?download=1` as an attachment |
 | POST `/api/projects/<p>/exports/<file>/reveal` | shows it in the Finder (`open -R`) → 204. Only on a Mac |
-| DELETE `/api/projects/<p>/exports/<file>` | the video, its `.srt`, `.captions.md` and `.jpg` → 204 |
 | GET, PUT `/api/projects/<p>/cover` | → `CoverState`; PUT a `Cover`: draws it (seconds, no job), then saves it; 400 with why it cannot be drawn |
 | POST `/api/projects/<p>/cover/auto` | Claude, in the conversation, chooses a moment, a headline and a sticker → `CoverState`, drawn, and `plain`: whether nobody heard, so that it is one with the reel's first words |
 | GET `/api/projects/<p>/cover/cover.jpg` | the picture; `?download=1` as an attachment |
 | POST `/api/projects/<p>/cover/reveal` | as an export's |
-| GET `/api/projects/<p>/cover/stickers/<area>/<file>` | `area`: `overlays` `cover`; an .svg or .png in that folder, sent as `media` is |
 | GET `/assets/…`, everything else without `/api` | the built page; unknown paths get `index.html`. No build: the text of `no_page` |
 
 The names of the types are those of `types.ts`. There, `Scenes`, `Cut`, `Shots`, `Color`, `Sound`, `Cover`, `Overlay`, `SoundEffect`, `Check` and `Report` mirror
 the Pydantic models of the files field for field.
 
-The page does without some of these since it is a wizard: the two schemas, GET `/api/library…`, `…/credit`, `…/cover/stickers…`, DELETE of an export, and the jobs `sfx` and `render`.
-
-Files that came from Claude or the web (`media`, `library`) are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none';
+Files that came from Claude or the web (`media`) are sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none';
 style-src 'unsafe-inline'; sandbox`, so an SVG opened by itself runs nothing. The page shows pictures in `<img>` only, and plays sounds with Web Audio.
 
 ## C11. The stages' states
