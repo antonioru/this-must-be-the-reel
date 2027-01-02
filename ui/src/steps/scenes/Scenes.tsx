@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { flushSync } from "react-dom";
 import { api, ApiError, at } from "../../api";
 import { useHands } from "../../claude";
-import { Queue } from "../creative/doc";
+import { Queue } from "../../saving";
 import { length, reelAt } from "../../preview/player";
 import { failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";

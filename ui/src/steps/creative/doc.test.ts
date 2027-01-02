@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import file from "../../../../tests/server/fixtures/api/creative.json";
 import type { Check, Creative, Icon, Overlay, SoundEffect } from "../../types";
-import { add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, Queue, rekeyed, remove, said, same, say, takeBack, title,
+import { add, assetOf, blamed, body, cards, change, fresh, homeOf, keep, kindOf, linksIn, made, nameOf, open, putBack, rekeyed, remove, said, same, say, takeBack, title,
          undone, wantedOf, type Doc } from "./doc";
 
 const C = file as unknown as Creative, check = C.check!;
@@ -167,42 +167,4 @@ test("the links in what is pasted: a line each, or among words", () => {
   expect(linksIn("read (https://a.com/x).")).toEqual(["https://a.com/x"]);
   expect(linksIn("Https://a.com/X HTTP://b.org HTTPS://C.org/Y")).toEqual(["https://a.com/X", "http://b.org", "https://C.org/Y"]); // a phone begins it with a capital, and the server wants it small
   expect(linksIn("no link, a.com, https://, https://localhost/x")).toEqual([]);
-});
-
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
-test("the queue: a second after the last change, never two at once", async () => {
-  const sent: ((ok: boolean) => void)[] = [], q = new Queue(() => new Promise(done => sent.push(done)));
-  const settle = () => vi.advanceTimersByTimeAsync(0);
-  q.put();
-  await vi.advanceTimersByTimeAsync(900);
-  q.put();
-  await vi.advanceTimersByTimeAsync(900);
-  expect(sent).toHaveLength(0);
-  await vi.advanceTimersByTimeAsync(100);
-  expect(sent).toHaveLength(1);
-  q.put();
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(sent).toHaveLength(1); // the first is not answered yet
-  sent[0](true);
-  await settle();
-  expect(sent).toHaveLength(2);
-  sent[1](true);
-  await settle();
-  expect([q.waiting, q.busy]).toEqual([false, false]);
-
-  q.put();
-  const left = q.flush(), twice = q.flush(); // leaving: at once
-  await settle();
-  sent[2](false);
-  await settle();
-  sent[3](false); // the second asks again
-  expect(await Promise.all([left, twice])).toEqual([false, false]);
-  expect(q.waiting).toBe(true);
-  const last = q.flush();
-  await settle();
-  sent[4](true);
-  expect(await last).toBe(true);
-  expect(await q.flush()).toBe(true); // nothing to send
-  expect(sent).toHaveLength(5);
 });

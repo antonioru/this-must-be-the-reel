@@ -77,8 +77,9 @@ ui/
     App.tsx, route.ts, api.ts, jobs.ts    which step, the addresses, the server's routes, the running job
     types.ts       what the server answers
     claude.ts      what Claude has the page do: say what is open, make changes, open a step
-    steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its changes and
-                   their saving are in the .ts files, without React
+    saving.ts      how a step saves by itself what the user changes
+    steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its
+                   changes, and what is saved of them, are in the .ts files, without React
     components/    what they share: the frame of a step (Wizard), the player (Viewer), a choice of cards, a fold, keys, what to write to Claude
     preview/       what has to match the render or run on time, without React: captions, zooms, overlays, gate, compressor, colour, the players
     theme.ts       the look: colours, type, corners, and what each component of the library does unless it is told otherwise
