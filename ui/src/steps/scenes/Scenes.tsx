@@ -198,7 +198,10 @@ const Editor = ({ first, written }: { first: Film, written: string }) => {
     const edit = edits.now
     if ('scene' in c) {
       const s = spans(S, edit).find(x => x.scene.id === c.scene)
-      if (s) c.do === 'speed' ? hear(c.scene) : c.do === 'trim' && c.end != null ? watch(s.to - 2, s.to + 0.8) : watch(s.from - 0.8, s.from + 2)
+      if (!s) return null
+      if (c.do === 'speed') hear(c.scene)
+      else if (c.do === 'trim' && c.end != null) watch(s.to - 2, s.to + 0.8)
+      else watch(s.from - 0.8, s.from + 2)
     }
     else if ('start' in c) {
       const t = reelAt(editList(S, edit), c.start)
@@ -393,7 +396,10 @@ const LeftOut = ({ all, waits, onBack }: { all: Remark[], waits: string | null, 
   )
 }
 
-const why = (t: SceneTake) => (!t.reason ? null : t.reason.startsWith('incomplete') ? 'Not complete' : t.reason[0].toUpperCase() + t.reason.slice(1))
+const why = ({ reason }: SceneTake) => {
+  if (!reason) return null
+  return reason.startsWith('incomplete') ? 'Not complete' : reason[0].toUpperCase() + reason.slice(1)
+}
 
 const SceneCard = ({ slug, n, S, scene, edit, here, seconds, onStep, onChange, onSpeed, onHear, onTake }: {
   slug: string

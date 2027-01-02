@@ -96,7 +96,11 @@ const without = <T extends Stretch>(list: T[], a: number, b: number): T[] => {
 const edgeOf = (e: Edit, t: SceneTake) =>
   e.shots.edges.findIndex(x => Math.min(t.end, x.end) - Math.max(t.start, x.start) >= Math.min(x.end - x.start, t.end - t.start) / 2)
 
-const levelOf = (zoom: number): PlannedShot['level'] => (zoom < 1.15 ? 'medium' : zoom < 1.45 ? 'close' : zoom < 1.8 ? 'tight' : 'ecu')
+const levelOf = (zoom: number): PlannedShot['level'] => {
+  if (zoom < 1.15) return 'medium'
+  if (zoom < 1.45) return 'close'
+  return zoom < 1.8 ? 'tight' : 'ecu'
+}
 
 /** The edit with a change made. "undo" is the page's: it keeps the edits before. So is a "word" of the script's, which is none of the edit. */
 export const apply = (e: Edit, S: Scenes, c: Exclude<SceneChange, { do: 'undo' }>): Edit => {

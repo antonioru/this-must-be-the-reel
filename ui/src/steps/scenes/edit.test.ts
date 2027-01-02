@@ -232,8 +232,10 @@ test('the zoom, as shared.zoom_at has it', () => {
     [13.4, 1.173285198555957, 0.5128, 0.42160000000000003]
   ]
   for (const [t, zoom, x, y] of said) {
-    const c = cropAt(shot, t);
-    [c.zoom, c.x, c.y].forEach((v, i) => expect(v).toBeCloseTo([zoom, x, y][i], 9))
+    const c = cropAt(shot, t)
+    expect(c.zoom).toBeCloseTo(zoom, 9)
+    expect(c.x).toBeCloseTo(x, 9)
+    expect(c.y).toBeCloseTo(y, 9)
   }
   expect(cropAt({ ...shot, crop_end: null }, 12)).toBe(shot.crop)
 })
