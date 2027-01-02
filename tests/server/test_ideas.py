@@ -51,7 +51,6 @@ from shared import (
     house_look,
     os_differences,
     save,
-    speech_model,
 )
 
 # the engine: `creative check --candidate` refuses a picture that is nowhere and leaves out words
@@ -703,24 +702,28 @@ def captions_md(d: Path) -> str:
         CaptionWord(text=t, start=i, end=i + 0.5)
         for i, t in enumerate(("Hello", "harbour", "again"))
     ]
-    was = transcribe.transcribe, check_captions.models_dir, ffmpeg.extract_audio
-    heard = [("Hello", 0), ("zebra", 1), ("again", 2), ("goodbye", 3)]
-    transcribe.transcribe = lambda *_, **__: Transcript(
+    heard = Transcript(
         model="",
         chunks=[],
-        words=[Word(i=i, text=t, start=i, end=i + 0.5, conf=1) for t, i in heard],
+        words=[
+            Word(i=i, text=t, start=i, end=i + 0.5, conf=1)
+            for i, t in enumerate(("Hello", "zebra", "again", "goodbye"))
+        ],
     )
-    check_captions.models_dir = lambda: d
-    ffmpeg.extract_audio = lambda _, wav: beep(wav)
-    (d / speech_model("en")).mkdir(parents=True, exist_ok=True)
-    try:
+    with (
+        mock.patch.object(transcribe, "load_recognizer", return_value="the model") as loads,
+        mock.patch.object(transcribe, "transcribe", return_value=heard) as listens,
+        mock.patch.object(check_captions, "models_dir", return_value=d),
+        mock.patch.object(ffmpeg, "extract_audio", side_effect=lambda _, wav: beep(wav)),
+    ):
         check_captions.check(
             d / "reel.mp4",
             [Page(text=w.text, start=w.start, end=w.end) for w in words],
             [(w, w.start, w.end, "G01") for w in words],
         )
-    finally:
-        transcribe.transcribe, check_captions.models_dir, ffmpeg.extract_audio = was
+    # loaded once, for the second listens too
+    assert loads.call_count == 1 < listens.call_count
+    assert all(listen.kwargs["loaded"] == "the model" for listen in listens.call_args_list)
     return (d / "reel.captions.md").read_text()
 
 

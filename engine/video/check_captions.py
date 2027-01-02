@@ -131,25 +131,25 @@ def check(video: Path, pages: list[Page], placed: list[Placed]) -> list[str]:
     Writes the result next to the video (<name>.captions.md), and returns what to check.
     """
     settings = load_settings(None)
-    model = models_dir() / speech_model(language.current)
+    model_dir = models_dir() / speech_model(language.current)
     with tempfile.TemporaryDirectory() as d:
         wav = Path(d) / "reel.wav"
         ffmpeg.extract_audio(video, wav)
         x, sr = ffmpeg.read_wav(wav)
     env = loudness.envelope_db(x, sr)
     aud = loudness.analyse(x, sr, env, settings.min_pause_s)
-    heard = transcribe.transcribe(
-        x,
-        sr,
-        transcribe.plan_chunks(env, aud.speech_threshold_db, settings.asr_max_chunk_s),
-        model,
-    ).words
+    recognizer = transcribe.load_recognizer(model_dir)  # one for all the listens
+
+    def listen(samples: np.ndarray, chunks: list[tuple[float, float]]) -> list[Word]:
+        return transcribe.transcribe(samples, sr, chunks, model_dir, loaded=recognizer).words
+
+    heard = listen(
+        x, transcribe.plan_chunks(env, aud.speech_threshold_db, settings.asr_max_chunk_s)
+    )
 
     def relisten(t0: float, t1: float) -> list[tuple[str, float, float]]:
         t0 = max(0.0, t0)
-        part = transcribe.transcribe(
-            x[int(t0 * sr) : int(t1 * sr)], sr, [(0.0, t1 - t0)], model
-        ).words
+        part = listen(x[int(t0 * sr) : int(t1 * sr)], [(0.0, t1 - t0)])
         return [
             (tok, t0 + w.start, t0 + w.end)
             for w, said in zip(part, amounts([w.text for w in part]))

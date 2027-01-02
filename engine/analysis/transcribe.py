@@ -68,7 +68,8 @@ def plan_chunks(
     return [(a * HOP_S, b * HOP_S) for a, b in chunks if b > a]
 
 
-def _recognizer(model_dir: Path) -> sherpa_onnx.OfflineRecognizer:
+def load_recognizer(model_dir: Path) -> sherpa_onnx.OfflineRecognizer:
+    """Load the speech model, which takes over a second."""
     import sherpa_onnx  # heavy import, only when transcribing
 
     if missing(model_dir):
@@ -145,11 +146,15 @@ def transcribe(
     chunks: list[tuple[float, float]],
     model_dir: Path,
     count: Callable[[float], None] = lambda seconds: None,
+    loaded: sherpa_onnx.OfflineRecognizer | None = None,
 ) -> Transcript:
-    """count: told after each chunk how many seconds have been heard."""
+    """count: told after each chunk how many seconds have been heard.
+
+    loaded: the model of `model_dir`, when something listens more than once (load_recognizer).
+    """
     if sample_rate != 16000:
         raise ValueError("ASR expects 16 kHz audio")
-    recognizer = _recognizer(model_dir)
+    recognizer = load_recognizer(model_dir) if loaded is None else loaded
     peak = float(np.max(np.abs(samples))) or 1.0
     norm = (samples * (0.9 / peak)).astype(np.float32)  # the model's frontend dislikes quiet input
     words: list[Word] = []

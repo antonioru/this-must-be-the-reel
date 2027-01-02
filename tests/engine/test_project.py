@@ -402,8 +402,10 @@ def test_export() -> None:
             save(p / "edit/cut.json", cut)
             (p / "exports/reel-1080.mp4").unlink()
             # not one word is heard in the reel
-            with patch.object(
-                transcribe, "transcribe", return_value=Transcript(model="", chunks=[], words=[])
+            with patch.multiple(
+                transcribe,
+                load_recognizer=lambda _: None,
+                transcribe=lambda *_, **__: Transcript(model="", chunks=[], words=[]),
             ):
                 assert (
                     __main__.main(["render", "--project", str(p), "--1080"]) == 0
@@ -695,7 +697,7 @@ def test_download() -> None:
             # what a stopped run of the old way left
             (models / "m/tokens.txt").write_text("half of one")
             assert not fetch.models_present(models)
-            hears = lambda: transcribe._recognizer(models / "m")
+            hears = lambda: transcribe.load_recognizer(models / "m")
             sees = lambda: visual.analyse(None, None, models, None)
             assert refused(hears) and refused(sees), "a model that is not there, and it went on"
             fetch.download_models(models, "m")
