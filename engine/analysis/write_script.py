@@ -12,8 +12,8 @@ with remarks in between.
     Pieces in a row, up to a pause of gap_s or a line that this attempt has already said.
 4. passages
     The lines in the order they were first said, each taken from the last attempt that says it in
-    full, with the lines around it that are taken from there too, up to the first that is not.
-    What reads as a remark is no passage.
+    full, with the next ones that are taken from there too, as they stand there. What reads as a
+    remark is no passage.
 5. what was left out
     Each line stands in the script or in this list, with each of its words. So a remark is listed,
     and an attempt with a word that the one in the script lacks, beside that passage. Each is a
@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
-from itertools import groupby
+from itertools import groupby, takewhile
 
 from engine import language
 from engine.script import ends_sentence, normalize
@@ -285,8 +285,10 @@ def make(words: list[Word], gap_s: float) -> str:
         if p.line in done:
             continue
         attempt = last[p.line]
-        its = {x for x in attempt.lines - done if last[x] is attempt}
-        passages[p.a] = attempt.around(p.line, its)
+        # with what was first said after it, up to a line that this attempt lacks
+        rest = (q.line for q in pieces if q.line not in done)
+        its = takewhile(attempt.lines.__contains__, rest)
+        passages[p.a] = attempt.around(p.line, {x for x in its if last[x] is attempt})
         done |= {q.line for q in passages[p.a]}
     script = [p for run in passages.values() for p in run]
     if sum(len(p.tokens) for p in script) < SCRIPT_MIN:

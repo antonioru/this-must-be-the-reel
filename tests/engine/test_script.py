@@ -286,6 +286,22 @@ def test_make_sentence_again() -> None:
         assert BREAD in passages(md), md
 
 
+def test_make_order() -> None:
+    """The sentences stand as they were first said, also where the last attempt at one of them has
+    another one beside it, or says one between two only in part. What was forgotten at first stands
+    where the last attempt says it.
+    """
+    cat, heat = CAT.split(". ")
+    for said, want in (
+        ([CAT, BREAD, BREAD, f"{SONG} {CAT}"], [CAT, BREAD, SONG]),  # the opening again at the end
+        ([CAT, BREAD, BREAD, SONG, f"{CAT} {SONG}"], [CAT, BREAD, SONG]),
+        ([CAT, f"{cat}. It does not mind. {BREAD}"], [f"{cat}.", heat, BREAD]),
+        ([f"{CAT} {SONG}", f"{CAT} {BREAD} {SONG}"], [f"{CAT} {BREAD} {SONG}"]),
+    ):
+        md = write_script.make(apart(*said), 1.5)
+        assert passages(md) == want, md
+
+
 def test_make_alike() -> None:
     """Sentences that are alike on purpose, a pause apart, count as one said again. Those that are
     not in the script are in the list, before or after the one that is, as they were said: also
@@ -405,15 +421,6 @@ def test_make_one_word_less() -> None:
     ):
         md = write_script.make(spoken(*said), 1.5)
         assert passages(md) == want, md
-
-
-def test_make_keeps_the_order() -> None:
-    """The last attempt says the sentence in the middle only in part. What comes after it is not
-    put before it.
-    """
-    cat, heat = CAT.split(". ")
-    md = write_script.make(spoken((CAT, 0), (f"{cat}. It does not mind. {BREAD}", 20)), 1.5)
-    assert passages(md) == [f"{cat}.", heat, BREAD], md
 
 
 def test_make_once() -> None:
