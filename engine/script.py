@@ -210,10 +210,13 @@ def _strip_markdown(line: str) -> str:
     return re.sub(r"[*_`]+", "", line).strip()
 
 
+# what may follow the last mark of a word: also “ and », as German and Italian end a quotation
+CLOSING = r"[\"')\]\u201d\u2019\u201c\u00bb\u00ab]*$"
+
+
 def ends_sentence(raw: str) -> bool:
     """Whether a sentence ends with this word. Three dots end none."""
-    # also “ and », as German and Italian end a quotation
-    core = raw.rstrip("\"')\u201d\u2019\u201c\u00bb\u00ab")
+    core = re.sub(CLOSING, "", raw)
     return (
         bool(re.search(r"[.!?]$", core))
         and not core.endswith("..")
@@ -222,9 +225,7 @@ def ends_sentence(raw: str) -> bool:
 
 
 def _ends_phrase(raw: str) -> bool:
-    return bool(
-        re.search(r"([,;:\u2026\u2014]|\.\.\.?)[\"')\u201d\u2019\u201c\u00bb\u00ab]*$", raw)
-    ) or raw in ("-", "\u2013")
+    return bool(re.search(r"([,;:\u2026\u2014]|\.\.\.?)" + CLOSING, raw)) or raw in ("-", "\u2013")
 
 
 def parse(md: str, path: Path, non_spoken: list[str]) -> Script:

@@ -482,6 +482,19 @@ def test_cuts() -> None:
     )
 
 
+def test_dots() -> None:
+    """The silence after "…" stays longer than others, whichever marks close a quotation there."""
+    for closing in ("", '"', "”", "“", "»", "«"):
+        a, _, env = detect(
+            f"The quick brown fox…{closing} jumps over the lazy dog.",
+            [("The quick brown fox", 0.0), ("jumps over the lazy dog.", 2.5)],
+        )
+        words = a.transcript.words
+        (_, left), (back, _) = cuts.plan(words, 0, 8, env, -60.0, cuts.marks(a))[0]
+        kept = round(left - words[3].end + words[4].start - back, 3)
+        assert kept == cuts.BEAT_S, (closing, kept)
+
+
 def test_framing() -> None:
     fs = FramingSettings()
     shots = [

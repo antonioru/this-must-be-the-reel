@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from engine import language
-from engine.script import normalize
+from engine.script import CLOSING, normalize
 from shared import Analysis, Word
 
 from . import loudness
@@ -58,7 +58,7 @@ HOLD_S = 1.0
 BEAT_MAX_S, TIGHT_MAX_S = 1.6, 3.0
 BEAT_GAP_S = 4.0  # beats closer than this (source seconds) keep only the first
 MIN_PIECE_S = 0.4  # a beat leaves no shorter piece of the shot it is cut from
-DOTS = re.compile(r"(\.\.\.|\u2026)[\"')\u201d\u2019]*$")
+DOTS = re.compile(r"(\.\.\.|\u2026)" + CLOSING)
 
 
 @dataclass(frozen=True)

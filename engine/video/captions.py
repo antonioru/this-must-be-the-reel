@@ -27,6 +27,7 @@ import cv2
 import numpy as np
 
 from engine import language
+from engine.script import CLOSING
 from shared import CaptionWord, Model, os_differences
 
 MAX_WORDS, MAX_CHARS = 3, 16
@@ -37,8 +38,8 @@ BRIDGE_S = 0.6  # a shorter gap to the next page is bridged: no blank frames bet
 # otherwise a page stays this long after its last word (the references: +0.01-0.04 s)
 TAIL_S = 0.04
 MIN_PAGE_S = 0.35
-SENTENCE = re.compile(r"[.!?][\"')\]\u201d\u2019\u201c\u00bb\u00ab]*$")
-CLAUSE = re.compile(r"[,;:\u2014\u2013][\"')\]\u201d\u2019\u201c\u00bb\u00ab]*$")
+SENTENCE = re.compile(r"[.!?]" + CLOSING)
+CLAUSE = re.compile(r"[,;:\u2014\u2013]" + CLOSING)
 FONT = Path(__file__).parents[1] / "assets/Geist-ExtraBold.ttf"
 GREEK = next(
     (
