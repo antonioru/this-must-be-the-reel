@@ -75,6 +75,8 @@ def test_off_the_script() -> None:
     assert shown("So, Claude makes it. I feel fine.", said) == (
         "I guess So, Claude makes it. I feel fine."
     )
+    # no part of the misheard word after it
+    assert shown("So, Claude makes it.", "So, okay cloth makes it.") == "So, okay Claude makes it."
 
 
 def test_as_said() -> None:
@@ -82,12 +84,46 @@ def test_as_said() -> None:
     they were said. Not so "work" for "I've worked", nor a name that was misheard ("eye").
     """
     assert shown("I feel fine.", "I feels fine.") == "I feels fine."
-    assert caption_words._form("reason", "reasoning") and not caption_words._form("is", "i")
     written = "So what would you play? I'd play, and I've worked with an AI that didn't."
     said = "Now, what would you play? I would play, and I work with an eye that did not."
     assert shown(written, said) == (
         "Now, what would you play? I would play, and I've worked with an AI that did not."
     )
+
+
+def test_spelling() -> None:
+    """One word of the script, by what was heard for it."""
+    for written, said, reads in (
+        ("Claude,", "cloth", "Claude,"),  # another word: a name that was misheard
+        ("Feel,", "feels", "Feels,"),  # another form
+        ("reasoning", "reason", "reason"),
+        ("run", "runs", "runs"),
+        ("AI", "AIs", "AI"),  # too short to say
+        ("work", "workshop", "work"),
+        ("talk", "works", "talk"),
+        ("feel", "feels good", "feel"),
+        ("10", "tens", "10"),
+        ("So", "now", "Now"),  # another everyday word
+        ("These", "this", "This"),
+        ("A", "the", "The"),
+        ("SO", "now", "NOW"),
+        ("So", "Now,", "Now,"),
+        ("So,", "Now,", "Now,"),
+        ("So", "now then", "So"),
+        ("So", "cloth", "So"),
+        ("Claude", "now", "Claude"),
+        ("I'd", "I would", "I would"),  # a contraction in full
+        ("Didn\u2019t", "did not", "Did not"),
+        ("I'd", "I'd", "I'd"),
+        ("pre-training", "pre training", "pre-training"),
+    ):
+        ears = [
+            Word(i=i, text=text, start=i, end=i + 1, conf=0.95)
+            for i, text in enumerate(said.split())
+        ]
+        assert caption_words._spelled(written, ears, "", False) == reads, (written, said)
+        ears[0].conf = 0.8  # not surely heard
+        assert caption_words._spelled(written, ears, "", False) == written, (written, said)
 
 
 def test_capitals() -> None:
@@ -96,6 +132,10 @@ def test_capitals() -> None:
     said = "I feel fine. I guess A walk a day keeps the doctor away. So... right? safety first."
     assert shown(written, said) == (
         "I feel fine. I guess a walk a day keeps the doctor away. So... right? Safety first."
+    )
+    # a name, though the script also has the word
+    assert shown("Ask Will, he will know.", "Ask maybe Will, he will know.") == (
+        "Ask maybe Will, he will know."
     )
 
 
@@ -157,6 +197,18 @@ def test_numbers() -> None:
         ("They raised $5M last year.", "They raised $5M last year."),
     ):
         assert shown(written, said) == written
+    number = caption("I play for 104 minutes.", "I play for one hundred and four minutes.")[3]
+    assert (number.start, number.end) == (1.2, 2.7)  # from "one" to "four"
+
+
+def test_in_order() -> None:
+    """No word starts before the one before it, however their times were moved."""
+    words = [
+        CaptionWord(text="One", start=1.0, end=1.4),
+        CaptionWord(text="two", start=0.9, end=0.95),
+    ]
+    caption_words._fit_together(words, [None, None], script.parse("One", Path("t.md"), []))
+    assert [(w.start, w.end) for w in words] == [(1.0, 1.4), (1.0, 1.05)]
 
 
 def test_pages() -> None:

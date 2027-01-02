@@ -95,15 +95,19 @@ def test_words() -> None:
 def test_captions() -> None:
     """The script's spelling, but for a word that is quite another one: "allora", for "quindi"."""
     with spoken("it"):
-        assert shown(
-            "Quindi l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
-            "usano perché è facile.",
-            "Allora l'anno scorso vi ha detto, KPT non e così bravo, ma duecento persone lo "
-            "usano perche e facile.",
-        ) == (
-            "Allora l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
-            "usano perché è facile."
-        )
+        for written, said, reads in (
+            (
+                "Quindi l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
+                "usano perché è facile.",
+                "Allora l'anno scorso vi ha detto, KPT non e così bravo, ma duecento persone lo "
+                "usano perche e facile.",
+                "Allora l'anno scorso mi ha detto: ChatGPT non è così bravo, ma 200 persone lo "
+                "usano perché è facile.",
+            ),
+            ("Poi torno a casa.", "Già torno a casa.", "Già torno a casa."),  # with its accent
+            ("Un'ora dopo.", "Un ora dopo.", "Un'ora dopo."),
+        ):
+            assert shown(written, said) == reads
 
 
 voiced = [Span(start=0, end=20)]
