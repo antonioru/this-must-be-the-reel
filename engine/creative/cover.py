@@ -337,10 +337,8 @@ def _over(img: np.ndarray, pic: np.ndarray, x: float, y: float, turn: float = 0)
     img += whole[..., :3]
 
 
-def draw(
-    cover: Cover, cut: Cut, color: Color, faces: Faces, reel: Reel
-) -> tuple[np.ndarray, list[float]]:
-    """The cover (BGR), and how high each item came out, as a share of the cover's height."""
+def draw(cover: Cover, cut: Cut, color: Color, faces: Faces, reel: Reel) -> np.ndarray:
+    """The cover (BGR)."""
     photo = _photo(cut, color, cover.at)
     m, top, down = _lies(cut, faces, cover.at, cover.zoom)
 
@@ -388,7 +386,7 @@ def draw(
     items(False)
     if low:
         headline()
-    return np.clip(img, 0, 255).round().astype(np.uint8), [p.shape[0] / H for p in pics]
+    return np.clip(img, 0, 255).round().astype(np.uint8)
 
 
 def write(img: np.ndarray, out: Path) -> None:

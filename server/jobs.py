@@ -301,7 +301,7 @@ def _end_state(place: Place, s: State, state: str, at: str) -> State:
 
 
 def ask(*args: str, seconds: float, sent: str = "") -> str:
-    """What a short command of the engine prints, which is JSON.
+    """What a short command of the engine prints: JSON, or nothing.
 
     It is no job: it runs beside one. subprocess.TimeoutExpired when it takes longer than
     `seconds`, and RequestError with the command's own words when it fails.
@@ -314,7 +314,7 @@ def ask(*args: str, seconds: float, sent: str = "") -> str:
         errors="replace",
         timeout=seconds,
     )
-    if r.returncode or not r.stdout:
+    if r.returncode:
         raise RequestError(500, "invalid", said(r.stderr)["error"])
     return r.stdout
 

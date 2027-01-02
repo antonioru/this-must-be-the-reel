@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -35,7 +35,7 @@ def _cut(place: Place) -> Cut:
     return load(place.cut, Cut)
 
 
-def read(place: Place, heights: Sequence[float] = ()) -> dict:
+def read(place: Place) -> dict:
     """The cover as saved, or what a first one starts from.
 
     That is a moment of the reel's first scene, and no words yet.
@@ -45,15 +45,9 @@ def read(place: Place, heights: Sequence[float] = ()) -> dict:
     cover = saved or Cover(
         at=round((cut.scenes[0].start + cut.scenes[0].end) / 2, 2) if cut.scenes else 0
     )
-    picture, look = place.cover_picture, place.color
+    picture = place.cover_picture
     made = picture.stat().st_mtime if saved and picture.is_file() else None
-    return {
-        "cover": cover.model_dump(mode="json"),
-        "made_at": made and iso(made),
-        "heights": [*heights],
-        "stale": bool(made and look.exists() and look.stat().st_mtime > made),
-        "duration": cut.source.duration_s,
-    }
+    return {"cover": cover.model_dump(mode="json"), "made_at": made and iso(made)}
 
 
 def write(place: Place, cover: Cover) -> dict:
@@ -68,7 +62,7 @@ def write(place: Place, cover: Cover) -> dict:
         save(settings, cover)
         of = ("--project", str(place.root), "--from", str(settings), "--out", str(picture))
         try:
-            heights = json.loads(jobs.ask("cover", *of, seconds=DRAW_S))["heights"]
+            jobs.ask("cover", *of, seconds=DRAW_S)
         except subprocess.TimeoutExpired:
             raise RequestError(
                 500,
@@ -83,7 +77,7 @@ def write(place: Place, cover: Cover) -> dict:
         save(place.cover_settings, cover)
         with writing(place.cover_picture) as part:
             part.write_bytes(data)
-    return read(place, heights)
+    return read(place)
 
 
 class Wanted(NamedTuple):

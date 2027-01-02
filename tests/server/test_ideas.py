@@ -45,7 +45,6 @@ from shared import (
     Transcript,
     Word,
     entry_key,
-    house_look,
     os_differences,
     save,
 )
@@ -99,7 +98,6 @@ elif args[0] == "cover":
     if c.headline == "bad" or c.headline == "IDEA 2" and c.cutout: print("12:00:00 ERROR   reel: the cover: there is nobody", file=sys.stderr); sys.exit(1)
     if c.headline == "gone": sys.exit(9)
     Path(args[args.index("--out") + 1]).write_bytes(b"\\xff\\xd8\\xff" + c.headline.encode())
-    print(json.dumps({"heights": [0.1] * len(c.items)}))
 elif args[0] == "render":
     out = Path(args[args.index("--out") + 1])
     out.parent.mkdir(exist_ok=True)
@@ -711,7 +709,7 @@ def test_cover() -> None:
     with studio() as (d, p, call):
         at, own = f"{API}/cover", p / "cover"
         got = like("cover", call(at))
-        assert got["made_at"] is None and got["duration"] == 10 and not own.exists()
+        assert got["made_at"] is None and not own.exists()
         refused(call(f"{at}/cover.jpg"), 404, "invalid")
         c = Cover(
             at=2,
@@ -719,9 +717,7 @@ def test_cover() -> None:
             items=[CoverItem(kind="sticker", asset="overlays/sun.svg", x=0.5, y=0.5)],
         ).model_dump(mode="json")
         got = like("cover", call(at, "PUT", c))
-        assert (
-            got["cover"] == c and got["heights"] == [0.1] and got["made_at"] and not got["stale"]
-        )
+        assert got["cover"] == c and got["made_at"]
         assert (
             call(f"{at}/cover.jpg") == (200, b"\xff\xd8\xffHI")
             and like("cover", call(at))["cover"] == c
@@ -744,9 +740,6 @@ def test_cover() -> None:
         ):
             refused(call(at, "PUT", bad), 400, "invalid")
         assert contents(p) == files
-        os.utime(own / "cover.jpg", (1, 1))
-        save(p / "edit/color.json", house_look())
-        assert like("cover", call(at))["stale"]
 
 
 def test_auto_cover() -> None:

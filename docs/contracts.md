@@ -105,7 +105,7 @@ What a command takes from the project, and what it prints. `reel <command> --hel
 | `reel analyze --no-script` | also without a project: make the script from the recording |
 | `reel sfx` | `--edit P/edit`, library `library_dir()/sfx`, sounds `P/analysis/sounds.json` |
 | `reel render [--4k \| --1080]` | `--edit P/edit`, `--out P/exports/reel.mp4`, `reel-4k.mp4`, `reel-1080.mp4` |
-| `reel cover` | `--edit P/edit`, `--from P/cover/cover.json`, `--out P/cover/cover.jpg`; prints `{"heights": […]}`, of its items |
+| `reel cover` | `--edit P/edit`, `--from P/cover/cover.json`, `--out P/cover/cover.jpg` |
 | `reel cover --auto` | writes nothing, and prints `{"covers": […]}`: plain ones, with the reel's first words |
 | `reel evaluate --truth F` | `--analysis P/analysis` |
 | `reel ask [--work W]` | Claude's requests, JSON on stdin: `[{"do": …}]` → `[{"text": …}]`. `--work`: those of the helper that makes the ideas, in its folder |

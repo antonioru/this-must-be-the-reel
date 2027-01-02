@@ -234,14 +234,17 @@ def parser() -> argparse.ArgumentParser:
     )
 
     cv = sub.add_parser(
-        "cover", parents=[of], help="draw the reel's cover, the still for its post; prints JSON"
+        "cover", parents=[of], help="draw the reel's cover, the still for its post"
     )
     cv.set_defaults(run=_cover)
     cv.add_argument("--edit", type=Path, help="the edit (default: output/edit)")
     cv.add_argument(
         "--auto",
         action="store_true",
-        help="only propose plain covers for a --project: prints their settings, writes nothing",
+        help=(
+            "only propose plain covers for a --project: prints their settings as JSON, writes "
+            "nothing"
+        ),
     )
     cv.add_argument(
         "--from",
@@ -365,7 +368,7 @@ def _part[M: Model](f: Path, model: type[M]) -> M:
     return load(f, model)
 
 
-def _draw_cover(reel: Reel, settings: Path) -> tuple[np.ndarray, list[float]]:
+def _draw_cover(reel: Reel, settings: Path) -> np.ndarray:
     from .creative import cover
 
     cut = _part(reel.cut, Cut)
@@ -465,7 +468,7 @@ def _render(args: argparse.Namespace) -> int:
     try:  # its cover comes last: whatever is wrong with that, the video is there
         # not beside a preview
         if args.short and own.exists() and load(own, Cover).with_video:
-            cover.write(_draw_cover(reel, own)[0], args.out.with_suffix(".jpg"))
+            cover.write(_draw_cover(reel, own), args.out.with_suffix(".jpg"))
             log.info("its cover is in %s", args.out.with_suffix(".jpg"))
     except Exception as e:
         log.warning("%s. The video is made without its cover", e)
@@ -480,9 +483,7 @@ def _cover(args: argparse.Namespace) -> int:
             raise ValueError("say which project: --project")
         print(json.dumps({"covers": [c.model_dump(mode="json") for c in cover.plain(args.reel)]}))
         return 0
-    img, heights = _draw_cover(args.reel, args.settings or args.reel.cover_settings)
-    cover.write(img, args.out)
-    print(json.dumps({"heights": heights}))
+    cover.write(_draw_cover(args.reel, args.settings or args.reel.cover_settings), args.out)
     return 0
 
 

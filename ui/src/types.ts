@@ -132,8 +132,7 @@ export type Cover = {
   items: CoverItem[];
   with_video: boolean;
 };
-/** `heights`: of the items, as shares of the cover, in the answer to a save only. `stale`: the colours changed since it was made. */
-export type CoverState = { cover: Cover; made_at: string | null; stale: boolean; heights: number[]; duration: number };
+export type CoverState = { cover: Cover; made_at: string | null };
 export type Credit = { file: string; licence: "none" | "credit" | "own" | "unknown"; text: string };
 export type Exports = {
   refused: number; // entries of the edit that an export stops on

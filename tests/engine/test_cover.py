@@ -3,9 +3,6 @@ through the command, on a made-up recording with nobody in it (so macOS's own pa
 person, has nobody to find).
 """
 
-import contextlib
-import io
-import json
 import subprocess
 import tempfile
 from collections.abc import Sequence
@@ -126,7 +123,7 @@ def test_low() -> None:
                     None,
                     faces,
                     None,
-                )[0].astype(int)
+                ).astype(int)
 
         whole = drawn("STOP\nTHIS", cutout=False)
         letters = np.abs(whole - drawn("", cutout=False)).max(2) > 125
@@ -312,26 +309,22 @@ def test_command() -> None:
         ]
         out = Path(d) / "x/out.jpg"
 
-        def run(c: Cover) -> tuple[int, str]:
+        def run(c: Cover) -> int:
             save(own / "cover.json", c)
-            with contextlib.redirect_stdout(io.StringIO()) as o:
-                return main(["cover", "--edit", str(edit), "--out", str(out)]), o.getvalue()
+            return main(["cover", "--edit", str(edit), "--out", str(out)])
 
         # past the end: its last moment
-        code, answer = run(Cover(at=99, cutout=False, headline="HI\nTHERE", items=[red, *said]))
-        assert code == 0
-        heights, img = json.loads(answer)["heights"], cv2.imread(str(out))
-        assert (
-            img.shape == (1920, 1080, 3)
-            and len(heights) == 3
-            and abs(heights[0] - 0.2 * 1080 / 1920) < 0.002
-        ), heights
-        b, g, r = img[1152, 270].astype(int)
-        assert r > 230 and g < 40 and b < 40  # the sticker, where it was put
+        assert run(Cover(at=99, cutout=False, headline="HI\nTHERE", items=[red, *said])) == 0
+        img = cv2.imread(str(out))
+        assert img.shape == (1920, 1080, 3)
+        # the sticker, where it was put, and as large: 108 px to each side of its middle
+        for y, there in ((1152, True), (1152 + 100, True), (1152 + 116, False)):
+            b, g, r = img[y, 270].astype(int)
+            assert (r > 230 and g < 40 and b < 40) == there, y
         was = out.read_bytes()
         for bad in (
             Cover(at=0, cutout=False, items=[red.model_copy(update={"asset": "cover/red.svg"})]),
             Cover(at=0, cutout=False, items=[CoverItem(kind="bubble", text="œuf", x=0, y=0)]),
         ):
-            assert run(bad)[0] == 1 and out.read_bytes() == was
+            assert run(bad) == 1 and out.read_bytes() == was
         assert not (own / "cover.jpg").exists()
