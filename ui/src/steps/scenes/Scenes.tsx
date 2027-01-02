@@ -207,7 +207,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
   const share = job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : "";
   return (
     <Wizard stage="scenes" detail={detail} busy={!!again}
-      title={<>Your scenes <small>{minutes(length(list))}</small></>}
+      title={<>{"Your scenes "}<small>{minutes(length(list))}</small></>}
       about="Watch the video, and open a scene to use another take, to start or end it elsewhere, to change its speed, or to leave it out."
       status={again ? again + share : statusOf(look)}
       notice={wrongIn(detail, error, () => setError(null))}
@@ -247,7 +247,7 @@ function LeftOut({ all, waits, onBack }: { all: Remark[]; waits: string | null; 
       <Stack gap="sm">
         {all.map(x => (
           <Group key={x.note} justify="space-between" wrap="nowrap">
-            <span>“{x.text}” <Text span size="sm" c="dimmed">at&nbsp;{x.at}</Text></span>
+            <span>{`“${x.text}” `}<Text span size="sm" c="dimmed">{`at\u00a0${x.at}`}</Text></span>
             <Button variant="light" size="xs" flex="none" disabled={!!waits} aria-label={`Put it back: ${x.text}`}
               onClick={() => onBack(x)}>Put it back</Button>
           </Group>
@@ -283,7 +283,7 @@ function SceneCard({ slug, n, S, scene, edit, here, seconds, onStep, onChange, o
             ))}
           </div>}
           {takes.length > 1 && <>
-            <Title order={3}>{takes.length} takes of this scene</Title>
+            <Title order={3}>{`${takes.length} takes of this scene`}</Title>
             <ul className="takes">{takes.map((x, i) => {
               const mine = !out && x.take === t.take, long = length(clipsOf(S, scene, edit, x));
               return (

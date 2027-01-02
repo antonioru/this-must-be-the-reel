@@ -98,7 +98,7 @@ export function Creative() {
       <Lend open={() => setOpened(true)} reload={news.read} />
       <Card><Style value={style} onChange={setPicked} /></Card>
       <Card>
-        <Title order={2}>Do you talk about the news? <small>optional</small></Title>
+        <Title order={2}>{"Do you talk about the news? "}<small>optional</small></Title>
         <Text c="dimmed" mb="sm">Paste the links to the articles. Each one shows on a split screen while you speak about it, with the words that matter marked.</Text>
         <News news={news} heard={heard} />
       </Card>

@@ -56,7 +56,7 @@ export function Upload() {
         <Stack gap="xs" className="file">
           <Title order={2}>{video.file.name}</Title>
           {video.error ? <Text c="red.9" role="alert">{video.error}</Text>
-            : ready ? <span className="good"><IconCheck size={18} />Ready. {ready.duration_s ? `${minutes(ready.duration_s)} long` : ""}</span>
+            : ready ? <span className="good"><IconCheck size={18} />{`Ready. ${ready.duration_s ? `${minutes(ready.duration_s)} long` : ""}`}</span>
             : <><HowFar share={video.sent} label="Uploading" /><Text size="sm" c="dimmed">{video.sent < 1 ? `Uploading, ${Math.round(video.sent * 100)}% of ${bytes(video.file.size)}. Keep this page open.` : "Checking it…"}</Text></>}
           <Choose text="Choose another" variant="light" color="gray" size="xs" accept={VIDEO} onFile={f => take([f])} />
         </Stack>
@@ -80,7 +80,7 @@ export function Upload() {
         <Group wrap="nowrap" align="start">
           <ThemeIcon variant="light" size={40} radius="xl"><IconFileText size={20} /></ThemeIcon>
           <Stack gap="xs" flex={1} align="start">
-            <Title order={2}>Transcript <small>optional</small></Title>
+            <Title order={2}>{"Transcript "}<small>optional</small></Title>
             {pasting ? <Textarea w="100%" rows={5} autoFocus value={script?.text ?? ""} placeholder="Paste what you say in the video" aria-label="Transcript" onChange={e => setScript({ name: "pasted.md", text: e.target.value })} />
               : script ? <span className="good"><IconCheck size={18} />{script.name}</span> : <Text c="dimmed">If you read from a text, add it: the captions will spell everything the way it does.</Text>}
             <Group gap="xs">

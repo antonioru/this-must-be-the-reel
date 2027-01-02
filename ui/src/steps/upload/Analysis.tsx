@@ -83,7 +83,7 @@ function Which({ error, onError }: { error: string | null; onError: (text: strin
     <Wizard stage="analysis" detail={detail} notice={error && <Notice text={error} onClose={() => onError(null)} />} title={`Is this ${called(detail.language)}?`} preview={<Thumb slug={slug} />}
       about={detail.language === "en" ? "I hardly understood it. A strong accent can do that, and so can another language. Say what you speak in it, and I listen again." : "It sounds like English to me. Say what you speak in it, and I listen again."}
       back={<Button component="a" variant="default" href="/" onClick={follow}>Use another video</Button>}
-      next={<Button size="md" onClick={() => (language === "en" || all[language] ? say() : setAsking(true))}>It is {called(language)}</Button>}>
+      next={<Button size="md" onClick={() => (language === "en" || all[language] ? say() : setAsking(true))}>{`It is ${called(language)}`}</Button>}>
       <Card><Languages value={language} all={all} onChange={setLanguage} /></Card>
       <Download language={asking ? language : null} onNo={() => setAsking(false)} onYes={say} />
     </Wizard>

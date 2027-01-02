@@ -58,7 +58,7 @@ export function News({ news: { links, asked, wrong, setWrong, save, show }, hear
           <li key={url}>
             <div><a href={url} target="_blank" rel="noreferrer" title={url}><b>{host}</b><Text span size="sm" c="dimmed">{path}</Text></a>
               {find && !card && <Text size="sm" c="dimmed">{why ?? (heard && asked.includes(url) ? "Claude is on it…" : "Not in your video yet")}</Text>}</div>
-            {card && card.start !== null && <Button variant="light" size="xs" onClick={() => onWatch!(card)} leftSection={<IconPlayerPlayFilled size={12} />}>At {minutes(card.start)}</Button>}
+            {card && card.start !== null && <Button variant="light" size="xs" onClick={() => onWatch!(card)} leftSection={<IconPlayerPlayFilled size={12} />}>{`At ${minutes(card.start)}`}</Button>}
             <ActionIcon variant="light" color="gray" size="lg" aria-label={`Take out ${host}`}
               onClick={() => save(urls => urls.filter(u => u !== url))}><IconX size={16} /></ActionIcon>
           </li>

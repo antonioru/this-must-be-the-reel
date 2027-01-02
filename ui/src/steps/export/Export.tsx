@@ -90,13 +90,13 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
   const waits = busy(running, slug), odd = fresh ? doubts(made.to_check) : [];
   const wrong = !on && ["failed", "interrupted"].includes(job.state) && !(made && Date.parse(made.made_at) > Date.parse(job.ended!)) ? failure(job) : null;
   const { step, share } = where(job), stops = data?.refused ?? 0, lost = data?.left_out ?? 0, paste = toPaste(data?.credits ?? []), whose = unknown(data?.credits ?? []);
-  const look = <Anchor href={stagePath(slug, "creative")} onClick={follow}>Look at {stops + lost === 1 ? "it" : "them"}</Anchor>;
+  const look = <Anchor href={stagePath(slug, "creative")} onClick={follow}>{stops + lost === 1 ? "Look at it" : "Look at them"}</Anchor>;
   const file = made && at(slug, `exports/${encodeURIComponent(made.file)}`, made.made_at);
   return (
     <Make sign={fresh && !on ? IconCheck : IconMovie} title={on ? "Making your video" : fresh ? "Your video is ready" : "The video"}>
       {on ? <>
         <HowFar share={share} label="Making your video" />
-        <Text c="dimmed">{STEPS.export![step].text}, {left(job.started!, share) ?? "this takes some minutes"}</Text>
+        <Text c="dimmed">{`${STEPS.export![step].text}, ${left(job.started!, share) ?? "this takes some minutes"}`}</Text>
         <Button variant="light" color="gray" size="xs" onClick={() => act(async () => { await api.stop(slug, "export"); refresh(); })}>Stop</Button>
       </> : <>
         <Text c="dimmed">{fresh ? "In 4K, ready to post." : made ? "You changed something since the last one. Export it again to have it in the video." : "The finished video in 4K, ready to post."}</Text>
@@ -112,11 +112,11 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
       {fresh && !on && <>
         {odd.length > 0 && <Fold title={`${odd.length === 1 ? "One word" : `${odd.length} words`} in the captions to check`}>
           <Stack gap="xs" align="start">
-            {odd.map((o, i) => <Group key={i} gap="xs"><Button variant="light" size="xs" onClick={() => onPlay(o.at)} leftSection={<IconPlayerPlayFilled size={12} />}>“{o.written}”</Button><Text size="sm" c="dimmed">sounds like “{o.heard}”</Text></Group>)}
+            {odd.map((o, i) => <Group key={i} gap="xs"><Button variant="light" size="xs" onClick={() => onPlay(o.at)} leftSection={<IconPlayerPlayFilled size={12} />}>{`“${o.written}”`}</Button><Text size="sm" c="dimmed">{`sounds like “${o.heard}”`}</Text></Group>)}
             <Anchor href={stagePath(slug, "analysis")} onClick={follow}>Correct a word</Anchor>
           </Stack></Fold>}
         {paste && <div><Text c="dimmed" mb="xs">A sound asks for a credit. Put this under your post: “<span className="say">{paste}</span>”</Text><Copy /></div>}
-        {whose && <Text c="dimmed">Make sure you may use these sounds: {whose}</Text>}
+        {whose && <Text c="dimmed">{`Make sure you may use these sounds: ${whose}`}</Text>}
       </>}
       <Modal title="Your video" size="auto" opened={watching && !!made} onClose={() => setWatching(false)}><video className="watch" src={file ?? undefined} controls autoPlay playsInline /></Modal>
     </Make>
@@ -125,7 +125,7 @@ function Finished({ onFail, onPlay }: { onFail: (text: string | null) => void; o
 /** What is made is shown in the Finder; where there is none, it is saved. */
 const Keep = ({ href, name, what, onReveal }: { href: string; name: string; what: "video" | "picture"; onReveal: () => void }) => (MAC
   ? <Button onClick={onReveal} leftSection={<IconFolderOpen size={18} />}>Show in Finder</Button>
-  : <Button component="a" href={href} download={name} leftSection={<IconDownload size={18} />}>Save the {what}</Button>);
+  : <Button component="a" href={href} download={name} leftSection={<IconDownload size={18} />}>{`Save the ${what}`}</Button>);
 
 function Cover({ onFail }: { onFail: (text: string | null) => void }) {
   const { slug } = useReel(), { heard } = useJobsNow(), [c, setC] = useState<CoverState & { plain?: boolean } | null>(null), [busy, setBusy] = useState<string | null>(null), [typed, setTyped] = useState<string | null>(null); // typed: words that are not on it yet

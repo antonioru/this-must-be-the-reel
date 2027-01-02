@@ -32,7 +32,7 @@ export function Wizard({ stage, detail, title, about, preview, below, notice, ba
               {STAGES.map((s, i) => {
                 const [name, Sign] = STEPS[s], now = s === stage, can = !now && !!detail && opens(detail, s);
                 const done = can && detail.stages[s] === "done"; // those before it are done all the same
-                return <Stepper.Step key={s} className={done ? "done" : ""} label={<>{now && <small>Step {i + 1} of {STAGES.length}</small>}{name}</>} icon={done ? <IconCheck /> : <Sign />} progressIcon={<Sign />} completedIcon={<IconCheck />}
+                return <Stepper.Step key={s} className={done ? "done" : ""} label={<>{now && <small>{`Step ${i + 1} of ${STAGES.length}`}</small>}{name}</>} icon={done ? <IconCheck /> : <Sign />} progressIcon={<Sign />} completedIcon={<IconCheck />}
                   loading={detail?.stages[s] === "running"} allowStepSelect={can} disabled={!can && !now} aria-current={now ? "step" : undefined} aria-label={now ? undefined : name /* in one hand only its sign shows */} />;
               })}
             </Stepper>

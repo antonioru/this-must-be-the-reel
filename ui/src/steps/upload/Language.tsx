@@ -30,7 +30,7 @@ export const Languages = ({ value, all, onChange }: { value: string; all: Projec
 export const Download = ({ language, onYes, onNo }: { language: string | null; onYes: () => void; onNo: () => void }) => (
   <Modal opened={!!language} onClose={onNo} title={language && `${called(language)} needs a download`}>
     {language && <>
-      <Text>To understand {called(language)}, the app downloads 0.7 GB, once. The same download is for all the languages in the list, except English.</Text>
+      <Text>{`To understand ${called(language)}, the app downloads 0.7 GB, once. `}The same download is for all the languages in the list, except English.</Text>
       <Group justify="space-between" mt="lg"><Button variant="default" data-autofocus onClick={onNo}>Cancel</Button><Button onClick={onYes}>Download</Button></Group>
     </>}
   </Modal>
@@ -51,9 +51,9 @@ export function useLanguage(onError: (text: string) => void) {
       <Card>
         <Languages value={language} all={all} onChange={l => (l === "en" || all[l] || getting ? set(l) : setAsking(l))} />
         {getting ? <Stack gap="xs" mt="sm" align="start"><HowFar share={where(getting).share} label="Downloading" />
-            <Text size="sm" c="dimmed">Downloading what understands {called(language)}, {Math.round(where(getting).share * 100)}%. You can go on meanwhile.</Text>
+            <Text size="sm" c="dimmed">{`Downloading what understands ${called(language)}, ${Math.round(where(getting).share * 100)}%. You can go on meanwhile.`}</Text>
             <Button variant="light" color="gray" size="xs" onClick={() => api.stopModels().then(refresh, e => onError(e.message))}>Stop</Button></Stack>
-          : beta(language) && <Text size="sm" c="dimmed" mt="xs">Nobody has tried {called(language)} with a real video yet, so look over the captions before you post.</Text>}
+          : beta(language) && <Text size="sm" c="dimmed" mt="xs">{`Nobody has tried ${called(language)} with a real video yet, so look over the captions before you post.`}</Text>}
         <Download language={asking} onNo={() => setAsking(null)}
           onYes={() => { const l = asking!; set(l); api.startModels(l).then(refresh, (e: ApiError) => { if (e.code !== "busy") onError(e.message); }); }} />
       </Card>
