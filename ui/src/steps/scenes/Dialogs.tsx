@@ -6,9 +6,9 @@ import { api } from "../../api";
 import { setBlur, setGrade } from "../../preview/grade";
 import type { Color, Smoothness } from "../../types";
 import { Fold } from "../../components/Fold";
+import { Grade } from "../../components/Grade";
 import { OneOf } from "../../components/OneOf";
 import { Slider } from "../../components/Slider";
-import { Grade } from "./Grade";
 
 type Bar<K> = { key: K; name: string; from: string; to: string; min: number; max: number };
 function Sliders<K extends string>({ bars, value, onChange }: { bars: Bar<K>[]; value: Record<K, number>; onChange: (key: K, v: number) => void }) {

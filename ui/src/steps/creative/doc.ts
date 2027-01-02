@@ -1,4 +1,5 @@
 // The creative review without React: the edit's entries and what was removed, as cards, and what a decision does to them.
+import { isArticle } from "../../preview/overlays.ts"; // with its ending: a check runs this file in node as it is
 import type { Ask, Check, Creative, CreativeChange, CreativeSave, Icon, Item, LibraryFile, Line, Meme, Overlay, Refused, SoundEffect, Text, Wanted } from "../../types";
 
 /** An entry with the server's key, which names its frame, and the page's own number, which stays the same whatever changes in it. */
@@ -21,8 +22,6 @@ export type Card = {
 };
 
 export const nameOf = (e: Overlay | SoundEffect): string => ("text" in e ? e.text : e.asset);
-/** A news article: the engine names its file so (news_article.py). */
-export const isArticle = (e: Overlay | SoundEffect): boolean => "type" in e && e.type === "meme" && /\/article-/.test(e.asset);
 const both = (d: Doc) => [...d.overlays, ...d.removed.overlays];
 const all = (d: Doc) => [...both(d), ...d.effects, ...d.removed.effects];
 

@@ -36,6 +36,13 @@ export function where(job: Job, now = Date.now()): { step: number; share: number
   const share = name === "claude" ? 1 - Math.exp((Date.parse(job.started!) - now) / 300e3) : (of.indexOf(name) + (job.progress ?? 0)) / of.length;
   return { step, share: before + takes * Math.min(1, Math.max(0, share)) };
 }
+/** How long something still takes, by how long it took so far; null: too early to tell. */
+export function left(started: string, share: number, now = Date.now()): string | null {
+  const gone = (now - Date.parse(started)) / 1000, s = share > 0 ? (gone * (1 - share)) / share : 0;
+  if (share < 0.08 || gone < 10) return null;
+  const min = Math.round(s / 60) || 1;
+  return s < 50 ? "less than a minute left" : `about ${min} minute${min > 1 ? "s" : ""} left`;
+}
 /** Why a job did not do it, for people: without folders, and without what kind of an error Python calls it. `titled`: a title above it says already that it
  *  did not work, so only the reason comes, or nothing where there is none. */
 export function failure(job: Job, titled = false): string {
@@ -118,18 +125,18 @@ export function useJobs(slug: string | null): JobsNow {
   const poll = useRef(() => {});
 
   useEffect(() => {
-    let timer = 0, turn = 0, left = false, on = false;
+    let timer = 0, turn = 0, gone = false, on = false;
     const ask = async () => {
       const t = ++turn;
       clearTimeout(timer);
       try {
         const mine = slug ? await api.jobs(slug) : null, running = mine ? mine.running : (await api.projects()).running;
         const job = !running ? null : running.kind === "models" ? await api.models() : (mine && running.project === slug ? mine : await api.jobs(running.project)).jobs[running.kind];
-        if (left || t !== turn) return;
+        if (gone || t !== turn) return;
         on = atWork(running, mine?.jobs ?? null);
         setNow({ of: slug, jobs: mine?.jobs ?? null, running, job, heard: mine?.claude ?? true, asked: mine?.news ?? [], error: null });
       } catch (e) {
-        if (left || t !== turn) return;
+        if (gone || t !== turn) return;
         const { status, message } = e as ApiError;
         setNow(n => ({ ...n, error: status ? null : message })); // what the server refuses, the screen says
       }
@@ -139,7 +146,7 @@ export function useJobs(slug: string | null): JobsNow {
     poll.current = ask;
     ask();
     document.addEventListener("visibilitychange", seen);
-    return () => { left = true; clearTimeout(timer); document.removeEventListener("visibilitychange", seen); };
+    return () => { gone = true; clearTimeout(timer); document.removeEventListener("visibilitychange", seen); };
   }, [slug]);
 
   const refresh = useCallback(() => poll.current(), []);

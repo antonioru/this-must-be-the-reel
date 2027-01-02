@@ -7,27 +7,27 @@ import wand from "../../art/wand.svg";
 import { useHands } from "../../claude";
 import { Asks, useAsks } from "./Asks";
 import {
-  body, cards, isArticle, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say, takeBack, title,
-  undone, type Card as Idea, type Doc,
+  body, cards, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say, takeBack, title, undone,
+  type Card as Idea, type Doc,
 } from "./doc";
 import { heardIn, laidOut } from "./laid";
 import { News, useNews } from "./News";
 import { busy, coming, failure, useJobsNow } from "../../jobs";
+import { isArticle } from "../../preview/overlays";
 import { useReel } from "../../reel";
 import { follow, go, setGuard, stagePath } from "../../route";
 import { statusOf, useEdits } from "../../saving";
 import { editList, load, type Film } from "../scenes/edit";
-import { noFrame } from "../upload/start";
 import type { Creative as Answer, CreativeChange, IconStyle, Job } from "../../types";
 import { Hint, Write } from "../../components/Claude";
 import { Fold } from "../../components/Fold";
 import { minutes } from "../../components/format";
-import { Thumb } from "../../components/Frame";
+import { noFrame, Thumb } from "../../components/Frame";
 import { useKeys } from "../../components/keys";
 import { OneOf } from "../../components/OneOf";
 import { Viewer, type Handle } from "../../components/Viewer";
 import { Notice, Opening, Wizard } from "../../components/Wizard";
-import { Working } from "../upload/Upload";
+import { Working } from "../../components/Working";
 
 /** The styles that icons can have: what each is called, and this step's wand drawn in it. */
 const STYLES: Record<IconStyle, [name: string, art: string]> = { hand: ["Hand-drawn", wand], "8-bit": ["8-bit", wand8bit] };

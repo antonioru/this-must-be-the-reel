@@ -1,6 +1,7 @@
 import type { ColorTables } from "../types";
 
-/** Sets the SVG filter (steps/scenes/Grade.tsx) to what the server computes for a look (shared.skin_tables, color_tables). */
+/** Sets the SVG filter (components/Grade.tsx) to what the server computes for a look (shared.skin_tables,
+ *  color_tables). */
 export function setGrade(svg: SVGSVGElement, t: ColorTables): void {
   const removal = t.removal.map(v => 1 - v).reverse().join(" "); // from 1 - a detail to 1 - what goes of it
   svg.querySelectorAll(".removal > *").forEach(f => f.setAttribute("tableValues", removal));

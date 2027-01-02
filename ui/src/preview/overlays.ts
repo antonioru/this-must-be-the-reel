@@ -1,11 +1,14 @@
 // What lies on the picture, in the live preview, as the export draws it: the engine's overlays.Drawer, ported (its _motion, pose and _make_room).
-import type { Overlay, ShownEntry } from "../types";
+import type { Overlay, ShownEntry, SoundEffect } from "../types";
 import { CAPTION } from "./captions.ts"; // with its ending: a check runs this file in node as it is
 
 const FPS = 25, LANDED = 0.8, SEAM = CAPTION.baseline - CAPTION.cap / 2 - 0.5; // from a caption's place up to the top half's edge
 export type Shown = { entry: Overlay; at: ShownEntry };
 /** Its centre and size in shares of the frame; `down`: how far the picture goes down under it, `up`: the caption up. */
 export type Pose = { x: number; y: number; w: number; h: number; opacity: number; down: number; up: number };
+/** A news article: the engine names its file so (news_article.py). */
+export const isArticle = (e: Overlay | SoundEffect): boolean =>
+  "type" in e && e.type === "meme" && /\/article-/.test(e.asset);
 const topHalf = (s: Shown) => s.entry.type === "meme" && s.entry.layout === "top-half";
 
 /** Where it is at second `t` of the reel; null: not on screen. `all`: what else is, as a top-half meme can take over from another. */

@@ -1,17 +1,16 @@
 import { IconPlayerPlayFilled } from "@tabler/icons-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, at } from "../api";
-import { isArticle } from "../steps/creative/doc";
 import { captionPages, CAPTION, drawCaption, type Page } from "../preview/captions";
 import { setBlur, setGrade } from "../preview/grade";
-import { confetti, poseAt, type Shown } from "../preview/overlays";
+import { confetti, isArticle, poseAt, type Shown } from "../preview/overlays";
 import { length, out, placeAt, Player, windowOf, type Clip } from "../preview/player";
 import { SoundPreview } from "../preview/sound";
 import { useReel } from "../reel";
-import { Grade } from "../steps/scenes/Grade";
 import type { Color, Scenes, Sound } from "../types";
 import { minutes } from "./format";
 import { Under } from "./Frame";
+import { Grade } from "./Grade";
 
 /** What lies on the picture: its picture's address, too. */
 export type Laid = Shown & { src: string };

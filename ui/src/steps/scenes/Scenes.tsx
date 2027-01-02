@@ -15,11 +15,12 @@ import {
   apply, chosen, clipsOf, cutBody, editList, leave, load, nudge, saveChanged, snapshot, soundBody, speedOf, takesOf,
   type Edit, type Film, type Part,
 } from "./edit";
-import { noFrame, plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
+import { plain, putBack, remarksIn, respelled, type Remark } from "../upload/start";
 import type { Scene, SceneChange, Scenes as Takes, SceneTake } from "../../types";
 import { Hint } from "../../components/Claude";
 import { Fold } from "../../components/Fold";
 import { minutes } from "../../components/format";
+import { noFrame } from "../../components/Frame";
 import { useKeys } from "../../components/keys";
 import { Slider } from "../../components/Slider";
 import { Viewer, type Handle, type Now } from "../../components/Viewer";

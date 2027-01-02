@@ -11,9 +11,6 @@ export function stands({ stages, problem }: Card): string {
   return stages.export.state === "done" ? "Finished" : NEXT[firstStage({ stages, summary: stages.scenes.state === "blocked" ? null : ({} as never), single: false })];
 }
 
-/** For an <img> that is not there: nothing, not the browser's broken picture. */
-export const noFrame = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.src = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="; };
-
 export const isScript = (name: string) => /\.(md|markdown|txt|srt|vtt)$/i.test(name);
 /** A text file's contents: UTF-8, or else what Windows used to write (many subtitle files), as the engine reads them. */
 export function decode(data: ArrayBuffer): string {
@@ -36,9 +33,3 @@ export const respelled = (text: string, wrong: string, right: string): string =>
 
 /** How long an analysis takes: about a quarter of the video. */
 export const about = (seconds: number): string => { const min = Math.max(1, Math.round(seconds / 4 / 60)); return `about ${min} minute${min > 1 ? "s" : ""}`; };
-/** How long something still takes, by how long it took so far; null: too early to tell. */
-export function left(started: string, share: number, now = Date.now()): string | null {
-  const gone = (now - Date.parse(started)) / 1000, s = share > 0 ? (gone * (1 - share)) / share : 0;
-  if (share < 0.08 || gone < 10) return null;
-  return s < 50 ? "less than a minute left" : `about ${Math.round(s / 60) || 1} minute${Math.round(s / 60) > 1 ? "s" : ""} left`;
-}

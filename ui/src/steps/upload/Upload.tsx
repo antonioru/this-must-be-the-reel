@@ -1,17 +1,20 @@
-import { Button, Card, Group, Modal, NativeSelect, Stack, Text, Textarea, ThemeIcon, Timeline, Title, UnstyledButton } from "@mantine/core";
+import {
+  Button, Card, Group, Modal, NativeSelect, Stack, Text, Textarea, ThemeIcon, Title, UnstyledButton,
+} from "@mantine/core";
 import { IconArrowRight, IconCheck, IconCloudUpload, IconFileText, IconMovie } from "@tabler/icons-react";
-import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { api, ApiError, at } from "../../api";
-import { coming, failure, found, next, OTHER_LANGUAGE, prepares, STEPS, stepsOf, useJobsNow, where } from "../../jobs";
+import { coming, failure, found, next, OTHER_LANGUAGE, prepares, useJobsNow, where } from "../../jobs";
 import { useReel } from "../../reel";
 import { follow, go, stagePath } from "../../route";
-import { about, decode, isScript, left, noFrame, plain, remarksIn, stands } from "./start";
-import type { Card as Mine, Job, Kind, NewProject, Projects, RecordingCheck } from "../../types";
+import { about, decode, isScript, plain, remarksIn, stands } from "./start";
+import type { Card as Mine, NewProject, Projects, RecordingCheck } from "../../types";
 import { Choose } from "../../components/Choose";
 import { Fold } from "../../components/Fold";
 import { bytes, minutes } from "../../components/format";
-import { Frame, Thumb } from "../../components/Frame";
+import { Frame, noFrame, Thumb } from "../../components/Frame";
 import { HowFar, Notice, Wizard } from "../../components/Wizard";
+import { Working } from "../../components/Working";
 
 type Video = { file: File; sent: number; check: RecordingCheck | null; error: string | null; stop: () => void };
 
@@ -160,22 +163,6 @@ function Still({ file }: { file: File }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => { const url = URL.createObjectURL(file); setSrc(url); return () => URL.revokeObjectURL(url); }, [file]);
   return src ? <video src={`${src}#t=1`} muted playsInline preload="metadata" onError={() => setSrc(null)} /> : <IconMovie size={48} />;
-}
-
-/** Something that takes minutes, told step by step. `job` null: it has not been seen at work yet. `now`: what it is at, or waits for. */
-export function Working({ kind = "analyze", job, label, usually, now, onStop }: { kind?: Kind; job: Job | null; label: string; usually: string; now?: ReactNode; onStop: () => void }) {
-  const steps = job ? stepsOf(job) : STEPS[kind] ?? [], on = job?.state === "running", { step, share } = on ? where(job) : { step: 0, share: 0 };
-  return (
-    <Card>
-      <Stack gap="md" align="start">
-        <HowFar share={share} label={label} />
-        <Text c="dimmed">{(on && kind !== "creative" && left(job.started!, share)) || usually /* how long Claude takes, no count tells */}</Text>
-        <Timeline active={step} bulletSize={22} lineWidth={2}>{steps.map((s, i) => <Timeline.Item key={s.text} title={s.text} bullet={i < step && <IconCheck size={13} />} aria-current={i === step ? "step" : undefined} />)}</Timeline>
-        {now}
-        {on && <Button variant="light" color="gray" size="xs" onClick={onStop}>Stop</Button>}
-      </Stack>
-    </Card>
-  );
 }
 
 /** Step 1 of a video that is uploaded: the analysis at work, or what it found. */

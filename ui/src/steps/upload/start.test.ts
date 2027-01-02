@@ -6,7 +6,7 @@ import { bytes, minutes, when } from "../../components/format";
 
 vi.stubGlobal("location", { pathname: "/" }); // route.ts reads the address when it loads
 vi.stubGlobal("addEventListener", () => {});
-const { about, decode, isScript, left, plain, putBack, remarksIn, respelled, stands } = await import("./start");
+const { about, decode, isScript, plain, putBack, remarksIn, respelled, stands } = await import("./start");
 
 test("where a video stands", () => {
   expect((projects.projects as Card[]).map(stands)).toMatchInlineSnapshot(`
@@ -43,10 +43,8 @@ test("what the analysis left out of its script, and one of it put back", () => {
   expect(remarksIn(two).reduce(putBack, two)).toBe("[a gull] It cost $&.\n\nOr\nnot.");
 });
 
-test("how long it takes", () => {
+test("how long an analysis takes", () => {
   expect([about(725), about(30)]).toEqual(["about 3 minutes", "about 1 minute"]);
-  const start = "2026-12-20T10:00:00Z", at = (s: number) => Date.parse(start) + s * 1000;
-  expect([left(start, 0.05, at(60)), left(start, 0.5, at(5)), left(start, 0.5, at(120)), left(start, 0.9, at(180))]).toEqual([null, null, "about 2 minutes left", "less than a minute left"]);
 });
 
 test("sizes, lengths and days", () => {

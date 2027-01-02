@@ -4,7 +4,7 @@ import rules from "../../engine/language.py?raw";
 import tools from "../../engine/download_models.py?raw";
 import { api, ApiError } from "./api";
 import {
-  atWork, busy, coming, ended, failure, found, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where,
+  atWork, busy, coming, ended, failure, found, left, next, NO_MODELS, OTHER_LANGUAGE, STEPS, stepsOf, where,
 } from "./jobs";
 import type { Job, Jobs, Kind } from "./types";
 
@@ -47,6 +47,13 @@ test("how far a job is: the steps people see, by the time that they take", () =>
   expect([where({ ...jobs.models, step: { name: "speech", i: 1, n: 3 }, progress: 0.5 }).share, at("models", "person").step]).toEqual([0.47, 1]);
   const start = Date.parse("2026-12-20T10:00:00+00:00"), claude = [0, 5, 10, 40].map(min => at("creative", "claude", null, start + min * 60e3).share);
   expect(claude.every((s, i) => i === 0 || s > claude[i - 1]) && claude[0] < 0.04 && claude[3] < 0.98).toBe(true);
+});
+
+test("how long a job still takes", () => {
+  const start = "2026-12-20T10:00:00Z", at = (s: number) => Date.parse(start) + s * 1000;
+  expect([left(start, 0.05, at(60)), left(start, 0.5, at(5))]).toEqual([null, null]); // too early to tell
+  expect([left(start, 0.5, at(120)), left(start, 0.9, at(180))])
+    .toEqual(["about 2 minutes left", "less than a minute left"]);
 });
 
 test("something is at work as long as anything in the answer says so", () => {

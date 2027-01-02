@@ -80,7 +80,8 @@ ui/
     saving.ts      what the user changes in a step: as it is now, what can be taken back, and how it is saved by itself
     steps/         a folder for each step: upload/ (and the analysis), scenes/, creative/, export/. What it shows is in the .tsx files. Its
                    changes, and what is saved of them, are in the .ts files, without React
-    components/    what they share: the frame of a step (Wizard), the player (Viewer), a choice of cards, a fold, keys, what to write to Claude
+    components/    what they share: the frame of a step (Wizard), the player (Viewer), a job step by step (Working), a choice of cards,
+                   a fold, keys, what to write to Claude
     preview/       what has to match the render or run on time, without React: captions, zooms, overlays, gate, compressor, colour, the players
     theme.ts       the look: colours, type, corners, and what each component of the library does unless it is told otherwise
     styles.css     what stands where, the preview, and the sizes for a finger
