@@ -1,6 +1,6 @@
 """The cut of the reel, edit/cut.json, and what the user changed over it, edit/shots.json.
 
-The engine writes the automatic choices, the ui the user's.
+The engine writes the automatic choices, the server the user's.
 """
 
 from __future__ import annotations

@@ -27,7 +27,7 @@ def _place(name: str) -> Path:
 
 
 def projects_dir() -> Path:
-    """The folder of the projects. It is made when something is first written there."""
+    """The folder of the projects. The server makes it when it starts, and so does `reel new`."""
     return _place("projects")
 
 

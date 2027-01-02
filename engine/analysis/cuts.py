@@ -48,7 +48,7 @@ MIN_SAVE_S = 0.12  # a cut must save at least this much time
 HEAD_S = 0.05  # before a take's first sound
 END_S = 0.2  # after a take's last sound, before the cut to the next scene
 # after the edit's last sound: the references run on 0.14-0.24 s (measured as in
-# validation/check_render)
+# tests/check_render.py)
 LAST_END_S = 0.3
 MAX_SHOT_S = 5.5
 MIN_SPLIT_S = 1.0  # a split never leaves a shorter piece

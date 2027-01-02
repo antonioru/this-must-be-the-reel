@@ -68,7 +68,7 @@ Language = Literal[
 
 
 class Recording(Model):
-    """The recording a project was made from. It is read where it is, never copied or changed."""
+    """The recording a project was made from. It is read where it is, and never changed."""
 
     path: str  # absolute, resolved
     size_bytes: int

@@ -26,7 +26,7 @@ export type Jobs = { jobs: Record<Kind, Job>; running: Running | null; claude: b
 export type ApiFailure = { error: string; code: string; entries?: Refused[] };
 
 export type Stage = "analysis" | "scenes" | "creative" | "export";
-export type StageState = { state: "blocked" | "ready" | "running" | "attention" | "done"; note: string }; // note: shown on the card and strip
+export type StageState = { state: "blocked" | "ready" | "running" | "attention" | "done"; note: string }; // note: why, in words. The page shows none of it
 export type Card = {
   slug: string;
   name: string;

@@ -11,19 +11,22 @@
   reel render --4k                 the same at 2160x3840, to post: output/reel-4k.mp4
   reel render --1080               the same at 1080x1920: output/reel-1080.mp4
   reel cover                       the still for its post, as output/cover/cover.json has it
+  reel creative brief              write what a creative analysis starts from
+  reel creative check              check the overlays and sounds, and draw how they look
+  reel creative run --project rec  wait for the overlays and sounds that Claude proposes
   reel ask --project rec           what Claude asks for beside the page: JSON in, JSON out
   reel analyze --project rec       any of these for one project, in its own folder
 
 `reel analyze` writes what it finds into output/analysis/, replacing the previous run's files, and
 starts the edit in output/edit/: cut.json (the take, speed and framing of each scene), color.json
 (the house look), sound.json (the proposed sound) and three empty files that you or an agent fill
-in: shots.json (shots to frame another way than planned, see README.md), overlays.json (the icons,
-texts and memes to show, see OVERLAYS.md) and sfx.json (once the overlays are there, `reel sfx`
-proposes sounds to go with them, see SFX.md). The page (`reel-ui`, server) changes the edit; `reel
-render` reads output/edit/ and nothing else. `reel analyze` and `reel sfx` both write
-output/sounds.json, which says what each sound of library/sfx/ goes with. A new analysis of the
-same recording keeps what you saved there; for another recording, the old edit is moved aside
-(output/edit.<time>/) and a new one starts.
+in: shots.json (what you change over the plan: cuts, framing, captions, see README.md),
+overlays.json (the icons, texts and memes to show, see OVERLAYS.md) and sfx.json (once the overlays
+are there, `reel sfx` proposes sounds to go with them, see SFX.md). The page (`reel-ui`, server)
+changes the edit; `reel render` reads output/edit/ and nothing else. `reel analyze` and `reel sfx`
+both write output/sounds.json, which says what each sound of library/sfx/ goes with. A new analysis
+of the same recording keeps what you saved there; for another recording, the old edit is moved
+aside (output/edit.<time>/) and a new one starts.
 
 With --project, a folder or its name in projects/, a command takes the project's recording and
 script, reads and writes the project's analysis/, edit/ and exports/ in place of output/, and keeps

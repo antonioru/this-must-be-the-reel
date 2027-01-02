@@ -1,10 +1,10 @@
 """From the edit to a video.
 
 Reads output/edit only: cut.json (which take of each scene plays, how fast, each shot's framing and
-the words for the captions), color.json, sound.json and, when there is one, overlays.json, with the
-pictures it names and the faces it is placed by (faces.json), and sfx.json, with the sounds it
-names. The timeline (what to draw, frame by frame) is worked out from them on the way and not kept:
-the edit is the one description of the reel.
+the words for the captions), shots.json (what you changed over that), color.json, sound.json and,
+when there is one, overlays.json, with the pictures it names and the faces it is placed by
+(faces.json), and sfx.json, with the sounds it names. The timeline (what to draw, frame by frame)
+is worked out from them on the way and not kept: the edit is the one description of the reel.
 
 reel.mp4
     The edit in the reference reels' format: 720x1280, 25 fps, H.264 + AAC 48 kHz, the voice on
@@ -171,8 +171,8 @@ def placed(cut: Cut, tl: Timeline) -> list[captions.Placed]:
     """Each caption word of the cut at the time it plays in the reel.
 
     Through the clip of its scene that plays its start, at that clip's speed. A start up to 0.4 s
-    before a clip, in a pause the cut shortened, shows when the clip starts (the previous
-    engine's rule); an end past the clip's, when the clip ends.
+    before a clip, in a pause the cut shortened, shows when the clip starts; an end past the
+    clip's, when the clip ends.
     """
     # scene: [(source start, end, reel start, speed)]
     spans: dict[str, list[tuple[float, float, float, float]]] = {}

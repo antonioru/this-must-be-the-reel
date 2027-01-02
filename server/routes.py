@@ -76,7 +76,8 @@ from .reel_folder import Place
 log = logging.getLogger(__name__)
 
 DIST = Path(__file__).with_name("dist")  # the built page
-# its files. Windows'
+# the types of its files. Windows' own list, which `mimetypes` reads, can call a script text, and
+# then no browser runs it
 TYPES = {
     ".css": "text/css",
     ".html": "text/html",
@@ -84,7 +85,6 @@ TYPES = {
     ".png": "image/png",
     ".svg": "image/svg+xml",
 }
-# own list, which `mimetypes` reads, can call a script text, and then no browser runs it
 # the folder each area is in, and what it serves
 MEDIA = {
     "overlays": ("edit", {".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif"}),
