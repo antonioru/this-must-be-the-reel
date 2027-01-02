@@ -245,15 +245,7 @@ def test_check() -> None:
             == "notes.mov is not a video that can be opened here. A MOV or MP4 file works best."
         )
         got = new("--video", good, "--check")
-        assert (
-            got["path"],
-            got["name"],
-            got["width"],
-            got["height"],
-            got["fps"],
-            got["duration_s"],
-            got["size_bytes"],
-        ) == (str(good), "good.mov", 270, 480, 25, 2, good.stat().st_size), got
+        assert (got["path"], got["duration_s"]) == (str(good), 2), got
         fixture = Path(__file__).parents[2] / "tests/server/fixtures/api/recording-check.json"
         assert list(got) == list(json.loads(fixture.read_text())), (
             "another shape than the contract's example"

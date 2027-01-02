@@ -1,14 +1,7 @@
 {
  "ok": true,
  "path": "/Users/you/Movies/Reels/first-bread.mov",
- "name": "first-bread.mov",
  "problems": [],
  "duration_s": 184.2,
- "width": 1080,
- "height": 1920,
- "fps": 25.0,
- "size_bytes": 498220114,
- "models": true,
- "free_bytes": 12400000000,
- "needed_bytes": 1000000000
+ "models": true
 }

@@ -1,7 +1,6 @@
 {
  "ok": false,
  "path": "/Users/you/Movies/Reels/notes.mov",
- "name": "notes.mov",
  "problems": [
   {
    "code": "not_video",
@@ -13,11 +12,5 @@
   }
  ],
  "duration_s": null,
- "width": null,
- "height": null,
- "fps": null,
- "size_bytes": 2048,
- "models": false,
- "free_bytes": 400000000,
- "needed_bytes": 1000000000
+ "models": false
 }

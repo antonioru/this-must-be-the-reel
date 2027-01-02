@@ -24,6 +24,7 @@ from shared import (
     SLUG,
     Project,
     Recording,
+    Source,
     models_dir,
     now,
     projects_dir,
@@ -62,19 +63,20 @@ def check_recording(video: Path, script_file: Path | None = None) -> dict:
     Writes nothing.
     """
     video = video.expanduser().resolve()
-    problems: list[dict[str, str]] = []
-    out = dict(
-        ok=False,
+    problems, src = _checked(video, script_file)
+    return dict(
+        ok=not problems,
         path=str(video),
-        name=video.name,
         problems=problems,
-        duration_s=None,
-        width=None,
-        height=None,
-        fps=None,
-        size_bytes=None,
+        duration_s=src and src.duration_s,
         models=models_present(models_dir()),
     )
+
+
+def _checked(video: Path, script_file: Path | None) -> tuple[list[dict[str, str]], Source | None]:
+    """What is wrong with a recording and its script, and what ffprobe says of the recording."""
+    problems: list[dict[str, str]] = []
+    src = None
 
     def bad(code: str, **words: object) -> None:
         problems.append({"code": code, "text": PROBLEMS[code].format(**words)})
@@ -91,13 +93,12 @@ def check_recording(video: Path, script_file: Path | None = None) -> dict:
         return True
 
     if readable(video):
-        out["size_bytes"] = video.stat().st_size
         try:
             ffmpeg.require_ffmpeg()
         except RuntimeError:
             bad("no_ffmpeg")
         else:
-            _look(video, out, bad)
+            src = _look(video, bad)
     if script_file is not None and readable(script_file := script_file.expanduser().resolve()):
         if script_file.suffix.lower() not in SCRIPT_ENDINGS:
             bad("script_type", name=script_file.name)
@@ -112,15 +113,16 @@ def check_recording(video: Path, script_file: Path | None = None) -> dict:
     free = shutil.disk_usage(at).free
     if free < NEEDED:
         bad("no_room", free=_gb(free), needed=_gb(NEEDED))
-    return out | dict(ok=not problems, free_bytes=free, needed_bytes=NEEDED)
+    return problems, src
 
 
-def _look(video: Path, out: dict, bad: Callable[..., None]) -> None:
-    """The recording's length and picture into `out`, or what is wrong with its streams."""
+def _look(video: Path, bad: Callable[..., None]) -> Source | None:
+    """What the recording is, None when something is wrong with its streams."""
     try:
         found = ffmpeg.streams(video)
     except subprocess.CalledProcessError:
-        return bad("not_video", name=video.name)
+        bad("not_video", name=video.name)
+        return None
     picture, sound = found["video"], found["audio"]
     if picture and picture.get("disposition", {}).get("attached_pic"):  # a song's cover
         picture = None
@@ -132,10 +134,10 @@ def _look(video: Path, out: dict, bad: Callable[..., None]) -> None:
         bad("no_sound", name=video.name)
     else:
         try:
-            src = ffmpeg.probe(video)
+            return ffmpeg.probe(video)
         except (ValueError, KeyError, ZeroDivisionError):  # no length, no size or no frame rate
-            return bad("not_video", name=video.name)
-        out.update(duration_s=src.duration_s, width=src.width, height=src.height, fps=src.fps)
+            bad("not_video", name=video.name)
+    return None
 
 
 def new(
@@ -145,14 +147,11 @@ def new(
     name = (name or "").strip()
     if len(name) > 80:
         raise ValueError("a reel's name has at most 80 characters")
-    found = check_recording(video, script_file)
-    if not found["ok"]:
-        return {"ok": False, "problems": found["problems"]}
-    video = Path(found["path"])
-    recording = Recording(
-        mtime=video.stat().st_mtime,
-        **{k: found[k] for k in ("path", "size_bytes", "duration_s", "width", "height", "fps")},
-    )
+    video = video.expanduser().resolve()
+    problems, src = _checked(video, script_file)
+    if problems or not src:
+        return {"ok": False, "problems": problems}
+    recording = Recording(**src.model_dump(include=set(Recording.model_fields)))
     projects = projects_dir()
     projects.mkdir(parents=True, exist_ok=True)
     # whole, or not there at all

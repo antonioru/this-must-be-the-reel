@@ -46,16 +46,9 @@ export type Detail = Card & {
 export type RecordingCheck = {
   ok: boolean; // the recording and the room; not the models
   path: string;
-  name: string;
   problems: { code: string; text: string }[];
   duration_s: number | null;
-  width: number | null;
-  height: number | null;
-  fps: number | null;
-  size_bytes: number | null;
   models: boolean; // those that every video needs; the languages have theirs (Projects)
-  free_bytes: number;
-  needed_bytes: number;
 };
 
 export type Script = { text: string; source: "given" | "generated" | "none" };

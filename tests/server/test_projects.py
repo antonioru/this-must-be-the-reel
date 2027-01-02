@@ -36,8 +36,7 @@ said = [video.read_text()] + ([Path(args[args.index("--script") + 1]).read_text(
 if "crash" in said: print("12:00:00 ERROR   reel: it broke", file=sys.stderr); sys.exit(1)
 problems = [{"code": c, "text": f"{c} of {args[-1]}"} for c in said if c.isidentifier() and "_" in c]
 if "--check" in args:
-    print(json.dumps(dict(ok=not problems, path=str(video), name=video.name, problems=problems, duration_s=9.5, width=1080, height=1920,
-                          fps=25.0, size_bytes=4, models=True, free_bytes=1, needed_bytes=1)))
+    print(json.dumps(dict(ok=not problems, path=str(video), problems=problems, duration_s=9.5, models=True)))
 elif problems: print(json.dumps({"ok": False, "problems": problems}))
 else:
     folder = projects_dir() / "a-reel"; folder.mkdir(parents=True)

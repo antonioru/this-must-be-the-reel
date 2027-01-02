@@ -120,8 +120,7 @@ when it made nothing. With `--check` it never makes anything, and prints a `Reco
 
 - `ok` is about the recording, the script and the room. `models: false` is separate, and about the models that every video needs: each language has its own
   answer (C10).
-- `needed_bytes` = 1 GB.
-- The codes of `problems`: `no_file not_readable not_video no_picture no_sound no_ffmpeg no_room bad_script script_type`.
+- The codes of `problems`: `no_file not_readable not_video no_picture no_sound no_ffmpeg no_room bad_script script_type`. `no_room`: less than 1 GB is free.
 
 `reel creative check` exits 0 when it refuses entries: that is a result, in `check.json`. Only without a project and without `--json` it exits 1 then.
 
