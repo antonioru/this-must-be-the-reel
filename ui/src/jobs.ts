@@ -12,7 +12,9 @@ const DOING: Record<Kind, string> = {
 export const STEPS: Partial<Record<Kind, { text: string; of: string[]; takes: number }[]>> = {
   models: [{ text: "Getting the one that listens", of: ["speech"], takes: 0.94 }, { text: "Getting the ones that see", of: ["face", "person"], takes: 0.06 }],
   analyze: [{ text: "Listening to your voice", of: ["probe", "audio", "sound"], takes: 0.04 }, { text: "Writing down what you say", of: ["asr"], takes: 0.26 },
-            { text: "Watching your face", of: ["visual"], takes: 0.68 }, { text: "Picking your best takes", of: ["detect"], takes: 0.02 }],
+            { text: "Watching your face", of: ["visual"], takes: 0.68 },
+            // `report` was the last step of version 0.1.2
+            { text: "Picking your best takes", of: ["detect", "report"], takes: 0.02 }],
   creative: [{ text: "Watching your video", of: ["brief"], takes: 0.03 }, { text: "Coming up with ideas", of: ["claude"], takes: 0.94 },
              { text: "Trying them out", of: ["check", "finish"], takes: 0.03 }],
   export: [{ text: "Drawing every frame", of: ["draw"], takes: 0.9 }, { text: "Mixing the sound", of: ["sound"], takes: 0.03 },

@@ -9,14 +9,13 @@ export type JobState = "idle" | "running" | "done" | "failed" | "stopped" | "int
 export type Job = {
   kind: Kind;
   state: JobState;
-  step: { name: string; i: number; n: number } | null; // the last step started
+  step: { name: string; i: number } | null; // the last step started, and its place among them
   progress: number | null; // 0 to 1 WITHIN that step; null when it has no count
   detail: string | null; // the last "now …" line
   started: string | null; // ISO
   ended: string | null;
   error: string | null; // failed, interrupted: a sentence
   options: Record<string, string | number>;
-  log: string; // its last 40 lines
 };
 export type Running = { project: string; name: string; kind: Kind; started: string };
 export type Jobs = { jobs: Record<Kind, Job>; running: Running | null; claude: boolean; news: string[] }; // claude: a conversation hears what the page wants of it. news: the news links that Claude is to show now
@@ -96,7 +95,6 @@ export type Creative = {
   check: Check | null;
   check_stale: boolean;
   report: Report | null;
-  seconds: number; // the reel's length, 0 without a check
 };
 export type CreativeSave = {
   rev: string;

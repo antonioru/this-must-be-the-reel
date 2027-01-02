@@ -132,7 +132,6 @@ def creative(place: Place) -> dict:
         "check": check and check.model_dump(mode="json"),
         "check_stale": stale,
         "report": report and report.model_dump(mode="json"),
-        "seconds": check.amount.seconds if check else 0,
     }
 
 

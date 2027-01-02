@@ -162,11 +162,7 @@ def test_said() -> None:
         "12:00:02 WARNING a: now  \n"
     )
     s = said(log)
-    assert (s["step"], s["progress"], s["detail"]) == (
-        {"name": "asr", "i": 4, "n": 6},
-        0.25,
-        " ",
-    ), s
+    assert (s["step"], s["progress"], s["detail"]) == ({"name": "asr", "i": 4}, 0.25, " "), s
     # a count belongs to the step before it
     assert said(log + "12:00:03 INFO    a: step visual 5/6\n")["progress"] is None
     assert said("12:00:00 INFO    a: drawn 1 of 2 frames")["progress"] is None
@@ -223,9 +219,6 @@ def test_said() -> None:
         assert said(well)["done"], well
     for cut in (log, end + log, log + "12:00:03 INFO    a: 2 of 3 done\n"):
         assert not said(cut)["done"], cut
-    assert said("\n".join(map(str, range(100))))["log"].splitlines() == [
-        str(i) for i in range(60, 100)
-    ]
 
 
 def test_commands() -> None:
@@ -287,7 +280,7 @@ def test_each_kind() -> None:
             job = now["jobs"][kind]
             assert (job["state"], job["step"], job["progress"], job["detail"]) == (
                 "running",
-                {"name": "draw", "i": 1, "n": 3},
+                {"name": "draw", "i": 1},
                 0.25,
                 "41 turns so far",
             ), job
@@ -302,11 +295,7 @@ def test_each_kind() -> None:
             assert (job["state"], job["error"], job["progress"]) == ("done", None, None) and job[
                 "ended"
             ], job
-            assert (
-                job["step"] == {"name": "sound", "i": 2, "n": 3}
-                and "drawn 1 of 4" in job["log"]
-                and free()
-            ), job
+            assert job["step"] == {"name": "sound", "i": 2} and free(), job
         assert (
             like("models", call("/api/models"))["state"] == "done"
             and (d / "projects/.jobs/models.log").exists()
@@ -553,7 +542,7 @@ def test_an_earlier_version() -> None:
         now = like("jobs", call(f"{reel}/jobs"))
         assert now["running"] == held
         was = now["jobs"].pop("analyze")
-        assert was["state"] == "done" and was["step"] == {"name": "report", "i": 7, "n": 7}
+        assert was["state"] == "done" and was["step"] == {"name": "report", "i": 7}
         assert {j["state"] for j in now["jobs"].values()} == {"idle"}
         assert refused(call(f"{reel}/jobs/export", "POST"), 409, "busy").startswith(
             'A job of "A reel" is running.'

@@ -3,8 +3,7 @@
  "state": "stopped",
  "step": {
   "name": "draw",
-  "i": 1,
-  "n": 3
+  "i": 1
  },
  "progress": 0.5543,
  "detail": null,
@@ -13,6 +12,5 @@
  "error": null,
  "options": {
   "size": "4k"
- },
- "log": "18:58:05 INFO    render: step draw 1/3\n18:58:49 INFO    render: drawn 240 of 433 frames"
+ }
 }

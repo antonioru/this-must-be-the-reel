@@ -216,9 +216,7 @@ def checks(d: Path) -> int:
 def test_decide() -> None:
     with studio() as (d, p, call):
         got = like("creative", call(f"{API}/creative"))
-        assert [x["key"] for x in got["overlays"]] == [
-            entry_key(e) for e in (SUN, CAT, HI)
-        ] and got["seconds"] == 9.5
+        assert [x["key"] for x in got["overlays"]] == [entry_key(e) for e in (SUN, CAT, HI)]
         assert (
             not got["check_stale"]
             and got["report"] is None
@@ -269,7 +267,7 @@ def test_decide() -> None:
         assert json.loads(call(f"{API}/creative")[1])["check_stale"]
         (p / "creative/check.json").write_text("{")
         got = json.loads(call(f"{API}/creative")[1])
-        assert got["check"] is None and got["check_stale"] and got["seconds"] == 0
+        assert got["check"] is None and got["check_stale"]
 
 
 def test_change() -> None:

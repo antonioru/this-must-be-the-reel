@@ -132,7 +132,7 @@ Commands log to stderr (`HH:MM:SS LEVEL name: message`). The runner reads four f
 
 | message | example | regular expression, on the message |
 |---|---|---|
-| a step starts | `step asr 4/6` | `^step ([a-z-]+) (\d+)/(\d+)$` |
+| a step starts | `step asr 4/6` | `^step ([a-z-]+) (\d+)/\d+$` |
 | a count within it | `drawn 120 of 1950 frames` | `^(\w[\w ]*?) (\d+) of (\d+) (frames\|seconds\|MB)$` |
 | a line for the user | `now drawing a coffee mug` | `^now (.+)$` |
 | the command ended well, always its last message | `done` | `^done$` |

@@ -217,8 +217,7 @@ def said(text: str) -> dict:
     """
     step = progress = detail = error = last = None
     done = False
-    lines = text.splitlines()  # \r ends one too: ffmpeg's own counter
-    for line in lines:
+    for line in text.splitlines():  # \r ends one too: ffmpeg's own counter
         m = re.match(r"\d\d:\d\d:\d\d ([A-Z]+) +[\w.]+: (.*)", line)
         if not m:
             # ffmpeg's and OpenCV's own lines begin so. They are no reason: ffmpeg writes some when
@@ -233,21 +232,14 @@ def said(text: str) -> dict:
         done = m[2] == "done"
         if m[1] == "ERROR":
             error = m[2]
-        if s := re.fullmatch(r"step ([a-z-]+) (\d+)/(\d+)", m[2]):
-            step, progress = {"name": s[1], "i": int(s[2]), "n": int(s[3])}, None
+        if s := re.fullmatch(r"step ([a-z-]+) (\d+)/\d+", m[2]):
+            step, progress = {"name": s[1], "i": int(s[2])}, None
         elif c := re.fullmatch(r"(\w[\w ]*?) (\d+) of (\d+) (frames|seconds|MB)", m[2]):
             progress = round(min(1.0, int(c[2]) / int(c[3])), 4) if step and int(c[3]) else None
         elif d := re.fullmatch(r"now (.+)", m[2]):
             detail = d[1]
     error = TEXT["disk_full"] if FULL.search(text) else (error or last or TEXT["cut_off"])[:300]
-    return {
-        "step": step,
-        "progress": progress,
-        "detail": detail,
-        "error": error,
-        "done": done,
-        "log": "\n".join(lines[-40:]),
-    }
+    return {"step": step, "progress": progress, "detail": detail, "error": error, "done": done}
 
 
 def _said(place: Place, kind: str) -> dict:
@@ -274,9 +266,7 @@ def read(place: Place, kind: str) -> dict:
                 s = _end_state(place, s, state, at)
         time.sleep(patience)
     told = _said(place, kind) if s.state != "idle" else said("")
-    return {k: told[k] for k in ("step", "progress", "detail", "log")} | s.model_dump(
-        exclude={"ending"}
-    )
+    return {k: told[k] for k in ("step", "progress", "detail")} | s.model_dump(exclude={"ending"})
 
 
 def _end_state(place: Place, s: State, state: str, at: str) -> State:

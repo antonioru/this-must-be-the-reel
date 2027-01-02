@@ -225,9 +225,7 @@ def test_one_story() -> None:
     )
     for kind in ("overlays", "effects"):
         assert {x["entry"]["by"] for x in c[kind]} == {"auto", "user"}
-    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"} and c[
-        "seconds"
-    ] == check["amount"]["seconds"]
+    assert {x["entry"]["type"] for x in c["overlays"]} == {"icon", "text", "meme"}
     assert {x["licence"] for x in exports["credits"]} == {
         "none",
         "credit",
