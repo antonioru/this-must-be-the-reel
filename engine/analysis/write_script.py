@@ -257,7 +257,7 @@ def make(words: list[Word], gap_s: float) -> str:
     # sentences, where a remark in both joined them
     left_out: list[_Piece] = []
     for p in sorted((p for p in pieces if p.line in remarks), key=lambda p: -len(p.tokens)):
-        if not any(p.tokens == q.tokens or _same(p.tokens, q.tokens) for q in left_out):
+        if not any(p.tokens == q.tokens or _again(p, q) for q in left_out):
             left_out.append(p)
     passages: list[list[_Piece]] = []
     for p in pieces:

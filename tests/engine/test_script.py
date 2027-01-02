@@ -202,6 +202,10 @@ def test_make_left_out() -> None:
         spoken((a, 0), (BREAD, 10), ("no wait", 20), (BREAD, 25), (b, 35), (BREAD, 45)), 1.5
     )
     assert f": {a}]" in md and f": {b}]" in md and md.count("Left out") == 2, md
+    # alike, but said in one breath: each is listed
+    alike = spoken((CAT, 0), (CAT, 10), ("Nobody owns the plan. Nobody reads the plan.", 20))
+    md = write_script.make(alike, 1.5)
+    assert ": Nobody owns the plan.]" in md and ": Nobody reads the plan.]" in md, md
 
 
 def test_make_pieces() -> None:
