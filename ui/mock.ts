@@ -37,7 +37,9 @@ export const mock = (): Plugin => {
   let since = new Date().toISOString()
 
   const set = (j: string, k: string) => {
-    [job, kind, since] = [j, k, new Date().toISOString()]
+    job = j
+    kind = k
+    since = new Date().toISOString()
   }
 
   return {
@@ -56,7 +58,7 @@ export const mock = (): Plugin => {
       const all = read('projects')
       const jobs = read('jobs')
       const on = job === 'running'
-      all.projects[0].stages[STAGE[kind] ?? 'creative'] = on ? 'running' : job === 'done' ? 'done' : 'ready'
+      all.projects[0].stages[STAGE[kind] ?? 'creative'] = ['running', 'done'].includes(job) ? job : 'ready'
       if (kind !== 'export') all.projects[0].stages.export = 'ready'
       jobs.jobs.export = { ...jobs.jobs.export, state: 'done' }
       Object.assign(jobs.jobs[kind], {

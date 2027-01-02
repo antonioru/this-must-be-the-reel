@@ -48,7 +48,8 @@ export const go = (path: string, { replace = false } = {}): void => {
     show(path)
   }
 
-  guard ? guard(leave) : leave()
+  if (guard) guard(leave)
+  else leave()
 }
 
 addEventListener('popstate', () => {

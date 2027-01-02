@@ -21,11 +21,16 @@ export const poseAt = (s: Shown, all: Shown[], t: number): Pose | null => {
   const o = s.entry
   const i = track.findLastIndex(p => p[0] <= t + 1e-3)
   if (t < start - 1e-6 || t >= end - 1e-6 || !track.length) return null
-  let [t0, x, y, w, h, down] = track[Math.max(0, i)]
+  const place = track[Math.max(0, i)]
+  const [t0, , , , , down] = place
+  let [, x, y, w, h] = place
   const next = track[i + 1]
   if (i >= 0 && next && next[0] - t0 < 0.15) { // it moves with something: a place every 0.1 s
-    const k = (t - t0) / (next[0] - t0);
-    [x, y, w, h] = [x, y, w, h].map((v, j) => v + k * (next[j + 1] - v))
+    const k = (t - t0) / (next[0] - t0)
+    x += k * (next[1] - x)
+    y += k * (next[2] - y)
+    w += k * (next[3] - w)
+    h += k * (next[4] - h)
   }
   const relay = topHalf(s) && all.some(q => q !== s && topHalf(q) && !q.entry.exit_dur && Math.abs(q.at.end - start) < 1e-3)
   const u = relay ? 1 : Math.min(1, (t - start + 1 / FPS) / o.enter_dur)

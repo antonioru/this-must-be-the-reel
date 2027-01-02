@@ -58,17 +58,17 @@ export const captionPages = (clips: Spoken[]): Page[] => {
   const clause = /[,;:\u2014\u2013]["')\]\u201d\u2019\u201c\u00bb\u00ab]*$/
   for (const w of placed) { // captions.pages
     const g = groups.at(-1)
-    const p = g?.at(-1)!
-    if (g && !(
-      g.length >= CAPTION.words
+    const p = g?.at(-1)
+    const full = !g || !p
+      || g.length >= CAPTION.words
       || [...g, w].map(x => x[0]).join(' ').length > CAPTION.chars
       || sentence.test(p[0])
       || (clause.test(p[0]) && g.length >= 2)
       || w[1] - p[2] > CAPTION.gap
       || w[2] - g[0][1] > CAPTION.page
       || w[3] !== p[3]
-    )) g.push(w)
-    else groups.push([w])
+    if (full) groups.push([w])
+    else g.push(w)
   }
   const out: Page[] = []
   groups.forEach((g, k) => {

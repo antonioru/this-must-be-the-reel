@@ -50,9 +50,10 @@ const upload = (file: File, sent: (share: number) => void): { done: Promise<Reco
     x.open('POST', `/api/uploads?${query({ name: file.name })}`)
     x.responseType = 'json'
     x.upload.onprogress = e => sent(e.loaded / e.total)
-    x.onload = () => (x.status < 300 && x.response
-      ? ok(x.response)
-      : no(x.response?.error ? new ApiError(x.status, x.response) : silent(x.status)))
+    x.onload = () => {
+      if (x.status < 300 && x.response) ok(x.response)
+      else no(x.response?.error ? new ApiError(x.status, x.response) : silent(x.status))
+    }
     x.onerror = () => no(new ApiError(0, OFFLINE))
     x.send(file)
   })

@@ -54,8 +54,7 @@ test('the example answers are what types.ts says', { timeout: 60000 }, () => {
   const names = readdirSync(dir).map(f => f.replace('.json', ''))
   expect(names.sort()).toEqual(Object.keys(TYPES).sort())
   const head = 'import type * as T from "../types";\n'
-  expect(check(head + names
-    .map((n, i) => `export const x${i}: T.${TYPES[n]} = ${readFileSync(`${dir}${n}.json`, 'utf8')};`)
-    .join('\n'))).toBe('')
+  const answers = names.map((n, i) => `export const x${i}: T.${TYPES[n]} = ${readFileSync(`${dir}${n}.json`, 'utf8')};`)
+  expect(check(head + answers.join('\n'))).toBe('')
   expect(check(`${head}export const x: T.SoundLevel = { on: 1, off: "2" };`)).toContain('TS2322') // it does look
 })

@@ -44,8 +44,10 @@ export class Queue {
 export type Look<T> = { now: T, steps: number, saving: boolean | null, error: string | null }
 
 /** What the bar below says of them. */
-export const statusOf = ({ steps, saving, error }: Look<unknown>): string =>
-  saving ? 'Saving…' : steps && !error && saving !== null ? 'Saved' : ''
+export const statusOf = ({ steps, saving, error }: Look<unknown>): string => {
+  if (saving) return 'Saving…'
+  return steps && !error && saving !== null ? 'Saved' : ''
+}
 
 /** `save` saves what there is then. It throws why it cannot be saved: then the changes stay on the page, and go with
  *  the next one. */

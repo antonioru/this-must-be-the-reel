@@ -94,7 +94,8 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
         let t = 0
         for (const c of queue) {
           const b = bars.at(-1)
-          b?.[0] === c.scene ? b[2] += out(c) : bars.push([c.scene, t, t + out(c)])
+          if (b?.[0] === c.scene) b[2] += out(c)
+          else bars.push([c.scene, t, t + out(c)])
           t += out(c)
         }
       }
@@ -103,8 +104,9 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
         p.halt()
       }
       let down = 0
-      let up = 0;
-      [...layer.current!.children].forEach((el, k) => {
+      let up = 0
+      const pictures = [...layer.current!.children]
+      pictures.forEach((el, k) => {
         const s = laid[k]
         const pose = s && reel ? poseAt(s, laid, m.at) : null
         const img = el as HTMLImageElement
@@ -295,7 +297,8 @@ export const Viewer = ({ S, list, color, sound, graded = true, laid = NONE, hear
               aria-label="Where in the video"
               onInput={(e) => {
                 const t = Number(e.currentTarget.value)
-                player.current.playing ? from(t) : show(t)
+                if (player.current.playing) from(t)
+                else show(t)
               }}
             />
           </div>

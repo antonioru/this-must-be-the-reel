@@ -59,7 +59,8 @@ const seekTo = (v: HTMLVideoElement, t: number) => new Promise<unknown>((done) =
     v.addEventListener('seeked', done, { once: true })
     v.currentTime = t
   }
-  v.readyState >= 1 ? go() : v.addEventListener('loadedmetadata', go, { once: true })
+  if (v.readyState >= 1) go()
+  else v.addEventListener('loadedmetadata', go, { once: true })
 })
 
 /** Where the player is: the clip on screen, how far into all that plays, in seconds of the edit, and the recording's second. */
@@ -235,23 +236,32 @@ export class Player {
       this.qi = list.length
     }
     else if (this.mode === 'edit') {
-      const cur = this.queue[this.qi]
-      const t = this.vids[this.front].currentTime
-      if (list.length === this.queue.length && list.every((c, i) => {
+      const same = list.length === this.queue.length && list.every((c, i) => {
         const q = this.queue[i]
         return c.take === q.take && c.start === q.start && Math.abs(c.end - q.end) < 0.05
-      })) {
-        this.queue = list // the same time plays, to a frame: another speed or framing applies at once
+      })
+      if (same) { // the same time plays, to a frame: another speed or framing applies at once
+        this.queue = list
         this.vids[this.front].playbackRate = list[this.qi].speed
         this.cueNext()
       }
-      else { // on from the same moment, or from the start of its scene when that is gone, or from what comes in its place
-        const at = list.findIndex(c => c.scene === cur.scene && c.start <= t && t < c.end)
-        const [i, offset] = at >= 0 ? [at, t - list[at].start] : list.some(c => c.scene === cur.scene) ? [firstClip(list, cur.scene), 0] : placeAt(list, length(this.queue.slice(0, this.qi)))
-        this.playing ? this.start(list, i, 'edit', offset) : this.cue(list, i, offset)
+      else {
+        const [i, offset] = this.goesOn(list)
+        if (this.playing) this.start(list, i, 'edit', offset)
+        else this.cue(list, i, offset)
       }
     }
     this.on.paint()
+  }
+
+  /** Where another list goes on: at the same moment, or at the start of its scene when that is gone, or at what comes in its place. */
+  private goesOn(list: Clip[]): [number, number] {
+    const { scene } = this.queue[this.qi]
+    const t = this.vids[this.front].currentTime
+    const at = list.findIndex(c => c.scene === scene && c.start <= t && t < c.end)
+    if (at >= 0) return [at, t - list[at].start]
+    if (list.some(c => c.scene === scene)) return [firstClip(list, scene), 0]
+    return placeAt(list, length(this.queue.slice(0, this.qi)))
   }
 
   /** Sets the crop of the frame on screen, and says where that is; null: nothing cued. */

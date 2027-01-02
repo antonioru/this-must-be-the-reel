@@ -175,7 +175,7 @@ test('Claude hears when its change is saved, or why it was not taken', async () 
 
 test('nobody leaves with something unsaved, and what cannot be saved holds them once', async () => {
   let answer = () => {}
-  let lost = (_why: Error) => {}
+  let lost: (why: Error) => void = () => {}
   const { e } = open(() => new Promise<void>((done, fail) => {
     answer = done
     lost = fail

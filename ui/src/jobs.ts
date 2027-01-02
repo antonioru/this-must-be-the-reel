@@ -112,13 +112,16 @@ export const next = (analyze: Job, models: Job, scenes: string | null = null, la
 } => {
   if ((models.options.language ?? 'en') === 'en' !== (language === 'en')) models = { ...models, state: 'idle' }
   if (sure && analyze.state === 'failed' && analyze.error?.startsWith(OTHER_LANGUAGE)) { // answered
-    [analyze, scenes] = [{ ...analyze, state: 'idle' }, null]
+    analyze = { ...analyze, state: 'idle' }
+    scenes = null
   }
   if (scenes && !(over(analyze) && Date.parse(scenes) < Date.parse(analyze.ended!))) return { kind: 'analyze', wrong: null, auto: false }
   const gone = analyze.state === 'failed' && !!analyze.error?.startsWith(NO_MODELS)
   // a good fetch: below 0, it came after the analysis
   const since = models.state === 'done' ? Date.parse(analyze.started!) - Date.parse(models.ended!) : Infinity
-  const wrong = over(models) ? models : over(analyze) && (!gone || (since >= 0 && since < 3600e3)) ? analyze : null
+  let wrong: Job | null = null
+  if (over(models)) wrong = models
+  else if (over(analyze) && (!gone || (since >= 0 && since < 3600e3))) wrong = analyze
   return {
     kind: wrong === models || (gone && since >= 0) ? 'models' : 'analyze',
     wrong,
@@ -192,7 +195,9 @@ export const useJobs = (slug: string | null): JobsNow => {
       try {
         const mine = slug ? await api.jobs(slug) : null
         const running = mine ? mine.running : (await api.projects()).running
-        const job = !running ? null : running.kind === 'models' ? await api.models() : (mine && running.project === slug ? mine : await api.jobs(running.project)).jobs[running.kind]
+        let job: Job | null = null
+        if (running?.kind === 'models') job = await api.models()
+        else if (running) job = (mine && running.project === slug ? mine : await api.jobs(running.project)).jobs[running.kind]
         if (gone || t !== turn) return
         on = atWork(running, mine?.jobs ?? null)
         setNow({ of: slug, jobs: mine?.jobs ?? null, running, job, heard: mine?.claude ?? true, asked: mine?.news ?? [], error: null })
