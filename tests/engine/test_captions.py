@@ -149,6 +149,18 @@ def test_on_voice() -> None:
         assert loudness.on_voice(env, -60.0, *heard) == moved
 
 
+def test_said_around_the_script() -> None:
+    """A word that is heard in parts is captioned once, and one that is said twice, twice."""
+    for written, said, reads in (
+        ("Claude makes it.", "Well-known Claude makes it.", "Well-known Claude makes it."),
+        ("The training is done.", "The pre-training is done.", "The training is done."),
+        ("Ping-pong is fun.", "Ping-pong? Ping-pong is fun.", "Ping-pong Ping-pong is fun."),
+        # a name keeps its small letter
+        ("I like it. iPhone users agree.",) * 3,
+    ):
+        assert shown(written, said) == reads
+
+
 def test_end_misheard() -> None:
     """Where a sentence ends in as many other words as the script still has, it reads as the
     script. More words, or a remark after it, are captioned as said.

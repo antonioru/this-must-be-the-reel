@@ -127,6 +127,7 @@ def level(wav: Path, af: str) -> float:
             *("ffmpeg", "-nostats", "-i", str(wav)),
             *("-af", f"pan=stereo|c0=c0|c1=c0,{af},ebur128=framelog=quiet", "-f", "null", "-"),
         ],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         timeout=LEVEL_S,

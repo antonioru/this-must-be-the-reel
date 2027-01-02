@@ -232,8 +232,8 @@ All JSON, all under `/api/`, on 127.0.0.1. Host check on every request; every me
 
 Every error is an `ApiFailure`: a sentence (`error`), and a `code`, which is one of ux.md's, or `invalid` when the sentence says all. `entries` are the
 entries that a save refuses. One of an invalid format has its `name` and `key: ""`. The status is 400 (what was sent is wrong), 403 (host, origin,
-`not_readable`), 404, 409 (not now: `busy`, `changed_elsewhere`, `not_analysed`, `scenes_first` …), 413, 500, 501, 502, 503 (`no_ffmpeg`), 504
-(`page_silent`, `too_slow`) or 507 (`disk_full`). Three answers mean something more:
+`not_readable`), 404, 409 (not now: `busy`, `changed_elsewhere`, `not_analysed`, `scenes_first` …), 413, 500 (`cut_off` when a program
+failed), 501, 502, 503 (`no_ffmpeg`), 504 (`page_silent`, `too_slow`) or 507 (`disk_full`). Three answers mean something more:
 
 - 404 of GET `…/cut`: nothing is picked yet.
 - 409 of `/api/page`: this server has one edit only, and the page stops asking.

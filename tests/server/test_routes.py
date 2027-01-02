@@ -388,7 +388,7 @@ def test_kept_out() -> None:
 
 def test_full_disk() -> None:
     """Whatever the system calls it: what the page sends could not be saved, and there is something
-    to do. Not when the text only speaks of it.
+    to do. Not when the text only speaks of it, or a program failed for another reason.
     """
     h, said = object.__new__(routes.Handler), []
     h.path = "/"
@@ -403,12 +403,15 @@ def test_full_disk() -> None:
     for e in (
         OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), "x"),
         *windows,
+        subprocess.CalledProcessError(228, ["ffmpeg"]),
         ValueError("No space left on device"),
+        subprocess.CalledProcessError(1, ["ffmpeg"]),
     ):
         h._answer = mock.Mock(side_effect=e)
         h._handle()
-    assert said == [(507, "disk_full", TEXT["disk_full"])] * 3 + [
-        (400, "invalid", "No space left on device")
+    assert said == [(507, "disk_full", TEXT["disk_full"])] * 4 + [
+        (400, "invalid", "No space left on device"),
+        (500, "cut_off", TEXT["cut_off"]),
     ], said
 
 
@@ -536,7 +539,19 @@ def check_edit(call, reel: str, analysis: Path, edit: Path) -> None:
         ["so"],
     ), shown
     kept = own.read_bytes()
-    refused(put("shots", {"cuts": [{"start": 0, "end": 9}]}), 400, "nothing_left")
+    nothing = {"cuts": [{"start": 0, "end": 9}]}
+    refused(put("shots", nothing), 400, "nothing_left")
+    # another take that could play does not help: the cut has this one
+    two = Scenes.model_validate_json(scenes)
+    later = {
+        "start": 21,
+        "end": 26,
+        "shots": [t.shots[0].model_copy(update={"start": 21, "end": 26})],
+    }
+    two.scenes[0].takes.append(t.model_copy(update={"take": "T02"} | later))
+    (analysis / "scenes.json").write_text(two.model_dump_json())
+    refused(put("shots", nothing), 400, "nothing_left")
+    (analysis / "scenes.json").write_bytes(scenes)
     for bad in ({"cuts": [{"start": 3, "end": 2}]}, {"smoothness": {"zooms": 9}}, {"more": 1}):
         refused(put("shots", bad), 400, "invalid")
     assert own.read_bytes() == kept
