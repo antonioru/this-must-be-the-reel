@@ -7,7 +7,7 @@ import wand from "../../art/wand.svg";
 import { useHands } from "../../claude";
 import { Asks, useAsks } from "./Asks";
 import {
-  body, cards, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say, takeBack, title, undone,
+  body, cards, inEdit, keep, kindOf, made, open, putBack, refusal, rekeyed, remove, same, say, takeBack, title, undone,
   type Card as Idea, type Doc,
 } from "./doc";
 import { heardIn, laidOut } from "./laid";
@@ -112,8 +112,6 @@ function Plain({ film: { S, edit }, onFail }: { film: Film; onFail: (text: strin
   return <Viewer ref={viewer} S={S} list={list} color={edit.color} sound={edit.sound} onFail={onFail} />;
 }
 
-const both = (d: Doc) => [...d.overlays, ...d.effects];
-
 function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, onAgain, onReload }: {
   film: Film; first: Answer; waits: string | null; wrong: string | null; style: IconStyle; news: ReturnType<typeof useNews>;
   onStyle: (style: IconStyle) => void; onAgain: () => Promise<string | null>; onReload: (why: string) => void;
@@ -160,17 +158,18 @@ function Review({ film: { S, edit }, first, waits, wrong, style, news, onStyle, 
   const decide = (next: Doc) => { if (!same(next, edits.now)) edits.change(next); };
   const due = useRef<number | null>(null); // what Claude changed: it is played once it is drawn
   const make = (changes: CreativeChange[]): Promise<string | null> => edits.told(() => {
-    const was = both(edits.now);
+    const was = inEdit(edits.now);
     asks.add(changes.filter(c => c.do === "picture"));
     if (changes.some(c => c.do === "undo")) undo();
     decide(made(edits.now, asSaved.current.c.check, changes.filter(c => c.do !== "undo" && c.do !== "picture")));
     const shows = changes.some(c => ["change", "add", "back"].includes(c.do));
-    due.current = shows ? both(edits.now).find(x => !was.includes(x))?.id ?? null : null;
+    due.current = shows ? inEdit(edits.now).find(x => !was.includes(x))?.id ?? null : null;
   });
 
   // ---------- the check draws what changed, and all of it when the scenes did ----------
 
-  const need = both(doc).length > 0 && (c.check_stale || !!check?.overlays.some(x => !x.frame) || !!check?.sounds.some(x => !x.media));
+  const need = inEdit(doc).length > 0
+    && (c.check_stale || !!check?.overlays.some(x => !x.frame) || !!check?.sounds.some(x => !x.media));
   const looked = useRef(jobs!.check.ended), checked = useRef<string | null>(null), drawing = running?.kind === "check" && running.project === slug, ended = jobs!.check.ended;
   useEffect(() => { // it has ended: how it stands now
     if (ended === looked.current) return;

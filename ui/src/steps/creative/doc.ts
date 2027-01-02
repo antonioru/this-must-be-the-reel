@@ -22,6 +22,8 @@ export type Card = {
 };
 
 export const nameOf = (e: Overlay | SoundEffect): string => ("text" in e ? e.text : e.asset);
+/** What is in the edit: without what was removed. */
+export const inEdit = (d: Doc) => [...d.overlays, ...d.effects];
 const both = (d: Doc) => [...d.overlays, ...d.removed.overlays];
 const all = (d: Doc) => [...both(d), ...d.effects, ...d.removed.effects];
 
@@ -84,7 +86,7 @@ export function said(lines: Line[], words: string): { line: number; at: number }
 
 /** The cards, in the reel's order; those without a time last. `c`: what the server said last, with the check; `d`: as decided since. */
 export function cards(d: Doc, check: Check | null): Card[] {
-  const on = goesWith(d), live = new Set([...d.overlays, ...d.effects].map(x => x.id));
+  const on = goesWith(d), live = new Set(inEdit(d).map(x => x.id));
   const shown = new Map([...(check?.overlays ?? []), ...(check?.sounds ?? [])].map(x => [x.key, x]));
   const card = (overlay: Own<Overlay> | null, sounds: Own<SoundEffect>[]): Card => {
     const main = overlay ?? sounds[0], parts = [main, ...(overlay ? sounds : [])], here = live.has(main.id), keys = new Set(parts.map(x => x.key));
@@ -161,13 +163,13 @@ export function undone(now: Doc, before: Doc): Doc {
 const plain = (e: object) => JSON.stringify({ ...e, by: "", note: "" });
 /** What the check looks at: the entries in the edit that are not in it as saved. */
 export function fresh(d: Doc, saved: Doc): Set<number> {
-  const was = new Map([...saved.overlays, ...saved.effects].map(x => [x.id, plain(x.entry)]));
-  return new Set([...d.overlays, ...d.effects].filter(x => was.get(x.id) !== plain(x.entry)).map(x => x.id));
+  const was = new Map(inEdit(saved).map(x => [x.id, plain(x.entry)]));
+  return new Set(inEdit(d).filter(x => was.get(x.id) !== plain(x.entry)).map(x => x.id));
 }
 /** The entries that the server refused, by number. One of a wrong format has no key, and a changed one has a key that the page does not
  *  know: those are found by their names among the changed ones. `old`: one that was there before, which stops every change until it is removed. */
 export function blamed(sent: Doc, saved: Doc, refused: Refused[]): { id: number; error: string; old: boolean }[] {
-  const now = fresh(sent, saved), here = [...sent.overlays, ...sent.effects];
+  const now = fresh(sent, saved), here = inEdit(sent);
   return refused.flatMap(r => {
     const old = here.filter(x => r.key && x.key === r.key && !now.has(x.id));
     return (old.length ? old : here.filter(x => now.has(x.id) && nameOf(x.entry) === r.name)).map(x => ({ id: x.id, error: r.error, old: old.length > 0 }));
