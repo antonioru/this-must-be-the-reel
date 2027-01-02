@@ -28,9 +28,9 @@ from shared import (
 )
 
 
-def caption(md: str, said: str) -> list[CaptionWord]:
-    """The captions of a script said as `said`: words 0.3 s long, 0.1 s apart, all heard surely but
-    "hmm-yeah".
+def caption(written: str, said: str) -> list[CaptionWord]:
+    """The captions of a script that is said like this: words 0.3 s long, 0.1 s apart, all heard
+    surely but "hmm-yeah".
     """
     words = [
         Word(i=k, text=w, start=0.4 * k, end=0.4 * k + 0.3, conf=0.5 if w == "hmm-yeah" else 0.95)
@@ -40,134 +40,122 @@ def caption(md: str, said: str) -> list[CaptionWord]:
     # no voice where the first is heard: the recognition put the take's start early
     for w in words[1:]:
         env[int(w.start / 0.01) : int(w.end / 0.01)] = -35.0
-    sc = script.parse(md, Path("t.md"), [])
-    a = Analysis.model_construct(
-        script=sc,
-        alignment=match_script.align(sc, words),
+    parsed = script.parse(f"# T\n\n{written}\n", Path("t.md"), [])
+    analysis = Analysis.model_construct(
+        script=parsed,
+        alignment=match_script.align(parsed, words),
         transcript=Transcript.model_construct(words=words),
         audio=AudioAnalysis.model_construct(speech_threshold_db=-60.0),
     )
-    return captions.words(a, 0, len(words) - 1, env)
+    return captions.words(analysis, 0, len(words) - 1, env)
 
 
-def test_words() -> None:
-    md = (
-        "# T\n"
-        "\n"
-        "Anthropic's next AI will refuse. So, Claude makes it. A walk a day keeps the doctor "
-        "away. I feel fine. So... safety first.\n"
-    )
-    said = (
-        "And Trophics next AI will refuse. So, cloth makes it. I guess A walk a day keeps the "
-        "doctor away. Um I feels fine. So... right? safety first. hmm-yeah"
-    )
-    cw = caption(md, said)
-    # the script's spelling; "I guess" and "right?" said off-script and sure, "Um" (a filler) and
-    # an unsure word left out, another form of a word as said ("feels"), and capitals where the
-    # script and the words said off it meet
-    assert " ".join(w.text for w in cw) == (
-        "Anthropic's next AI will refuse. So, Claude makes it. I guess a walk "
-        "a day keeps the doctor away. I feels fine. So... right? Safety first."
-    ), cw
-    # one word heard as two, on its voice
-    assert (cw[0].heard, cw[0].start, cw[0].end) == ("And Trophics", 0.4, 0.7), cw[0]
-    assert [(w.text, w.heard) for w in cw if w.heard] == [
-        ("Anthropic's", "And Trophics"),
+def shown(written: str, said: str) -> str:
+    """What the captions read when the script is said like this."""
+    return " ".join(w.text for w in caption(written, said))
+
+
+def test_spelled_as_the_script() -> None:
+    """A word that was said reads as the script writes it, and each word has its time in order."""
+    written = "Anthropic's next AI will refuse. So, Claude makes it."
+    words = caption(written, "And Trophics next AI will refuse. So, cloth makes it.")
+    assert " ".join(w.text for w in words) == written
+    assert [(w.text, w.heard) for w in words if w.heard] == [
+        ("Anthropic's", "And Trophics"),  # one word heard as two
         ("Claude", "cloth"),
     ]
-    assert all(p.start <= w.start < w.end for p, w in zip(cw, cw[1:]))
+    assert (words[0].start, words[0].end) == (0.4, 0.7)  # on its voice
+    assert all(a.start <= b.start < b.end for a, b in zip(words, words[1:]))
+
+
+def test_off_the_script() -> None:
+    """What the script does not have is captioned as heard, but for a filler and an unsure word."""
+    said = "I guess So, Claude makes it. Um I feel fine. hmm-yeah"
+    assert shown("So, Claude makes it. I feel fine.", said) == (
+        "I guess So, Claude makes it. I feel fine."
+    )
+
+
+def test_as_said() -> None:
+    """Another form of a word, another everyday word and a contraction in full are captioned as
+    they were said. Not so "work" for "I've worked", nor a name that was misheard ("eye").
+    """
+    assert shown("I feel fine.", "I feels fine.") == "I feels fine."
+    assert captions._form("reason", "reasoning") and not captions._form("is", "i")
+    written = "So what would you play? I'd play, and I've worked with an AI that didn't."
+    said = "Now, what would you play? I would play, and I work with an eye that did not."
+    assert shown(written, said) == (
+        "Now, what would you play? I would play, and I've worked with an AI that did not."
+    )
+
+
+def test_capitals() -> None:
+    """Where the script and words said off it meet, the capitals follow the sentence."""
+    written = "I feel fine. A walk a day keeps the doctor away. So... safety first."
+    said = "I feel fine. I guess A walk a day keeps the doctor away. So... right? safety first."
+    assert shown(written, said) == (
+        "I feel fine. I guess a walk a day keeps the doctor away. So... right? Safety first."
+    )
+
+
+def test_on_voice() -> None:
+    """A word is moved onto the voice, from before it and from after it. One too far from it stays
+    as it was heard.
+    """
     env = np.array([-80.0] * 100 + [-35.0] * 50 + [-80.0] * 150)  # a voice from 1.0 to 1.5 s
-    # onto it from before and from after; too far: as heard
-    assert [
-        captions.on_voice(env, -60.0, *w) for w in ((0.9, 1.2), (0.6, 0.8), (1.9, 2.1), (2.6, 2.8))
-    ] == [(1.0, 1.2), (1.0, 1.05), (1.45, 1.5), (2.6, 2.8)]
-    assert (
-        captions._form("feels", "feel")
-        and captions._form("reason", "reasoning")
-        and not captions._form("is", "i")
-    )
+    for heard, moved in (
+        ((0.9, 1.2), (1.0, 1.2)),
+        ((0.6, 0.8), (1.0, 1.05)),
+        ((1.9, 2.1), (1.45, 1.5)),
+        ((2.6, 2.8), (2.6, 2.8)),
+    ):
+        assert captions.on_voice(env, -60.0, *heard) == moved
 
-    # as said: another everyday word, contractions said in full, but not "I've work" nor a misheard
-    # name ("eye"); and a number is one word, "and" included
-    assert " ".join(
-        w.text
-        for w in caption(
-            "# T\n"
-            "\n"
-            "So what would you play? I'd play for 104 minutes, and I've worked with an AI "
-            "that didn't.\n",
-            "Now, what would you play? I would play for one hundred and four minutes, and I "
-            "work with an eye that did not.",
-        )
-    ) == (
-        "Now, what would you play? I would play for 104 minutes, and I've worked with an AI "
-        "that did not."
-    )
 
-    # the end of a sentence heard as as many other words is the script's, as in the middle ("104"
-    # is one word); more words, or a remark after it: as said
-    for md, said, want in (
+def test_end_misheard() -> None:
+    """Where a sentence ends in as many other words as the script still has, it reads as the
+    script. More words, or a remark after it, are captioned as said.
+    """
+    app = "The whole app is built with"
+    for written, said, reads in (
         ("Claude.", "crap.", "Claude."),
         ("Claude.", "um crap.", "Claude."),
         ("Claude Code.", "crap coat.", "Claude Code."),
-        ("104.", "crap.", "104."),
+        ("104.", "crap.", "104."),  # one word
         ("pre-training.", "crap.", "pre-training."),
         ("Claude.", "a hammer.", "a hammer."),
         ("Claude Code.", "crap.", "crap."),
         ("pre-training.", "pre crap.", "pre-training."),
         ("Claude.", "Claude. Okay.", "Claude. Okay."),
     ):
-        assert (
-            " ".join(
-                w.text
-                for w in caption(
-                    f"# T\n\nThe whole app is built with {md}\n",
-                    f"The whole app is built with {said}",
-                )
-            )
-            == f"The whole app is built with {want}"
-        ), (md, said)
+        assert shown(f"{app} {written}", f"{app} {said}") == f"{app} {reads}"
 
-    # "$700" is said "seven hundred dollars": the script's "dollars" is captioned with it, and its
-    # own "$20" is one word
-    assert (
-        " ".join(
-            w.text
-            for w in caption(
-                "# T\n\nA bill for 700 dollars, and a fee of $20 more.\n",
-                "A bill for $700, and a fee of twenty dollars more.",
-            )
-        )
-        == "A bill for 700 dollars, and a fee of $20 more."
-    )
-    for md, said in (
-        ("5 million dollars", "$5 million"),
-        ("$5 million", "five million dollars"),
-        ("$5M", "$5 million"),
-        ("$5M", "$5M"),
-    ):
-        assert (
-            " ".join(
-                w.text
-                for w in caption(
-                    f"# T\n\nThey raised {md} last year.\n", f"They raised {said} last year."
-                )
-            )
-            == f"They raised {md} last year."
-        ), (md, said)
 
-    # misheard words that end a take are the script's, a word heard as two on the sound of both;
-    # and "as", though heard surely, is no other everyday word for "a": it only took the first
-    # sound of "sweetheart"
-    cw = caption(
-        "# T\n\nIt wants to agree with you, such a sweetheart.\n",
-        "It wants to agree with you, such as with art.",
-    )
-    assert " ".join(w.text for w in cw) == "It wants to agree with you, such a sweetheart.", cw
-    assert [(w.heard, w.start, w.end) for w in cw[-2:]] == [
+def test_end_heard_as_two() -> None:
+    """A last word that was heard as two is on the sound of both. And "as", though heard surely, is
+    no other everyday word for "a": it only took the first sound of "sweetheart".
+    """
+    written = "It wants to agree with you, such a sweetheart."
+    words = caption(written, "It wants to agree with you, such as with art.")
+    assert " ".join(w.text for w in words) == written
+    assert [(w.heard, w.start, w.end) for w in words[-2:]] == [
         ("as", 2.8, 3.1),
         ("with art.", 3.2, 3.9),
-    ], cw[-2:]
+    ]
+
+
+def test_numbers() -> None:
+    """A number or an amount reads as the script writes it, in however many words it was said."""
+    for written, said in (
+        ("I play for 104 minutes.", "I play for one hundred and four minutes."),
+        # "$700" is said "seven hundred dollars": the script's "dollars" is captioned with it
+        ("A bill for 700 dollars, a fee of $20.", "A bill for $700, a fee of twenty dollars."),
+        ("They raised 5 million dollars last year.", "They raised $5 million last year."),
+        ("They raised $5 million last year.", "They raised five million dollars last year."),
+        ("They raised $5M last year.", "They raised $5 million last year."),
+        ("They raised $5M last year.", "They raised $5M last year."),
+    ):
+        assert shown(written, said) == written
 
 
 def test_pages() -> None:
