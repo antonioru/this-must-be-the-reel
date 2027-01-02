@@ -234,15 +234,17 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
 **Without a script** (`--no-script`, or a project that has none), the `detect` stage makes one from the transcript
 (`write_script.py`), writes it to `script.generated.md` in the analysis folder, and goes on as with a given one:
 1. The transcript is cut into pieces: at its full stops, at pauses of `take_gap_fallback_s`, and wherever the first three words of
-   another piece come again, as somebody who breaks off and begins again makes no full stop. Pieces near each other that share 70%
-   of their words are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
+   another piece come again, as somebody who breaks off and begins again makes no full stop. Pieces that share 70% of their words
+   are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
    second says all of the first. Two words by themselves ("And then") belong to one line only, as they are in many sentences.
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
 3. Each line is taken from the last attempt that says it in full, with the lines beside it that are taken from there too: a
-   paragraph. In full is with as many different words as any other attempt, or one less (not the one at the end), and with few of
-   them twice.
+   paragraph. In full is with 85% of the different words that any other attempt has, in a line of up to 7 words with all but one
+   (not the one at the end), and with few of them twice.
 4. What reads as a remark ("Okay, one more time.") is left out: up to 15 words by themselves between two pauses, in a recording
-   that mostly repeats itself, or beside lines that two other attempts say without them.
+   that mostly repeats itself, or beside lines that two other attempts say without them. So are words that come back between
+   other lines than before ("This one was pretty good."), all of them longer, when another line has come and gone in the meantime:
+   who says the video or a part of it once more may come to a line after another one, but goes on as before.
 5. Each line stands in the script or in the list of what was left out, with each of its words. So the list has the remarks, and
    each attempt with a word that the one in the script lacks: a slip, a word heard wrongly, or another sentence that is much like
    it. They are directions in the file, the same words once however often they were said:
@@ -1181,7 +1183,8 @@ transcription. The figures of the three reference reels were measured the same w
   words count as one said twice, and only the last is there, also where both were meant ("You don't need a camera. You don't need a studio.").
   The other one stands in brackets too, unless all its words are in the one that is there ("You need a studio. You don't need a studio.").
   In the same breath (less than 0.5 s apart) both are there, and both play, unless the second says all of the first ("You can do it. You can
-  do it today."). A remark longer than 15 words becomes a passage (10 in the other languages).
+  do it today."). The same sentence at the beginning and at the end, on purpose, is there once, at the beginning, however far apart. A remark
+  longer than 15 words becomes a passage (10 in the other languages).
 - **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
   of a sentence each lack another word, one of the two words is gone. So is a word that only a take has that goes back in itself, and
   says more words twice than it saves.

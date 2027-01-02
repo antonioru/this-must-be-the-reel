@@ -7,7 +7,7 @@ with remarks in between.
     The words cut at the recogniser's sentence ends, at pauses of gap_s, and wherever another piece
     begins: somebody who breaks off and begins again makes no full stop.
 2. lines
-    Pieces that say the same, near each other: one line of the script, however often it was said.
+    Pieces that say the same: one line of the script, however often it was said.
 3. attempts
     Pieces in a row, up to a pause of gap_s or a line that this attempt has already said.
 4. passages
@@ -39,16 +39,15 @@ NO_SPEECH = (
 )
 
 # ponytail: fixed numbers, tuned on two recordings of one presenter (README.md, Accuracy)
-# two pieces say the same: this share of the shorter one's words, and at least this many. By as
-# many, a beginning is known again
+# two pieces say the same: this share of the shorter one's words, and at least this many. As many
+# words, the same as at the beginning of another piece, begin a new one
 SAME, SAME_MIN = 0.7, 3
-# utterances back that a line is looked for: said again minutes later, it is said again on purpose
-NEAR = 15
 FULL = 0.85  # what says this share of something says all of it
 SHORT = 3  # words: a piece this short says nothing by itself
-BREATH_S = 0.5  # a pause from which words stand apart, as in attempts.py
-# words: the longest remark. The others say as much in fewer words, most of them having no articles
-REMARK = 15
+BREATH_S = 0.5  # a pause from which words stand apart, as IN_FLOW_S in attempts.py
+# words: the longest remark, in English and in the other languages. Those say as much in fewer
+# words, most of them having no articles
+REMARK, REMARK_OTHER = 15, 10
 AFTER_S = 1.0  # a sentence this soon after the last attempt at what comes before it belongs to it
 SCRIPT_MIN = 5  # words: less is no script
 
@@ -149,10 +148,10 @@ def _find_lines(pieces: list[_Piece]) -> None:
     def joins(at: int) -> bool:
         return len(pieces[at].tokens) >= SAME_MIN or line.count(line[at]) == 1
 
+    # ponytail: each piece with each other, 5 s for an hour of speech. If that gets too slow,
+    # compare only those with two words in a row in common
     for i, p in enumerate(pieces):
         for j in range(i - 1, -1, -1):
-            if p.utterance - pieces[j].utterance > NEAR:
-                break
             if line[i] != line[j] and joins(i) and joins(j) and _again(pieces[j], p):
                 line = [line[j] if x == line[i] else x for x in line]
     for p, x in zip(pieces, line):
@@ -174,30 +173,28 @@ def _find_attempts(pieces: list[_Piece], words: list[Word], gap_s: float) -> lis
 
 def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Word]) -> set[int]:
     """The lines that are no part of the script."""
-    most = REMARK if language.current == "en" else 10
-    members: dict[int, list[_Piece]] = {}
-    for p in pieces:
-        members.setdefault(p.line, []).append(p)
-    longest = {x: max(len(p.tokens) for p in ps) for x, ps in members.items()}
-    said_with = {x: set().union(*(a.lines for a in attempts if x in a.lines)) for x in members}
-    out: set[int] = set()
-    # A remark can be made again and again ("This one was pretty good."). It comes back after other
-    # lines were said over and over, which the presenter never says together with it; a line of the
-    # script is done before the next one.
-    for x, ps in sorted(members.items(), key=lambda m: -longest[m[0]]):
-        if (
-            len(ps) > 1
-            and longest[x] <= most
-            and any(
-                q.line not in out
-                and len(members[q.line]) > 1
-                and longest[q.line] > longest[x]
-                and q.line not in said_with[x]
-                for q in pieces[pieces.index(ps[0]) : pieces.index(ps[-1])]
-            )
-        ):
-            out.add(x)
-    again = {x for x, ps in members.items() if len(ps) > 1} - out  # said again: the script's
+    most = REMARK if language.current == "en" else REMARK_OTHER
+    lines = [p.line for p in pieces]
+    first, last = {x: lines.index(x) for x in lines}, {x: i for i, x in enumerate(lines)}
+    longest = {x: max(len(p.tokens) for p in pieces if p.line == x) for x in first}
+    # A remark can be made again and again ("This one was pretty good."): between two lines, and
+    # then between two others, all of them longer. Another line has come and gone in the meantime
+    # that was never said with it. Who says the video or a part of it once more may come to a
+    # sentence after another one, but goes on as before.
+    pairs = set(zip(lines, lines[1:]))
+    out = {
+        x
+        for x in first
+        if sum(b == x and longest[a] > longest[x] for a, b in pairs) > 1
+        and sum(a == x and longest[b] > longest[x] for a, b in pairs) > 1
+        and any(
+            first[x] < first[y]
+            and last[y] < last[x]
+            and not any({x, y} <= a.lines for a in attempts)
+            for y in first
+        )
+    }
+    again = {x for x in first if first[x] < last[x]} - out  # said again: the script's
     mostly = 2 * sum(len(p.tokens) for p in pieces if p.line in again) >= sum(
         len(p.tokens) for p in pieces
     )
@@ -238,9 +235,10 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
 def _last_in_full(line: int, attempts: list[_Attempt]) -> _Attempt:
     """The last attempt that says all of a line, and not much more.
 
-    All of it: as many different words as any other, or one less, but not the one at the end: who
-    lacks that one broke off. More: one that goes back in itself says some of them again ("The
-    whole team just pull The whole team just bought…").
+    All of it: as many different words as any other, or nearly (FULL). In a line of a few words,
+    one less is enough, but not the one at the end: who lacks that one broke off. More: one that
+    goes back in itself says some of them again ("The whole team just pull The whole team just
+    bought…").
     """
     said = {a: [p.tokens for p in a.pieces if p.line == line] for a in attempts if line in a.lines}
     different = {a: len(set().union(*map(_pairs, its))) for a, its in said.items()}

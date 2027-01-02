@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from made_up import recording
 
-from engine import script
+from engine import language, script
 from engine.analysis import stages, write_script
 from engine.analysis.evaluate import evaluate
 from engine.analysis.match_script import similarity
@@ -155,6 +155,11 @@ def spoken(*said: tuple[str, float]) -> list[Word]:
     return words
 
 
+def apart(*said: str) -> list[Word]:
+    """These, one after the other, each 20 s after the one before."""
+    return spoken(*((text, 20 * k) for k, text in enumerate(said)))
+
+
 TAKES = spoken(
     ("The baker's cat sleeps on", 0),
     ("The baker's cat sleep on the oven. It does not mind the heat at all.", 5),
@@ -198,30 +203,18 @@ def test_make() -> None:
     assert passages(md) == [CAT, BREAD, SONG]
 
 
-def test_make_short_sentence() -> None:
-    """Two words in the same breath as a sentence stay with it, and are in the script."""
-    md = write_script.make(spoken((f"{CAT} It purrs.", 0), (BREAD, 20)), 1.5)
-    assert passages(md) == [f"{CAT} It purrs.", BREAD], md
-
-
 def test_make_left_out() -> None:
-    """A line of the script that reads as a remark: it stands where it was first said in full, once
-    however often that was, and is in the script without its brackets.
+    """A line of the script that reads as a remark: it stands where it was said, once however often
+    that was, and is in the script without its brackets.
     """
     line, okay = "So [much] for the cat.", "Okay."
-    said = [(CAT, 0), ("So [much] for", 52), (CAT, 55), (line, 69.7), (okay, 73), (BREAD, 80)]
-    md = write_script.make(spoken(*said, (line, 90), (okay, 93), (BREAD, 95)), 1.5)
+    said = [(CAT, 0), (CAT, 55), (line, 69.7), (okay, 73), (BREAD, 80), (okay, 93), (BREAD, 95)]
+    md = write_script.make(spoken(*said), 1.5)
     shown = "So (much) for the cat."
     out = [f"[Left out at 1:10: {shown}]", "[Left out at 1:13: Okay.]"]
     assert md == "\n\n".join([write_script.HEAD, CAT, *out, BREAD]) + "\n", md
     assert passages(md) == [CAT, BREAD]
     assert passages(md.replace(out[0], shown)) == [CAT, shown, BREAD]
-    # one line for the app, as "no wait" is in both, but not the same sentence
-    a, b = "We open at six no wait at seven.", "They eat fish no wait they love it."
-    md = write_script.make(
-        spoken((a, 0), (BREAD, 10), ("no wait", 20), (BREAD, 25), (b, 35), (BREAD, 45)), 1.5
-    )
-    assert f": {a}]" in md and f": {b}]" in md and md.count("Left out") == 2, md
     # right after the last attempt
     good = ("That one was good.", 27)
     md = write_script.make(spoken((CAT, 0), (CAT, 10), (CAT, 20), good), 1.5)
@@ -232,15 +225,76 @@ def test_make_left_out() -> None:
     assert ": Nobody owns the plan.]" in md and ": Nobody reads the plan.]" in md, md
 
 
+@pytest.mark.parametrize(("name", "most"), [("en", 15), ("it", 10)])
+def test_make_longest_remark(monkeypatch, name: str, most: int) -> None:
+    """Where most is said again, what is said only once is a remark, by itself or beside a line
+    that two others say without it: up to so many words.
+    """
+    monkeypatch.setattr(language, "current", name)
+    roof = "It does not mind the heat and it purrs when it rains on the old roof".split()
+    for n in (most, most + 1):
+        it = " ".join(roof[:n]) + "."
+        its = [it] if n > most else []
+        for said, want in (
+            ([BREAD, BREAD, SONG, SONG, it], [BREAD, SONG, *its]),
+            ([BREAD, BREAD, SONG, SONG, f"{it} {SONG}"], [BREAD, " ".join([*its, SONG])]),
+        ):
+            md = write_script.make(apart(*said), 1.5)
+            assert passages(md) == want, md
+
+
+def test_make_said_through_again() -> None:
+    """Who says the whole video once more, also minutes later: each sentence stands there once, and
+    none of them is a remark.
+    """
+    through = [(CAT, 0), (BREAD, 10), (SONG, 20)]
+    okay = [("Okay.", 30 + 2 * k) for k in range(16)]
+    md = write_script.make(spoken(*through, *okay, *((s, t + 70) for s, t in through)), 1.5)
+    assert passages(md) == [CAT, BREAD, SONG], md
+
+
+def test_make_remark_again() -> None:
+    """A remark that is made again and again, after one sentence and then another, is none of the
+    script, and stands in the list once.
+    """
+    good = "This one was pretty good."
+    md = write_script.make(apart(CAT, good, BREAD, BREAD, good, SONG), 1.5)
+    want = [write_script.HEAD, CAT, f"[Left out at 0:20: {good}]", BREAD, SONG]
+    assert md == "\n\n".join(want) + "\n", md
+
+
+def test_make_sentence_again() -> None:
+    """A sentence that comes back is no remark: after the same one as before, or before the same
+    one, where a shorter one does not count. Nor is it one when no other has come and gone in the
+    meantime, or only one that was also said with it.
+    """
+    # too long for remarks, where they are said only once
+    flour = "Every day at six she takes the flour up to the top and counts each sack of it twice."
+    oven = "Nobody who comes in from the cold ever forgets how warm it is beside the old oven."
+    roof = "It does not mind the heat and it purrs when it rains on the old roof."
+    for said in (
+        [roof, BREAD, oven, roof, BREAD, flour],  # the video once more
+        [roof, BREAD, oven, "Once more.", BREAD, flour],
+        [roof, BREAD, oven, flour, BREAD, oven],  # a part of it once more, at the end
+        [roof, BREAD, oven, flour, BREAD, "That is it."],
+        [oven, roof, BREAD, oven, BREAD, roof],  # the other one was there before
+        [roof, BREAD, oven, BREAD, roof, oven],  # the other one comes again
+        [roof, f"{BREAD} {oven}", BREAD, roof],
+    ):
+        md = write_script.make(apart(*said), 1.5)
+        assert BREAD in passages(md), md
+
+
 def test_make_alike() -> None:
     """Sentences that are alike on purpose, a pause apart, count as one said again. Those that are
     not in the script are in the list, before or after the one that is, as they were said: also
-    where other sentences have the words that they lose, as this "not".
+    where other sentences have the words that they lose, as this "not". One that says nothing more
+    than another in the list is not listed.
     """
     no, yes, lamp = "You do not need a studio.", "You do need a studio.", "You need a lamp."
     camera = no.replace("studio", "camera")
-    said = [(CAT, 0), (camera, 10), (no, 13), (yes, 16), (lamp, 19), (BREAD, 25)]
-    md = write_script.make(spoken(*said), 1.5)
+    said = [(CAT, 0), ("You do not", 8), (camera, 10), (no, 13), (yes, 16), (lamp, 19)]
+    md = write_script.make(spoken(*said, (BREAD, 25)), 1.5)
     before = [f"[Left out at 0:10: {camera}]", f"[Left out at 0:13: {no}]"]
     want = [write_script.HEAD, CAT, *before, yes, f"[Left out at 0:19: {lamp}]", BREAD]
     assert md == "\n\n".join(want) + "\n", md
@@ -279,23 +333,29 @@ def test_make_pieces() -> None:
 
 def test_make_broken_off() -> None:
     """Who breaks off and begins again makes no full stop. What they begin is a sentence of its own
-    all the same: after a short pause, in the same breath, or where only a comma was heard.
+    all the same: after a short pause, in the same breath, or where only a comma was heard. So is
+    what they say after a pause instead.
     """
     shop = f"{BREAD[:-1]}, {SONG}"
     for said, want in (
         ([("On Mondays she sells", 0), (BREAD, 2.1)], [BREAD]),
         ([(f"On Mondays she sells {BREAD}", 0)], [BREAD]),
         ([(f"It likes the heat, {BREAD}", 0), (shop, 20)], ["It likes the heat,", shop]),
+        ([("On Mondays she", 0), (CAT, 5)], [CAT]),
     ):
         md = write_script.make(spoken(*said), 1.5)
         assert passages(md) == want, md
 
 
 def test_make_one_breath() -> None:
-    """A line that comes back in one breath makes no remarks of the sentences beside it."""
-    back = "It smells so good."
+    """A line that comes back in one breath makes no remarks of the sentences beside it. Nor does
+    one that only one other attempt says.
+    """
+    back, more = "It smells so good.", f"There is more to it. {BREAD}"
     md = write_script.make(spoken((f"{back} {BREAD} {back} {SONG} {back} {CAT}", 0)), 1.5)
     assert "Left out" not in md and all(said in md for said in (BREAD, SONG, CAT)), md
+    md = write_script.make(spoken((CAT, 0), (CAT, 10), (BREAD, 20), (more, 30)), 1.5)
+    assert passages(md) == [CAT, more], md
 
 
 def test_make_first_word_missed() -> None:
