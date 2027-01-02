@@ -236,7 +236,7 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
 1. The transcript is cut into pieces: at its full stops, at pauses of `take_gap_fallback_s`, and wherever the first three words of
    another piece come again, as somebody who breaks off and begins again makes no full stop. Pieces near each other that share 70%
    of their words are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
-   second says all of the first.
+   second says all of the first. Two words by themselves ("And then") belong to one line only, as they are in many sentences.
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
 3. Each line is taken from the last attempt that says it in full, with the lines beside it that are taken from there too: a
    paragraph. In full is with as many different words as any other attempt, or one less (not the one at the end), and with few of

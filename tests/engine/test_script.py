@@ -270,6 +270,16 @@ def test_make_first_word_missed() -> None:
     assert md == f"{write_script.HEAD}\n\n{BREAD}\n", md
 
 
+def test_make_two_words() -> None:
+    """Two words by themselves are in many sentences: they make no one line of two of them, neither
+    between the two nor after both. They are no remark either.
+    """
+    bread, song = [(BREAD, 0), (BREAD, 10)], [(SONG, 25), (SONG, 35)]
+    for said in ([*bread, ("In the", 20), *song], [*bread, *song, ("In the", 45)]):
+        md = write_script.make(spoken(*said), 1.5)
+        assert passages(md) == [BREAD, SONG] and "Left out" not in md, md
+
+
 def test_make_goes_back() -> None:
     """Somebody who goes back in themselves says some of it twice. An attempt that says the line
     whole, and once, goes first.

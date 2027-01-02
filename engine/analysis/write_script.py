@@ -138,14 +138,19 @@ def _again(earlier: _Piece, later: _Piece) -> bool:
 def _find_lines(pieces: list[_Piece]) -> None:
     """Numbers the pieces' lines.
 
-    A piece may say what two others say, so whatever matches is joined.
+    A piece may say what two others say, so whatever matches is joined. But two words are in many
+    sentences ("And then"): they belong to one line, and join no two.
     """
     line = list(range(len(pieces)))
+
+    def joins(at: int) -> bool:
+        return len(pieces[at].tokens) >= SAME_MIN or line.count(line[at]) == 1
+
     for i, p in enumerate(pieces):
         for j in range(i - 1, -1, -1):
             if p.utterance - pieces[j].utterance > NEAR:
                 break
-            if line[i] != line[j] and _again(pieces[j], p):
+            if line[i] != line[j] and joins(i) and joins(j) and _again(pieces[j], p):
                 line = [line[j] if x == line[i] else x for x in line]
     for p, x in zip(pieces, line):
         p.line = x
