@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from engine.analysis import framing
-from engine.video import captions, overlays, render
+from engine.video import captions, overlays, timeline
 from server.projects import undecided
 from server.reel_folder import Place
 from shared import (
@@ -29,6 +29,7 @@ from shared import (
     PlannedShot,
     Sound,
     Source,
+    runs,
     sound_filters,
 )
 from shared.library import asset_of
@@ -106,7 +107,7 @@ def clips(cut: Cut) -> list[dict]:
         {
             "id": s.scene,
             "auto": s.take,
-            "takes": [s.model_dump() | {"clips": render.runs(s.shots)}],
+            "takes": [s.model_dump() | {"clips": runs(s.shots)}],
             "excluded": [],
         }
         for s in cut.scenes
@@ -197,7 +198,8 @@ def test_gate() -> None:
 
 def test_framing() -> None:
     """The part of the recording that the reel shows: at zoom 1, of recordings of any shape, and in
-    the middle of a zoom (preview/player.ts, preview/zoom.ts; framing.base_window, render.crop_at).
+    the middle of a zoom (preview/player.ts, preview/zoom.ts; framing.base_window,
+    timeline.crop_at).
     """
     sizes = ((1920, 1080), (1080, 1920), (1440, 1080), (1000, 1000), (1080, 2400), (640, 480))
     shown = in_page(
@@ -214,18 +216,18 @@ def test_framing() -> None:
     moments = [(s, t) for s in shots for t in (9.9, 10, 10.5, 11.3, 12, 12.1)]
     crops = in_page("preview/zoom.ts", "given.map(([shot, t]) => page.cropAt(shot, t))", moments)
     for (shot, t), got in zip(moments, crops, strict=True):
-        planned = render.TimelineShot(
+        planned = timeline.TimelineShot(
             scene="G01", take="T01", speed=1, frames=50, cut="start", level="close", **shot
         )
-        want = render.crop_at(planned, t).model_dump()
+        want = timeline.crop_at(planned, t).model_dump()
         assert got == pytest.approx(want, abs=1e-9), (shot, t)
 
 
 def played(cut: Cut) -> tuple[list[float], list[float]]:
     """From where each clip plays, and for how long: in the export, and on the page."""
-    export = render.clips(render.timeline(cut))
+    export = timeline.clips(timeline.timeline(cut))
     return (
-        [x for c in export for x in (c[0].start, sum(s.frames for s in c) / render.FPS)],
+        [x for c in export for x in (c[0].start, sum(s.frames for s in c) / timeline.FPS)],
         [x for c in clips(cut) for x in (c["start"], (c["end"] - c["start"]) / c["speed"])],
     )
 
@@ -261,15 +263,15 @@ def test_whole_frames_between_two(fps) -> None:
 def pages(cut: Cut) -> tuple[list[captions.Page], list[dict]]:
     """The captions of a cut: the export's, and the page's."""
     return (
-        render.timeline(cut).pages,
+        timeline.timeline(cut).pages,
         in_page("preview/captions.ts", "page.captionPages(given)", clips(cut)),
     )
 
 
 def test_captions() -> None:
-    """The page's port of the captions (render.placed, captions.pages and Painter's numbers), on a
-    cut with a clause, a sentence, a word too long to share a page, a pause, a word in a pause the
-    cut shortened, one past the cut, one outside it, a second scene at another speed, and two
+    """The page's port of the captions (timeline.placed, captions.pages and Painter's numbers), on
+    a cut with a clause, a sentence, a word too long to share a page, a pause, a word in a pause
+    the cut shortened, one past the cut, one outside it, a second scene at another speed, and two
     scenes of one take without a pause between them.
     """
     want, got = pages(
@@ -421,7 +423,7 @@ def test_overlays(tmp_path) -> None:
     red = ["-f", "lavfi", "-i", "color=red:s=40x30", "-frames:v", "1"]
     subprocess.run(["ffmpeg", "-v", "error", *red, str(tmp_path / "red.png")], check=True)
     draw = overlays.Drawer(
-        render.timeline(cut),
+        timeline.timeline(cut),
         Overlays.model_validate({"overlays": entries}),
         Faces(faces=[(9 + k / 5, 0.35 + 0.01 * k, 0.5, 0.2, 0.2) for k in range(31)]),
         tmp_path,

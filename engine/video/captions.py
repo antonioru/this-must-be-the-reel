@@ -1,7 +1,7 @@
 """The captions in the reel: its words, set in pages and drawn like the reference reels' captions.
 
 Which words they are is worked out with the takes (engine/analysis/caption_words.py), and
-render.timeline puts each of them to when it plays in the reel, through the cut and the speed.
+timeline.py puts each of them to when it plays in the reel, through the cut and the speed.
 
 pages
     1-3 words and at most MAX_CHARS characters on one line; a new page after a sentence, after a

@@ -42,7 +42,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from engine.video.overlays import span
-from engine.video.render import Timeline
+from engine.video.timeline import Timeline
 from shared import (
     ROOT,
     Added,

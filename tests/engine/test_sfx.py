@@ -16,10 +16,11 @@ import numpy as np
 import pytest
 from made_up import film, recording, scene, shot
 
+from engine.ffmpeg import RATE
 from engine.video import render, sfx
-from shared import Cut, Overlays, Reel, SoundEffects
+from engine.video.timeline import timeline
+from shared import Cut, Overlays, Reel, Sound, SoundEffects
 
-RATE = render.RATE
 RNG = np.random.default_rng(0)
 
 
@@ -75,7 +76,7 @@ def mixer(*entries: dict) -> sfx.Mixer:
         (Path(d) / "text.wav").write_text("not a sound")
         effects = SoundEffects.model_validate_json(json.dumps({"effects": entries}))
         return sfx.Mixer(
-            render.timeline(cut()),
+            timeline(cut()),
             effects,
             Overlays.model_validate_json(json.dumps({"overlays": OVERLAYS})),
             Path(d),
@@ -197,7 +198,7 @@ def test_play() -> None:
 
 
 def test_volume() -> None:
-    voice = render.Sound().loudness
+    voice = Sound().loudness
     for volume in (0, -14):  # against the voice, whatever the level of the file
         for asset in ("beep.wav", "faint.wav", "long.wav"):
             got = sfx._loudest(
@@ -245,7 +246,7 @@ def proposed(
     overlays: list[dict], *stock: dict, mine: tuple = (), length: float = 2
 ) -> list[tuple]:
     library = sfx.Library(sounds=[sfx.Stock(**{"seconds": 1, "volume": -14, **s}) for s in stock])
-    tl = render.timeline(cut(length))
+    tl = timeline(cut(length))
     ov = Overlays.model_validate_json(json.dumps({"overlays": overlays}))
     return [
         (e.asset, round(sfx.when(e, tl, ov), 2), e.by)

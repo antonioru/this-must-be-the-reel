@@ -8,7 +8,7 @@ export const out = (c: Clip) => (c.end - c.start) / c.speed; // seconds of the e
 export const length = (clips: Clip[]) => clips.reduce((a, c) => a + out(c), 0);
 /** A number as Python rounds it: a half goes to the even one. */
 const round = (x: number) => (x % 1 === 0.5 ? 2 * Math.round(x / 2) : Math.round(x));
-/** A stretch of the recording as the export plays it (render.timeline): from the nearest frame on, for whole frames of the video, which has 25 a second. */
+/** A stretch of the recording as the export plays it (timeline.timeline): from the nearest frame on, for whole frames of the video, which has 25 a second. */
 export function onFrames(a: number, b: number, speed: number, fps: number): [number, number] {
   const start = round(a * fps) / fps, frames = Math.max(1, round(((b - start) * 25) / speed));
   return [start, start + (frames * speed) / 25];

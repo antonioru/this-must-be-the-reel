@@ -1,4 +1,4 @@
-// The captions, as the render puts them on the reel: the engine's render.placed and captions.pages, ported, and
+// The captions, as the render puts them on the reel: the engine's timeline.placed and captions.pages, ported, and
 // Painter's look (captions.py). tests/server/test_preview.py runs the port in node as it is
 // (so: types only, nothing that needs building) and checks it and these numbers against the engine's.
 export const CAPTION = {words: 3, chars: 16, gap: 0.35, page: 2.2, lead: 0.05, bridge: 0.6, tail: 0.04, min: 0.35,  // pages
@@ -13,11 +13,11 @@ export function captionPages(clips: Spoken[]): Page[] {  // the clips that play,
   for (const c of clips) {  // per scene, each of its clips: [source start, end, when it plays, speed]
     if (!spans[c.scene]) { spans[c.scene] = []; scenes.push([c.scene, c.words]); }
     const before = spans[c.scene].at(-1);
-    if (before && Math.abs(before[1] - c.start) < 1e-3) before[1] = c.end;  // two that touch are one (render.clips)
+    if (before && Math.abs(before[1] - c.start) < 1e-3) before[1] = c.end;  // two that touch are one (timeline.clips)
     else spans[c.scene].push([c.start, c.end, t, c.speed]);
     t += (c.end - c.start) / c.speed;
   }
-  const placed: [string, number, number, string][] = [];  // render.placed: each word through the clip of its scene that plays its start
+  const placed: [string, number, number, string][] = [];  // timeline.placed: each word through the clip of its scene that plays its start
   for (const [scene, words] of scenes) for (const w of words) {
     const sp = spans[scene];
     const c = sp.find(([a, b]) => a - 0.02 <= w.start && w.start < b) ?? sp.find(([a]) => 0 < a - w.start && a - w.start <= 0.4);

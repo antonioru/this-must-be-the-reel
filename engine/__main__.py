@@ -445,8 +445,9 @@ def _sfx(args: argparse.Namespace) -> int:
 def _render(args: argparse.Namespace) -> int:
     from .creative import cover
     from .video.overlays import Drawer
-    from .video.render import render, timeline
+    from .video.render import render
     from .video.sfx import Mixer
+    from .video.timeline import timeline
 
     reel: Reel = args.reel
     ovl, sfx = read(reel.overlays, Overlays), read(reel.sfx, SoundEffects)

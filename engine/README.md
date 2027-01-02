@@ -1240,7 +1240,8 @@ engine/
     cover.py           the cover: the photo, the cut-out (on macOS with assets/person_mask.js), the headline, the stickers
     skill/             what Claude works by when it makes the ideas: the instructions (SKILL.md), and the pens (hand.py, styles.py)
   video/               what an edit looks and sounds like, and the final video
-    render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the timeline (in memory), the skin smoothing, the colour, the sound, the overlays, the captions
+    timeline.py        what plays on which frame of the reel, and when each word is heard: worked out from the edit, and never saved
+    render.py          output/edit/ -> output/reel.mp4 (reel-4k.mp4 at 4K, reel-1080.mp4 at 1080p): the skin smoothing, the colour, the sound, the overlays, the captions
     captions.py        the captions: their pages, the drawing and the .srt
     check_captions.py  the check of the captions: a fresh transcription of the finished reel
     overlays.py        the overlays: their pictures and GIFs, places by the head, entrances and confetti, as overlays.json says

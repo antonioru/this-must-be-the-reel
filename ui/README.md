@@ -26,7 +26,7 @@ A phone itself cannot open it yet: the server answers only on this computer ([Se
 
 It plays each take as planned in `scenes.json`: its clips back to back (long pauses shortened), each
 shot with its own crop, zooms easing in as `shared.zoom_at` says. Every clip starts on a frame of the recording and lasts whole frames of the video, as
-in the export (`onFrames` in `player.ts`, a port of `render.timeline`). So the captions, the ideas, the sounds and the times in the lists are the
+in the export (`onFrames` in `player.ts`, a port of `timeline.timeline`). So the captions, the ideas, the sounds and the times in the lists are the
 export's too. Changes of your own (`shots.json`) are in it as they are in the reel. The crop and the speed-up are done
 by the browser (CSS transform, `playbackRate` with pitch kept), so a cut in time can show a brief
 stall while the next clip seeks; `reel render` (engine) draws the same edit frame-accurately. Two players take turns, so that each
@@ -46,7 +46,7 @@ decodes the video itself, so the picture underneath can still differ slightly: j
 on an export.
 
 The captions are SVG text over the video. The page makes their pages from each take's words in
-`scenes.json`, over the clips it plays, with a port of the render's rules (`render.placed` and
+`scenes.json`, over the clips it plays, with a port of the render's rules (`timeline.placed` and
 `captions.pages`, in the engine). It draws them as `captions.Painter` does: the same font (Geist
 ExtraBold, the engine's, at `/api/caption-font`), white with a black outline, sized, placed and faded
 in the same way. The test runs the port in node against the engine's code on synthetic words and

@@ -25,6 +25,9 @@ log = logging.getLogger(__name__)
 
 # what ffmpeg reads or writes as frames of OpenCV, without a file around them
 FRAMES = ("-f", "rawvideo", "-pix_fmt", "bgr24")
+# the sound of a reel: samples a second, and how ffmpeg and numpy swap it, on both channels
+RATE = 48000
+STEREO = ("-f", "f32le", "-ar", str(RATE), "-ac", "2")
 # the last filters of a video that we make: 8 bits, and tagged as the usual colours.
 # ponytail: ffmpeg 8 tags the file from the frames and ignores -color_trc and the like, so
 # setparams tags the frames (without it: transfer and primaries "unknown")

@@ -23,7 +23,8 @@ from engine import language
 from engine.config import find_inputs
 from engine.video import captions
 from engine.video.overlays import Drawer
-from engine.video.render import Timeline, crop_at, draw, grader, read_frames, timeline
+from engine.video.render import draw, grader, read_frames
+from engine.video.timeline import Timeline, crop_at, timeline
 from shared import (
     Color,
     Cut,

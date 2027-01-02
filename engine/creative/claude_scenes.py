@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 
 from engine.analysis.cuts import HOLD_S
-from engine.video.render import reel_time, timeline
+from engine.video.timeline import reel_time, timeline
 from shared import (
     About,
     CaptionWord,

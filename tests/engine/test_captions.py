@@ -12,8 +12,9 @@ from test_takes import detect  # the take tests' synthetic recording
 from engine import script
 from engine.analysis import caption_words, loudness, match_script, rank_takes, scenes
 from engine.config import FramingSettings, Settings
-from engine.video import captions, check_captions, render
+from engine.video import captions, check_captions
 from engine.video.captions import Page
+from engine.video.timeline import clips, spoken, timeline
 from shared import (
     Analysis,
     AudioAnalysis,
@@ -265,7 +266,7 @@ def test_pages() -> None:
 def test_place() -> None:
     words = [("in", 10.5, 10.8), ("early", 11.8, 12.3), ("gone", 14.0, 14.2)]
     # a pause is cut out between the two shots
-    tl = render.timeline(film(scene("G1", [shot(10, 11), shot(12, 13)], words, speed=1.2)))
+    tl = timeline(film(scene("G1", [shot(10, 11), shot(12, 13)], words, speed=1.2)))
     # where the second clip starts in the reel
     first = sum(s.frames for s in tl.shots[:1]) / tl.fps
     assert [(w.text, a, b) for w, a, b, _ in tl.words] == [
@@ -283,15 +284,15 @@ def test_place_scenes_that_touch() -> None:
     """
     first = scene("G1", [shot(10, 12)], [("One", 10.2, 10.5), ("scene.", 11.6, 12.1)])
     then = [("The", 12.1, 12.4), ("next", 14.2, 14.5)]
-    tl = render.timeline(film(first, scene("G2", [shot(12, 13), shot(14, 15)], then)))
-    assert [[s.scene for s in clip] for clip in render.clips(tl)] == [["G1", "G2"], ["G2"]]
+    tl = timeline(film(first, scene("G2", [shot(12, 13), shot(14, 15)], then)))
+    assert [[s.scene for s in clip] for clip in clips(tl)] == [["G1", "G2"], ["G2"]]
     assert [(w.text, a, b, name) for w, a, b, name in tl.words] == [
         ("One", 0.2, 0.5, "G1"),
         ("scene.", 1.6, 2.0, "G1"),  # until its scene ends
         ("The", 2.1, 2.4, "G2"),
         ("next", 3.2, 3.5, "G2"),
     ], tl.words
-    assert render.spoken(tl, "the") == [(2.1, 2.4)]
+    assert spoken(tl, "the") == [(2.1, 2.4)]
 
 
 def test_paint() -> None:
@@ -403,6 +404,6 @@ def test_scenes() -> None:
         "The quick brown fox jumps over the lazy dog. It does not care. Pack my box with "
         "five dozen liquor jugs."
     ), said
-    tl = render.timeline(cut)
+    tl = timeline(cut)
     assert " ".join(p.text for p in tl.pages) == said  # none left out, in order
     assert all(p.end <= q.start for p, q in zip(tl.pages, tl.pages[1:]))

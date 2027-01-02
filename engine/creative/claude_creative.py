@@ -18,7 +18,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from engine.video.overlays import span
-from engine.video.render import reel_time
+from engine.video.timeline import reel_time
 from shared import (
     About,
     Check,

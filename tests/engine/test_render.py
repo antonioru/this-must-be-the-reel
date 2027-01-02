@@ -14,7 +14,7 @@ from test_project import new, reel, scratch
 from test_sfx import heard, tone, wav
 
 from engine import ffmpeg
-from engine.video import render, sfx
+from engine.video import sfx
 from shared import Sound, SoundEffect
 
 
@@ -62,8 +62,8 @@ def test_zoom(video: Path) -> None:
 
 def test_sound_effect(video: Path) -> None:
     """The effect is heard after the voice, at its time, and its volume counts from the voice's."""
-    sound = np.frombuffer(decoded(video, *render.STEREO), np.float32).reshape(-1, 2)
+    sound = np.frombuffer(decoded(video, *ffmpeg.STEREO), np.float32).reshape(-1, 2)
     voice, effect = pytest.approx((0, 1), abs=0.03), pytest.approx((1.5, 1.8), abs=0.03)
     assert heard(sound[:, 0]) == [voice, effect]
-    after = sound[round(1.25 * render.RATE) :]
+    after = sound[round(1.25 * ffmpeg.RATE) :]
     assert sfx._loudest(after) == pytest.approx(Sound().loudness - 10, abs=0.5)

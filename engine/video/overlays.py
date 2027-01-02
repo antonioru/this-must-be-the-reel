@@ -49,7 +49,7 @@ from engine.analysis.framing import base_window
 from shared import Faces, Icon, Meme, Overlay, Overlays, SoundEffect, Text, name_of
 
 from . import captions
-from .render import Timeline, TimelineShot, crop_at, reel_time, spoken
+from .timeline import Timeline, TimelineShot, crop_at, reel_time, spoken
 
 log = logging.getLogger(__name__)
 

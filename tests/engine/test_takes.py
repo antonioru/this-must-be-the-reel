@@ -13,6 +13,7 @@ from engine import language, script
 from engine.analysis import cuts, framing, match_script, rank_takes, report, scenes, takes
 from engine.config import FramingSettings, Settings
 from engine.video import render
+from engine.video.timeline import timeline
 from shared import (
     Analysis,
     AudioAnalysis,
@@ -29,6 +30,7 @@ from shared import (
     Word,
     house_look,
     load,
+    runs,
     save,
     select,
     with_own_shots,
@@ -565,7 +567,7 @@ def test_scenes() -> None:
     for t in (t for s in sc.scenes for t in s.takes):
         assert t.clips[0][0] <= t.start and t.clips[-1][1] >= t.end, (t.take, t.clips)
         # how the render finds them
-        assert render.runs(t.shots) == [tuple(c) for c in t.clips], (t.take, t.shots, t.clips)
+        assert runs(t.shots) == [tuple(c) for c in t.clips], (t.take, t.shots, t.clips)
     # speed: every scene is sped up (at most 1.2x) towards the references' pace
     assert (
         scenes.speed_for(language.pace() / 1.1) == 1.1
@@ -604,16 +606,13 @@ def test_scenes() -> None:
             update=dict(start=s.start + third, end=s.end - third, crop=Crop(zoom=3, x=0.5, y=0.5))
         )
         save(edit / "shots.json", Shots(shots=[mine]))
-        reel = render.timeline(with_own_shots(read(), here.shots))
+        reel = timeline(with_own_shots(read(), here.shots))
         assert [s.crop.zoom == 3 for s in reel.shots].index(True) == 1, reel.shots
         by_hand = read()
         by_hand.scenes[0].shots[0].crop = mine.crop
         save(edit / "cut.json", by_hand)
         scenes.write(a, faces, env, fs, here)
-        assert (
-            read().scenes == cut.scenes
-            and render.timeline(with_own_shots(read(), here.shots)) == reel
-        )
+        assert read().scenes == cut.scenes and timeline(with_own_shots(read(), here.shots)) == reel
         cut.scenes[0].start += 1  # the take moved: the pick no longer matches it
         save(edit / "cut.json", cut)
         scenes.write(a, faces, env, fs, here)

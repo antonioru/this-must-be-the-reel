@@ -176,7 +176,7 @@ What you can delete when no job runs:
 | how the takes are found | `match_script.py`, `takes.py` and `rank_takes.py` in `engine/analysis/`. `takes.py` names its parts: `attempts.py`, `passages.py`, `boundaries.py` |
 | the cuts, the framing or the speed | `cuts.py`, `framing.py` and `scenes.py` in the same folder |
 | what the captions say | `caption_words.py` in the same folder |
-| the final video | `render.py`, `captions.py` (their look), `overlays.py` and `sfx.py` in `engine/video/` |
+| the final video | `timeline.py` (when what plays), `render.py`, `captions.py` (their look), `overlays.py` and `sfx.py` in `engine/video/` |
 | a file format | its module in `shared/`, then [the rules above](#4-rules) |
 | the name or the place of a file of a reel | `Reel` in `shared/paths.py`, then [C2](contracts.md#c2-where-things-are) |
 

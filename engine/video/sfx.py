@@ -34,6 +34,7 @@ import cv2
 import numpy as np
 
 from engine import ffmpeg
+from engine.ffmpeg import RATE, STEREO
 from engine.script import normalize
 from shared import (
     Cut,
@@ -55,7 +56,7 @@ from shared import (
 from shared.library import SOUND_TYPES
 
 from .overlays import LANDED, NotInReelError, file_of, span
-from .render import RATE, STEREO, Timeline, reel_time, spoken, timeline
+from .timeline import Timeline, reel_time, spoken, timeline
 
 log = logging.getLogger(__name__)
 
