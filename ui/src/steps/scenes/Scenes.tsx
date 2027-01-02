@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { flushSync } from "react-dom";
 import { api, ApiError, at } from "../../api";
 import { useHands } from "../../claude";
-import { Queue } from "../../saving";
+import { statusOf, useEdits } from "../../saving";
 import { said } from "../creative/doc";
 import { length, reelAt } from "../../preview/player";
 import { busy, ended, failure, NO_MODELS, over, useJobsNow, where } from "../../jobs";
@@ -56,12 +56,11 @@ function Editor({ first, written }: { first: Film; written: string }) {
   const { slug, detail, reload } = useReel(), { refresh, job, running } = useJobsNow();
   const [script, setScript] = useState(written); // the one that these scenes are made by
   const [again, setAgain] = useState<string | null>(null); // what is changed while they are worked out again
-  const [S, setS] = useState(first.S), [edit, setEdit] = useState(first.edit), [steps, setSteps] = useState(0);
-  const [saving, setSaving] = useState<boolean | null>(false), [error, setError] = useState<string | null>(null);
+  const [S, setS] = useState(first.S);
   const [open, setOpen] = useState<string | null>(null), [now, setNow] = useState<Now | null>(null);
   const [dialog, setDialog] = useState<"color" | "smooth" | null>(null), [graded, setGraded] = useState(true);
-  const viewer = useRef<Handle>(null!), latest = useRef({ S, edit, saved: snapshot(first.edit) }); // latest: for what runs later than it was drawn
-  const history = useRef<Edit[]>([]), tag = useRef<string | null>(null), refused = useRef<string | null>(null);
+  const viewer = useRef<Handle>(null!);
+  const latest = useRef({ S, saved: snapshot(first.edit) }); // for what runs later than it was drawn
 
   // ---------- changing, and saving by itself ----------
 
@@ -75,53 +74,28 @@ function Editor({ first, written }: { first: Film; written: string }) {
     color: e => api.saveColor(slug, e.color),
     sound: e => api.saveSound(slug, soundBody(e, latest.current.S.sound)),
   };
-  const save = async (): Promise<boolean> => {
-    const { edit, saved } = latest.current;
-    try {
-      await saveChanged(edit, saved, send, (why, shots) => {
-        setError(refused.current = why);
-        history.current.pop(); // it cannot be done: as before
-        tag.current = null; // a slider that goes on from there is a step of its own
-        setSteps(history.current.length);
-        setEdit(latest.current.edit = { ...latest.current.edit, shots });
-      });
-      setSaving(queue.current.waiting);
-      return true;
-    } catch (e) {
-      setError(refused.current = (e as ApiError).message);
-      setSaving(null); // it could not be saved
-      return false;
-    }
-  };
-  const sender = useRef(save), queue = useRef<Queue>(null!);
-  sender.current = save;
-  queue.current ??= new Queue(() => sender.current(), 200);
-  const put = (next: Edit) => { setEdit(latest.current.edit = next); setSaving(true); setError(null); queue.current.put(); };
-  const undo = () => {
-    const was = !again && history.current.pop();
-    if (!was) return;
-    tag.current = null;
-    setSteps(history.current.length);
-    put(was);
-  };
-  /** `step`: changes with the same one are taken back together (a slider's way). */
+  const save = (): Promise<void> => saveChanged(edits.now, latest.current.saved, send, (why, shots) => {
+    edits.refuse(why);
+    edits.restart({ ...edits.now, shots }, edits.before.slice(0, -1)); // it cannot be done: as before
+  });
+  const [look, edits] = useEdits(first.edit, save, 200), { now: edit, steps, error } = look;
+  const setError = (error: string | null) => edits.show({ error });
+  const undo = () => { if (!again) edits.undo(); };
+  /** `step`: as in `Edits.change`. */
   const change = (list: SceneChange[], step?: string) => {
-    const was = latest.current.edit;
-    let next = was;
-    for (const c of list) { if (c.do === "undo") return undo(); next = apply(next, latest.current.S, c); }
-    if (next === was) return;
-    if (!step || step !== tag.current) history.current.push(was);
-    tag.current = step ?? null;
-    setSteps(history.current.length);
-    put(next);
+    let next = edits.now;
+    for (const c of list) {
+      if (c.do === "undo") return undo();
+      next = apply(next, latest.current.S, c);
+    }
+    if (next !== edits.now) edits.change(next, step);
   };
   const make = async (list: SceneChange[]): Promise<string | null> => {
     if (again) return `${again} Ask again in a moment.`;
-    refused.current = null;
-    change(list);
-    await queue.current.flush();
-    const words = list.filter(c => c.do === "word").filter(c => !c.own); // the script's: a caption of the user's own is saved with the shots
-    if (refused.current || !words.length) return refused.current;
+    const wrong = await edits.told(() => change(list));
+    // the script's: a caption of the user's own is saved with the shots
+    const words = list.filter(c => c.do === "word").filter(c => !c.own);
+    if (wrong || !words.length) return wrong;
     return rewrite("Correcting the captions…", text => words.reduce((t, w) => respelled(t, w.wrong, w.right), text));
   };
   /** Changes the script, as on the first page, and stays until the scenes are worked out again by it. `says`: what it
@@ -129,9 +103,8 @@ function Editor({ first, written }: { first: Film; written: string }) {
   const rewrite = async (says: string, change: (script: string) => string): Promise<string | null> => {
     setAgain(says);
     try {
-      refused.current = null;
-      await queue.current.flush(); // false also when something new waits: that is no reason to stop
-      if (refused.current) return refused.current;
+      const unsaved = await edits.told(() => {});
+      if (unsaved) return unsaved;
       const was = await api.script(slug).then(plain), now = change(was);
       // when the last analysis did not get to its end, it can be right already, and the scenes are not
       if (now === script && !over((await api.jobs(slug)).jobs.analyze)) return "That word is not in what is said.";
@@ -145,14 +118,11 @@ function Editor({ first, written }: { first: Film; written: string }) {
       refresh();
       if (job.error?.startsWith(NO_MODELS)) { go(stagePath(slug, "analysis")); return null; } // a tool is missing: the first step fetches it, and comes back by itself
       const film = await load(slug);
-      latest.current = { ...film, saved: snapshot(film.edit) };
+      latest.current = { S: film.S, saved: snapshot(film.edit) };
       flushSync(() => { // what plays next is of these
         setS(film.S);
-        setEdit(film.edit);
+        edits.restart(film.edit); // nothing is taken back: the takes may be numbered anew
       });
-      history.current = []; // the takes may be numbered anew
-      tag.current = null;
-      setSteps(0);
       if (job.state !== "done") {
         await api.saveScript(slug, was);
         return failure(job) || "It was stopped.";
@@ -166,17 +136,10 @@ function Editor({ first, written }: { first: Film; written: string }) {
     }
   };
 
-  const tried = useRef(false);
-  useEffect(() => {
-    const q = queue.current, warn = (e: BeforeUnloadEvent) => { if (q.waiting || q.busy) { e.preventDefault(); e.returnValue = ""; } };
-    setGuard(async on => { if (await q.flush() || tried.current) { setGuard(null); on(); } else tried.current = true; }); // what cannot be saved is said once
-    addEventListener("beforeunload", warn);
-    return () => { q.stop(); setGuard(null); removeEventListener("beforeunload", warn); };
-  }, []);
   const next = async () => {
-    if (!(await queue.current.flush())) return;
+    if (!await edits.queue.flush()) return;
     try {
-      await api.saveCut(slug, cutBody(latest.current.edit)); // the user's yes to the scenes
+      await api.saveCut(slug, cutBody(edits.now)); // the user's yes to the scenes
       await reload();
       setGuard(null);
       go(stagePath(slug, detail.single ? "export" : "creative"));
@@ -190,11 +153,15 @@ function Editor({ first, written }: { first: Film; written: string }) {
   const list = useMemo(() => editList(S, { picks: edit.picks, speeds: edit.speeds }), [S, edit.picks, edit.speeds]), all = spans(S, edit);
   // no viewer: the step was left meanwhile
   const watch = (from: number, to: number) => viewer.current?.play(Math.max(0, from), to);
-  const hear = (id: string) => { const s = spans(latest.current.S, latest.current.edit).find(x => x.scene.id === id); if (s) watch(s.from, s.to - 0.05); }; // one scene, and not into the next
+  const hear = (id: string) => { // one scene, and not into the next
+    const s = spans(latest.current.S, edits.now).find(x => x.scene.id === id);
+    if (s) watch(s.from, s.to - 0.05);
+  };
   /** Makes the changes, and plays the spot of the first as it is now. */
   const makeAndSee = async (list: SceneChange[]): Promise<string | null> => {
-    const wrong = await make(list), c = list.find(c => "scene" in c || "start" in c), { S, edit } = latest.current;
+    const wrong = await make(list), c = list.find(c => "scene" in c || "start" in c);
     if (wrong || !c) return wrong;
+    const { S } = latest.current, edit = edits.now;
     if ("scene" in c) {
       const s = spans(S, edit).find(x => x.scene.id === c.scene);
       if (s) c.do === "speed" ? hear(c.scene) : c.do === "trim" && c.end != null ? watch(s.to - 2, s.to + 0.8) : watch(s.from - 0.8, s.from + 2);
@@ -207,8 +174,9 @@ function Editor({ first, written }: { first: Film; written: string }) {
   /** A sentence that was left out goes back into the script, and plays where it is now. */
   const restore = async (x: Remark) => {
     setError(null);
-    const wrong = await rewrite("Putting it back…", text => putBack(text, x)), { S, edit } = latest.current;
+    const wrong = await rewrite("Putting it back…", text => putBack(text, x));
     if (wrong) return setError(wrong);
+    const { S } = latest.current, edit = edits.now;
     setOpen(null); // by its number it can be another scene now, and the list goes along with what plays
     const lines = spans(S, edit).filter(s => s.to > s.from).map(({ scene, from, to }) => (
       { scene: scene.id, start: from, end: to, text: chosen(scene, edit).words.map(w => w.text).join(" ") }));
@@ -217,7 +185,10 @@ function Editor({ first, written }: { first: Film; written: string }) {
     setError(`I could not fit “${x.text}” into a scene. `
       + "Tell Claude in the chat that you want it, and it makes the scene next to it longer.");
   };
-  const step = (s: Scene, side: "start" | "end", by: number) => { const c = nudge(s, latest.current.edit, side, by, S.source.duration_s); if (c) makeAndSee([c]); };
+  const step = (s: Scene, side: "start" | "end", by: number) => {
+    const c = nudge(s, edits.now, side, by, S.source.duration_s);
+    if (c) makeAndSee([c]);
+  };
   useEffect(() => { // the list goes along, but not away from a card that is being worked on
     if (now?.playing && !open) document.getElementById(now.scene)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [now?.scene, now?.playing, open]);
@@ -225,7 +196,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
   useKeys({ " ": () => viewer.current.toggle(), "mod+z": undo });
   const still = at(slug, `frame?at=${(list[0]?.start ?? 1).toFixed(1)}`);
   const play = { playing: !!now?.playing, onPlay: () => viewer.current.toggle() };
-  useHands({ stage: "scenes", ready: () => queue.current.flush(), make: c => makeAndSee(c as SceneChange[]),
+  useHands({ stage: "scenes", ready: () => edits.queue.flush(), make: c => makeAndSee(c as SceneChange[]),
     about: () => { const w = viewer.current.now(); return { ...(w && { at: w.source }), ...(open && { scene: open }) }; } });
 
   const share = job?.kind === "analyze" ? ` ${Math.round(100 * where(job).share)}%` : "";
@@ -233,7 +204,7 @@ function Editor({ first, written }: { first: Film; written: string }) {
     <Wizard stage="scenes" detail={detail} busy={!!again}
       title={<>Your scenes <small>{minutes(length(list))}</small></>}
       about="Watch the video, and open a scene to use another take, to start or end it elsewhere, to change its speed, or to leave it out."
-      status={again ? again + share : saving ? "Saving…" : steps && !error && saving !== null ? "Saved" : ""}
+      status={again ? again + share : statusOf(look)}
       notice={(detail.problem || error) && <Notice text={detail.problem?.text ?? error!} onClose={detail.problem ? undefined : () => setError(null)} />}
       back={<Button variant="default" disabled={!steps || !!again} onClick={undo}
         leftSection={<IconArrowBackUp size={18} />}>Undo</Button>}
