@@ -4,8 +4,8 @@ A presenter says a passage until one attempt is right, so the transcript holds i
 with remarks in between.
 
 1. pieces
-    The words cut at the recogniser's sentence ends and at pauses of gap_s; a sentence of one to
-    three words right after another stays with it.
+    The words cut at the recogniser's sentence ends, at pauses of gap_s, and wherever another piece
+    begins: somebody who breaks off and begins again makes no full stop.
 2. lines
     Pieces that say the same, near each other: one line of the script, however often it was said.
 3. attempts
@@ -37,7 +37,8 @@ NO_SPEECH = (
 )
 
 # ponytail: fixed numbers, tuned on two recordings of one presenter (README.md, Accuracy)
-# two pieces say the same: this share of the shorter one's words, and at least this many
+# two pieces say the same: this share of the shorter one's words, and at least this many. By as
+# many, a beginning is known again
 SAME, SAME_MIN = 0.7, 3
 # utterances back that a line is looked for: said again minutes later, it is said again on purpose
 NEAR = 15
@@ -99,44 +100,53 @@ def _pieces(words: list[Word], gap_s: float) -> list[_Piece]:
             seen[t] = next((s for s in seen.values() if similarity(s, t) >= 0.8), t)
         return seen[t]
 
+    said = [[like(t) for t in normalize(w.text)] for w in words]
+    pauses = [b.start - a.end for a, b in zip(words, words[1:])] + [gap_s]
+
+    def tokens(start: int, end: int) -> list[str]:
+        return [t for word in said[start:end] for t in word]
+
+    def first(start: int) -> tuple[str, ...]:
+        return tuple(tokens(start, start + SAME_MIN)[:SAME_MIN])
+
+    stops = {i for i, w in enumerate(words) if ends_sentence(w.text) or pauses[i] >= gap_s}
+    beginnings = {first(0), *(first(i + 1) for i in stops)}
     out: list[_Piece] = []
-    a = utterance = 0
-    for i, w in enumerate(words):
-        end = ends_sentence(w.text)
-        pause = words[i + 1].start - w.end if i + 1 < len(words) else gap_s
-        if not end and pause < gap_s:
-            continue
-        p = _Piece(
-            a,
-            i,
-            [like(t) for t in normalize(" ".join(x.text for x in words[a : i + 1]))],
-            utterance,
-        )
-        if out and i - a < SHORT and words[a].start - words[a - 1].end < BREATH_S:
-            out[-1].b, out[-1].tokens = i, out[-1].tokens + p.tokens
-        else:
-            out.append(p)
-        a = i + 1
-        utterance += pause >= (BREATH_S if end else gap_s)
+    start = utterance = 0
+    for i, (word, pause) in enumerate(zip(words, pauses)):
+        # one or two words before a beginning belong to it: a "So" that only one attempt has
+        if i in stops or i + 1 - start >= SAME_MIN and first(i + 1) in beginnings:
+            out.append(_Piece(start, i, tokens(start, i + 1), utterance))
+            start = i + 1
+            utterance += pause >= (BREATH_S if ends_sentence(word.text) else gap_s)
     return out
+
+
+def _again(earlier: _Piece, later: _Piece) -> bool:
+    """The later piece says the same as a new attempt.
+
+    Two sentences in one breath are no retake, however alike ("Nobody owns the plan. Nobody reads
+    the plan."), unless the second one says all of the first. Two words are said again on purpose
+    ("It works. It works every time.").
+    """
+    if earlier.utterance == later.utterance:
+        its = _pairs(earlier.tokens)
+        if len(earlier.tokens) < SAME_MIN or len(its & _pairs(later.tokens)) < FULL * len(its):
+            return False
+    return _same(earlier.tokens, later.tokens)
 
 
 def _find_lines(pieces: list[_Piece]) -> None:
     """Numbers the pieces' lines.
 
-    A piece may say what two others say, so whatever matches is joined. Two sentences in one breath
-    are no retake, however alike ("Nobody owns the plan. Nobody reads the plan.").
+    A piece may say what two others say, so whatever matches is joined.
     """
     line = list(range(len(pieces)))
     for i, p in enumerate(pieces):
         for j in range(i - 1, -1, -1):
             if p.utterance - pieces[j].utterance > NEAR:
                 break
-            if (
-                line[i] != line[j]
-                and p.utterance != pieces[j].utterance
-                and _same(pieces[j].tokens, p.tokens)
-            ):
+            if line[i] != line[j] and _again(pieces[j], p):
                 line = [line[j] if x == line[i] else x for x in line]
     for p, x in zip(pieces, line):
         p.line = x
@@ -148,10 +158,7 @@ def _find_attempts(pieces: list[_Piece], words: list[Word], gap_s: float) -> lis
         if (
             not out
             or words[p.a].start - words[p.a - 1].end >= gap_s
-            or any(
-                q.line == p.line and q.utterance != p.utterance and _same(q.tokens, p.tokens)
-                for q in out[-1].pieces
-            )
+            or any(_again(q, p) for q in out[-1].pieces)
         ):
             out.append(_Attempt())
         out[-1].pieces.append(p)
@@ -187,6 +194,14 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
     mostly = 2 * sum(len(p.tokens) for p in pieces if p.line in again) >= sum(
         len(p.tokens) for p in pieces
     )
+
+    def tries(line: int, p: _Piece) -> int:
+        """How often a line was tried in other breaths than that of this piece."""
+        return sum(
+            line in a.lines and p.utterance not in {q.utterance for q in a.pieces}
+            for a in attempts
+        )
+
     for i, a in enumerate(attempts):
         if not a.lines & again:  # by itself between two pauses
             if a.size <= SHORT or mostly and a.size <= most:
@@ -198,10 +213,10 @@ def _find_remarks(pieces: list[_Piece], attempts: list[_Attempt], words: list[Wo
                 continue
             after = next((q for q in a.pieces[k:] if q.line in again), None)
             before = next((q for q in a.pieces[k::-1] if q.line in again), None)
-            leads = after and sum(b is not a and after.line in b.lines for b in attempts) >= 2
+            leads = after and tries(after.line, p) >= 2
             follows = (
                 before
-                and sum(b is not a and before.line in b.lines for b in attempts) >= 2
+                and tries(before.line, p) >= 2
                 and (
                     # it was tried again: "Let's do it again."
                     any(before.line in b.lines for b in attempts[i + 1 :])

@@ -233,8 +233,10 @@ They can be UTF-8 or Windows-1252. Without `--script`, only a Markdown script is
 
 **Without a script** (`--no-script`, or a project that has none), the `detect` stage makes one from the transcript
 (`write_script.py`), writes it to `script.generated.md` in the analysis folder, and goes on as with a given one:
-1. The transcript is cut into sentences, and sentences near each other that share 70% of their words are one line, said
-   again.
+1. The transcript is cut into pieces: at its full stops, at pauses of `take_gap_fallback_s`, and wherever the first three words of
+   another piece come again, as somebody who breaks off and begins again makes no full stop. Pieces near each other that share 70%
+   of their words are one line, said again. In one breath (no pause of 0.5 s after a full stop between them), only if the
+   second says all of the first.
 2. An attempt is what was said up to a pause of `take_gap_fallback_s`, or up to a line it has already said.
 3. Each line is taken from the last attempt that says it in full, with the lines beside it that this attempt says in full too: a
    paragraph. In full is with as many different words as any other attempt, and with few of them twice.
@@ -1169,8 +1171,9 @@ transcription. The figures of the three reference reels were measured the same w
   come out as English-looking nonsense. They are still kept out of takes, but their text is wrong.
 - **A script made from the recording can lose or invent a line.** In a recording that mostly repeats itself, a passage of up to 15 words
   said once, by itself, reads as a remark and is left out (and stands there in brackets). Two sentences a pause apart that share 70% of their
-  words count as one said twice. A remark longer than 15 words becomes a passage (10 in the other languages). A sentence said again in the
-  same breath (less than 0.5 s after) stands there twice, and plays twice.
+  words count as one said twice, and only the last is there, also where both were meant ("You don't need a camera. You don't need a studio.").
+  In the same breath (less than 0.5 s apart) both are there, and both play, unless the second says all of the first ("You can do it. You can
+  do it today."). A remark longer than 15 words becomes a passage (10 in the other languages).
 - **A word that was said can be missing.** One take plays for a scene, and a scene is divided only between sentences: where two takes
   of a sentence each lack another word, one of the two words is gone. So is a word that only a take has that goes back in itself, and
   says more words twice than it saves.

@@ -235,6 +235,33 @@ def test_make_pieces() -> None:
     ), md
 
 
+def test_make_broken_off() -> None:
+    """Who breaks off and begins again makes no full stop. What they begin is a sentence of its own
+    all the same: after a short pause, in the same breath, or where only a comma was heard.
+    """
+    shop = f"{BREAD[:-1]}, {SONG}"
+    for said, want in (
+        ([("On Mondays she sells", 0), (BREAD, 2.1)], [BREAD]),
+        ([(f"On Mondays she sells {BREAD}", 0)], [BREAD]),
+        ([(f"It likes the heat, {BREAD}", 0), (shop, 20)], ["It likes the heat,", shop]),
+    ):
+        md = write_script.make(spoken(*said), 1.5)
+        assert passages(md) == want, md
+
+
+def test_make_one_breath() -> None:
+    """A line that comes back in one breath makes no remarks of the sentences beside it."""
+    back = "It smells so good."
+    md = write_script.make(spoken((f"{back} {BREAD} {back} {SONG} {back} {CAT}", 0)), 1.5)
+    assert "Left out" not in md and all(said in md for said in (BREAD, SONG, CAT)), md
+
+
+def test_make_first_word_missed() -> None:
+    """An attempt without the first word: that word stays with the others."""
+    md = write_script.make(spoken((BREAD.removeprefix("On "), 0), (BREAD, 20), (BREAD, 40)), 1.5)
+    assert md == f"{write_script.HEAD}\n\n{BREAD}\n", md
+
+
 def test_make_goes_back() -> None:
     """Somebody who goes back in themselves says some of it twice. An attempt that says the line
     whole, and once, goes first.
@@ -261,7 +288,9 @@ def test_make_once() -> None:
     """Nothing repeats: whatever is long enough is a passage, also sentences that are alike, and
     the short is listed.
     """
-    alike = "Nobody owns the plan for it. Nobody reads the plan for it."
+    alike = (
+        "Nobody owns the plan for it. Nobody reads the plan for it. It works. It works for you."
+    )
     md = write_script.make(
         spoken((CAT, 0), ("Okay.", 10), (BREAD, 15), (alike, 25), ("And then we ate.", 35)), 1.5
     )
