@@ -62,6 +62,12 @@ NO_DRAWING = (
     [SUN[0] | {"color": "url(#x)"}],
     [{"path": "M0 0"}],
 )
+# an icon that Claude draws
+ICON = {
+    "do": "add",
+    "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
+    "draw": SUN,
+}
 # an article: its address, what the page there says, what is shown of it, and when
 LINK = "https://news.test/story"
 PAGE = (
@@ -311,16 +317,35 @@ def test_texts() -> None:
             assert look(p, step, about={"at": 2.1, "scene": "G1"}).endswith(f"\n{text}")
 
 
+def eight_bit(p: Path) -> None:
+    """The last ideas of this reel drew its icons in another style than the first one."""
+    save(
+        p / "creative/report.json",
+        Report(
+            made_at="now",
+            icons="8-bit",
+            minutes=1,
+            summary="",
+            added=[],
+            refused=[],
+            asks=[],
+            warnings=[],
+            replaced=0,
+            kept=0,
+        ),
+    )
+
+
 def test_creative() -> None:
-    with studio() as (d, p):
-        logo = Icon(type="icon", asset="overlays/acme.svg", words="three", dur=0.8, by="auto")
+    """The changes come back, and nothing is written."""
+    with studio() as (_, p):
         # a Linux computer can be without emoji
         joke = Text(
             type="text", text="😂" if overlays.EMOJI_FILE else "LOL", words="six", until="cut"
         )
-        put(p, logo, joke)
+        put(p, LOGO, joke)
         before = files(p)
-        key, other = entry_key(logo), entry_key(joke)
+        key, other = entry_key(LOGO), entry_key(joke)
         text = look(p, "creative", about={"key": key})
         for said in (
             f"THE USER HAS OPEN: key {key}",
@@ -333,11 +358,7 @@ def test_creative() -> None:
             {"do": "change", "key": key, "fields": {"enter_dur": 0.2}},
             {"do": "change", "key": other, "fields": {"dur": 0.7}},
             {"do": "remove", "key": key},
-            {
-                "do": "add",
-                "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
-                "draw": SUN,
-            },
+            ICON,
             {
                 "do": "picture",
                 "name": "Troll Face",
@@ -349,7 +370,7 @@ def test_creative() -> None:
         assert files(p) == before, "it wrote something"
         assert [c for c in got if "file" in c] == [drawn]
         assert (
-            faster["entry"] == logo.model_dump(mode="json") | {"enter_dur": 0.2, "by": "user"}
+            faster["entry"] == LOGO.model_dump(mode="json") | {"enter_dur": 0.2, "by": "user"}
             and gone == good[2]
         )
         assert (longer["entry"]["dur"], longer["entry"]["until"]) == (0.7, None), (
@@ -366,11 +387,17 @@ def test_creative() -> None:
             and "asset" not in picture["entry"]
             and picture["entry"]["words"] == "eight"
         )
+
+
+def test_creative_refuses() -> None:
+    """Each change that cannot be made has a line that says why."""
+    with studio() as (_, p):
+        put(p, LOGO)
         why = refused(
             p,
             "creative",
             {"do": "remove", "key": "nope"},
-            {"do": "back", "key": key},
+            {"do": "back", "key": entry_key(LOGO)},
             {"do": "add", "entry": {"type": "text", "text": "hi", "words": "nobody says"}},
             {
                 "do": "add",
@@ -387,28 +414,19 @@ def test_creative() -> None:
                 "search": "x",
                 "entry": {"type": "meme", "layout": "centred", "words": "nobody says"},
             },
-            good[3] | {"file": "PHN2Zz4="},
+            ICON | {"file": "PHN2Zz4="},
         )
         # a file that Claude wrote itself goes nowhere
         assert "is not said in the reel" in why and "sfx/x.wav" in why and "look at file" in why, (
             why
         )
-        # in a reel whose icons have another style, a drawing has it too
-        save(
-            p / "creative/report.json",
-            Report(
-                made_at="now",
-                icons="8-bit",
-                minutes=1,
-                summary="",
-                added=[],
-                refused=[],
-                asks=[],
-                warnings=[],
-                replaced=0,
-                kept=0,
-            ),
-        )
+
+
+def test_style_of_the_reel() -> None:
+    """In a reel whose icons have another style, a drawing has it too."""
+    with studio() as (_, p):
+        put(p)
+        eight_bit(p)
         assert "THE STYLE OF ITS ICONS: 8-bit." in look(p, "creative")
         (drawn,) = change(
             p, "creative", {"do": "add", "entry": {"type": "icon", "words": "two"}, "draw": SUN}
@@ -416,21 +434,23 @@ def test_creative() -> None:
         assert drawn["entry"]["asset"] == "overlays/drawing.png" and base64.b64decode(
             drawn["file"]
         ).startswith(b"\x89PNG")
-        # an icon comes in with its sound: a change of its own, on the icon as it is named in the
-        # end, wherever Claude put it
+
+
+def test_icon_with_sound() -> None:
+    """An icon comes in with its sound: a change of its own, on the icon as it is named in the end,
+    wherever Claude put it.
+    """
+    with studio() as (_, p):
+        put(p)
+        eight_bit(p)  # the icon becomes a .png: not the name that Claude gave
         with wave.open(str(p / "edit/sfx/blip.wav"), "wb") as w:
             w.setparams((1, 2, 48000, 0, "NONE", ""))
             w.writeframes((np.sin(np.arange(4800) / 9) * 9000).astype("<i2").tobytes())
         assert "  sfx/blip.wav: made for this video" in look(p, "creative")
-        icon = {
-            "do": "add",
-            "entry": {"type": "icon", "asset": "overlays/acme.svg", "words": "two"},
-            "draw": SUN,
-        }
         drawn, blip = change(
             p,
             "creative",
-            icon | {"sound": {"asset": "sfx/blip.wav", "volume": -17, "words": "seven"}},
+            ICON | {"sound": {"asset": "sfx/blip.wav", "volume": -17, "words": "seven"}},
         )
         assert (
             "sound" not in drawn
@@ -446,8 +466,45 @@ def test_creative() -> None:
             "words": None,
             "by": "user",
         }
-        # a logo that it found on the web is added like one of the library, and goes there once it
-        # is; one that it does not show does not
+        # a picture that only the user can give keeps its sound in its own change: the page adds
+        # both once the file is there
+        photo = {
+            "do": "picture",
+            "name": "Your office",
+            "search": "office",
+            "entry": {"type": "icon", "words": "two"},
+        }
+        [wanted] = change(
+            p, "creative", photo | {"sound": {"asset": "sfx/blip.wav", "volume": -17}}
+        )
+        assert "asset" not in wanted["entry"] and wanted["sound"] == wanted["sound"] | {
+            "asset": "sfx/blip.wav",
+            "event": "landed",
+            "volume": -17,
+            "by": "user",
+        }
+        why = refused(
+            p,
+            "creative",
+            ICON | {"sound": {"asset": "sfx/none.wav"}},
+            {
+                "do": "add",
+                "entry": {"asset": "sfx/blip.wav", "words": "two"},
+                "sound": {"asset": "sfx/blip.wav"},
+            },
+            photo | {"sound": {"asset": "sfx/none.wav"}},
+        )
+        assert "sfx/none.wav: " in why and "not with a sound" in why and "no such sound" in why, (
+            why
+        )
+
+
+def test_logo_from_the_web() -> None:
+    """A logo that Claude found on the web is added like one of the library, and goes there once it
+    is; one that it does not show does not.
+    """
+    with studio() as (d, p):
+        put(p)
         before = files(p)
         globex = {
             "do": "add",
@@ -479,37 +536,6 @@ def test_creative() -> None:
             "acme.svg",
             "globex.svg",
         }
-        # a picture that only the user can give keeps its sound in its own change: the page adds
-        # both once the file is there
-        photo = {
-            "do": "picture",
-            "name": "Your office",
-            "search": "office",
-            "entry": {"type": "icon", "words": "two"},
-        }
-        [wanted] = change(
-            p, "creative", photo | {"sound": {"asset": "sfx/blip.wav", "volume": -17}}
-        )
-        assert "asset" not in wanted["entry"] and wanted["sound"] == wanted["sound"] | {
-            "asset": "sfx/blip.wav",
-            "event": "landed",
-            "volume": -17,
-            "by": "user",
-        }
-        why = refused(
-            p,
-            "creative",
-            icon | {"sound": {"asset": "sfx/none.wav"}},
-            {
-                "do": "add",
-                "entry": {"asset": "sfx/blip.wav", "words": "two"},
-                "sound": {"asset": "sfx/blip.wav"},
-            },
-            photo | {"sound": {"asset": "sfx/none.wav"}},
-        )
-        assert "sfx/none.wav: " in why and "not with a sound" in why and "no such sound" in why, (
-            why
-        )
 
 
 def linked(p: Path, *links: str) -> None:
